@@ -4,7 +4,6 @@ version = "0.1.0"
 description = "UI интерфейс для продюсеров запусков"
 authors = ["Your Name <your.email@example.com>"]
 readme = "README.md"
-packages = [{include = "launches_ui"}]
 
 [tool.poetry.dependencies]
 python = "^3.12"

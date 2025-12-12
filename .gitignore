@@ -27,7 +27,7 @@ ENV/
 .venv
 
 # Poetry
-poetry.lock
+# poetry.lock  # Закомментировано - для приложений лучше коммитить lock файл
 
 # IDE
 .vscode/
