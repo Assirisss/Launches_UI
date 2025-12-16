@@ -1,24 +1,328 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import './AudioTranscriber.css';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
-const CHUNK_SIZE = 10 * 1024 * 1024; // 10MB
+const MAX_FILE_SIZE_MB = 9;
+const STORAGE_KEY = 'audioTranscriberState';
 
 function AudioTranscriber() {
   const [file, setFile] = useState(null);
-  const [transcriptionParts, setTranscriptionParts] = useState([]); // Массив частей транскрипции
+  const [transcription, setTranscription] = useState('');
   const [loading, setLoading] = useState(false);
   const [progress, setProgress] = useState(0);
   const [progressText, setProgressText] = useState('');
   const [error, setError] = useState(null);
   const [logs, setLogs] = useState([]);
-  const [fileParts, setFileParts] = useState([]); // Информация о частях файла
+  const [savedTranscriptions, setSavedTranscriptions] = useState([]);
+  const [loadingTranscriptions, setLoadingTranscriptions] = useState(false);
+  const [showConfirmDialog, setShowConfirmDialog] = useState(false);
+  const [confirmCallback, setConfirmCallback] = useState(null);
+  const [confirmMessage, setConfirmMessage] = useState('');
+  const [dontShowAgain, setDontShowAgain] = useState(false);
   const fileInputRef = useRef(null);
+
+  const DONT_SHOW_WARNING_KEY = 'audioTranscriber_dontShowTabSwitchWarning';
 
   const addLog = (message, type = 'info') => {
     const timestamp = new Date().toLocaleTimeString('ru-RU');
     setLogs(prev => [...prev, { timestamp, message, type }]);
+  };
+
+  // Функция для показа модального диалога подтверждения
+  const showConfirm = useCallback((message, skipDontShowCheck = false) => {
+    // Проверяем, не отключил ли пользователь предупреждения (только если не пропущена проверка)
+    if (!skipDontShowCheck) {
+      const dontShow = localStorage.getItem(DONT_SHOW_WARNING_KEY) === 'true';
+      if (dontShow) {
+        // Если предупреждения отключены, автоматически подтверждаем
+        return Promise.resolve(true);
+      }
+    }
+
+    return new Promise((resolve) => {
+      setConfirmMessage(message);
+      setConfirmCallback(() => resolve);
+      setDontShowAgain(false);
+      setShowConfirmDialog(true);
+    });
+  }, []);
+
+  const handleConfirm = (confirmed) => {
+    // Сохраняем настройку "Don't show this again"
+    if (dontShowAgain) {
+      localStorage.setItem(DONT_SHOW_WARNING_KEY, 'true');
+    }
+
+    setShowConfirmDialog(false);
+    if (confirmCallback) {
+      confirmCallback(confirmed);
+      setConfirmCallback(null);
+    }
+    
+    // Если пользователь отменил, пытаемся вернуть фокус на вкладку
+    if (!confirmed) {
+      setTimeout(() => {
+        window.focus();
+      }, 100);
+    }
+  };
+
+  // Загрузка сохраненных транскрибаций
+  const loadTranscriptions = async () => {
+    setLoadingTranscriptions(true);
+    try {
+      const response = await axios.get(`${API_BASE_URL}/api/v1/transcriptions?limit=100`);
+      setSavedTranscriptions(response.data.transcriptions || []);
+    } catch (err) {
+      console.error('Error loading transcriptions:', err);
+      addLog('Ошибка при загрузке сохраненных транскрибаций', 'error');
+    } finally {
+      setLoadingTranscriptions(false);
+    }
+  };
+
+  // Функция для восстановления состояния из sessionStorage
+  const restoreStateFromStorage = useCallback(() => {
+    const savedState = sessionStorage.getItem(STORAGE_KEY);
+    if (savedState) {
+      try {
+        const state = JSON.parse(savedState);
+        console.log('Restoring state from storage:', state);
+        if (state.loading && state.fileInfo) {
+          // Восстанавливаем состояние загрузки только если оно еще не восстановлено
+          if (!loading || !file || file.name !== state.fileInfo.name) {
+            setLoading(true);
+            setProgress(state.progress || 0);
+            setProgressText(state.progressText || 'Транскрибация в процессе...');
+            setFile({
+              name: state.fileInfo.name,
+              size: state.fileInfo.size,
+            });
+            setLogs(state.logs || []);
+            addLog('Восстановлено состояние транскрибации. Запрос продолжает выполняться в фоне.', 'info');
+            return true;
+          }
+        }
+      } catch (e) {
+        console.error('Error restoring state from storage:', e);
+        sessionStorage.removeItem(STORAGE_KEY);
+      }
+    }
+    return false;
+  }, [loading, file]);
+
+  // Загрузка транскрибаций при монтировании компонента
+  useEffect(() => {
+    loadTranscriptions();
+    
+    // Восстанавливаем состояние при монтировании
+    restoreStateFromStorage();
+
+    // Также восстанавливаем при событии pageshow (когда страница становится видимой из кэша)
+    const handlePageShow = (e) => {
+      if (e.persisted) {
+        // Страница была загружена из кэша (например, при возврате на вкладку)
+        console.log('Page shown from cache, restoring state');
+        restoreStateFromStorage();
+      }
+    };
+
+    window.addEventListener('pageshow', handlePageShow);
+    return () => {
+      window.removeEventListener('pageshow', handlePageShow);
+    };
+  }, [restoreStateFromStorage]);
+
+  // Функция для сохранения состояния
+  const saveStateToStorage = useCallback(() => {
+    if (loading || file) {
+      const stateToSave = {
+        loading,
+        progress,
+        progressText,
+        fileInfo: file ? {
+          name: file.name,
+          size: file.size,
+        } : null,
+        transcription,
+        logs: logs.slice(-10),
+      };
+      try {
+        sessionStorage.setItem(STORAGE_KEY, JSON.stringify(stateToSave));
+      } catch (e) {
+        console.error('Error saving state to storage:', e);
+      }
+    }
+  }, [loading, progress, progressText, file, transcription, logs]);
+
+  // Сохранение и восстановление состояния при переключении вкладок
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        // Перед тем как вкладка станет скрытой - принудительно сохраняем состояние
+        console.log('Tab hidden, saving state...');
+        saveStateToStorage();
+        
+        // Дополнительное синхронное сохранение текущего состояния
+        if (loading || file) {
+          const stateToSave = {
+            loading,
+            progress,
+            progressText,
+            fileInfo: file ? {
+              name: file.name,
+              size: file.size,
+            } : null,
+            transcription,
+            logs: logs.slice(-10),
+          };
+          try {
+            sessionStorage.setItem(STORAGE_KEY, JSON.stringify(stateToSave));
+            console.log('State saved synchronously on tab hide');
+          } catch (e) {
+            console.error('Error saving state synchronously:', e);
+          }
+        }
+      } else {
+        // Когда вкладка становится видимой снова - восстанавливаем состояние
+        console.log('Tab visible, restoring state...');
+        restoreStateFromStorage();
+      }
+    };
+
+    // Также сохраняем при потере фокуса окна
+    const handleWindowBlur = () => {
+      console.log('Window blur, saving state...');
+      saveStateToStorage();
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('blur', handleWindowBlur);
+    
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('blur', handleWindowBlur);
+    };
+  }, [loading, progress, progressText, file, transcription, logs, saveStateToStorage, restoreStateFromStorage]);
+
+  // Предупреждение при попытке покинуть страницу во время транскрибации
+  useEffect(() => {
+    const handleBeforeUnload = (e) => {
+      if (loading) {
+        // Современные браузеры игнорируют кастомное сообщение, но показывают стандартное предупреждение
+        e.preventDefault();
+        // Для совместимости со старыми браузерами
+        e.returnValue = 'Идет транскрибация. Все несохраненные данные будут потеряны. Вы уверены, что хотите покинуть страницу?';
+        return e.returnValue;
+      }
+    };
+
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+    };
+  }, [loading]);
+
+
+  // Сохранение состояния в sessionStorage (синхронно при каждом изменении)
+  useEffect(() => {
+    if (loading || file) {
+      const stateToSave = {
+        loading,
+        progress,
+        progressText,
+        fileInfo: file ? {
+          name: file.name,
+          size: file.size,
+        } : null,
+        transcription,
+        logs: logs.slice(-10), // Сохраняем последние 10 логов
+      };
+      try {
+        sessionStorage.setItem(STORAGE_KEY, JSON.stringify(stateToSave));
+        console.log('State saved to sessionStorage:', { loading, fileName: file?.name });
+      } catch (e) {
+        console.error('Error saving state to sessionStorage:', e);
+      }
+    } else {
+      // Очищаем сохраненное состояние, если транскрибация завершена
+      sessionStorage.removeItem(STORAGE_KEY);
+    }
+  }, [loading, progress, progressText, file, transcription, logs]);
+
+  // Периодическая проверка и восстановление состояния (на случай если оно потерялось)
+  useEffect(() => {
+    const checkAndRestoreState = () => {
+      // Если у нас нет загрузки, но в sessionStorage есть состояние загрузки - восстанавливаем
+      if (!loading && !file) {
+        const savedState = sessionStorage.getItem(STORAGE_KEY);
+        if (savedState) {
+          try {
+            const state = JSON.parse(savedState);
+            if (state.loading && state.fileInfo) {
+              console.log('State mismatch detected, restoring from sessionStorage');
+              setLoading(true);
+              setProgress(state.progress || 0);
+              setProgressText(state.progressText || 'Транскрибация в процессе...');
+              setFile({
+                name: state.fileInfo.name,
+                size: state.fileInfo.size,
+              });
+              setLogs(state.logs || []);
+              addLog('Восстановлено состояние транскрибации. Запрос продолжает выполняться в фоне.', 'info');
+            }
+          } catch (e) {
+            console.error('Error restoring state on check:', e);
+          }
+        }
+      }
+    };
+
+    // Проверяем каждые 2 секунды
+    const interval = setInterval(checkAndRestoreState, 2000);
+    
+    return () => clearInterval(interval);
+  }, [loading, file]);
+
+  // Сохранение транскрибации
+  const saveTranscription = async () => {
+    if (!transcription || !file) {
+      return;
+    }
+
+    try {
+      await axios.post(`${API_BASE_URL}/api/v1/transcriptions/save`, {
+        text: transcription,
+        filename: file.name,
+        file_size: file.size,
+      });
+      addLog('Транскрибация сохранена', 'success');
+      // Обновляем список транскрибаций
+      await loadTranscriptions();
+    } catch (err) {
+      console.error('Error saving transcription:', err);
+      addLog('Ошибка при сохранении транскрибации', 'error');
+    }
+  };
+
+  // Удаление транскрибации
+  const deleteTranscription = async (transcriptionId) => {
+    // Для удаления всегда показываем подтверждение, игнорируя настройку "Don't show this again"
+    const confirmed = await showConfirm('Вы уверены, что хотите удалить эту транскрибацию?', true);
+    if (!confirmed) {
+      return;
+    }
+
+    try {
+      await axios.delete(`${API_BASE_URL}/api/v1/transcriptions/${transcriptionId}`);
+      addLog('Транскрибация удалена', 'success');
+      // Обновляем список транскрибаций
+      await loadTranscriptions();
+    } catch (err) {
+      console.error('Error deleting transcription:', err);
+      addLog('Ошибка при удалении транскрибации', 'error');
+    }
   };
 
   const handleFileChange = (e) => {
@@ -31,22 +335,21 @@ function AudioTranscriber() {
         return;
       }
 
+      // Проверяем размер файла
+      const fileSizeMB = selectedFile.size / (1024 * 1024);
+      if (fileSizeMB > MAX_FILE_SIZE_MB) {
+        setError(`Файл слишком большой (${fileSizeMB.toFixed(2)} MB). Максимальный размер: ${MAX_FILE_SIZE_MB} MB`);
+        return;
+      }
+
       setFile(selectedFile);
       setError(null);
-      setTranscriptionParts([]);
-      setFileParts([]);
+      setTranscription('');
       setLogs([]);
       setProgress(0);
       setProgressText('');
 
-      const fileSizeMB = selectedFile.size / (1024 * 1024);
-      // Инициализируем пустой массив частей - они будут созданы при транскрибации
-      setFileParts([]);
       addLog(`Файл выбран: ${selectedFile.name} (${fileSizeMB.toFixed(2)} MB)`, 'info');
-      if (fileSizeMB > 10) {
-        addLog(`Файл будет автоматически разбит на части при транскрибации`, 'info');
-      }
-
       console.log('File selected:', selectedFile.name, selectedFile.size);
     }
   };
@@ -63,55 +366,37 @@ function AudioTranscriber() {
     e.preventDefault();
   };
 
-  const transcribePart = async (chunkData, partIndex, totalParts) => {
+  const transcribe = async () => {
+    if (!file) {
+      setError('Выберите аудио файл');
+      return;
+    }
+
+    const fileSizeMB = file.size / (1024 * 1024);
+    if (fileSizeMB > MAX_FILE_SIZE_MB) {
+      setError(`Файл слишком большой (${fileSizeMB.toFixed(2)} MB). Максимальный размер: ${MAX_FILE_SIZE_MB} MB`);
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
+    setTranscription('');
+    setProgress(0);
+    setProgressText('Обработка файла...');
+    setLogs([]);
+
+    addLog('Начало транскрибации...', 'info');
+    addLog(`Файл: ${file.name} (${fileSizeMB.toFixed(2)} MB)`, 'info');
+
     try {
-      // Обновляем состояние части
-      setFileParts(prev => prev.map((p, idx) => 
-        idx === partIndex ? { ...p, loading: true, error: null } : p
-      ));
-
-      addLog(`Обработка части ${chunkData.index}/${totalParts}...`, 'info');
-
-      // Конвертируем base64 обратно в blob
-      const binaryString = atob(chunkData.data);
-      const bytes = new Uint8Array(binaryString.length);
-      for (let i = 0; i < binaryString.length; i++) {
-        bytes[i] = binaryString.charCodeAt(i);
-      }
-      const blob = new Blob([bytes]);
-      
-      // Нормализуем расширение файла (добавляем точку, если её нет)
-      let fileExtension = chunkData.extension || '.mp3';
-      if (!fileExtension.startsWith('.')) {
-        fileExtension = '.' + fileExtension;
-      }
-      
-      // Проверяем размер части
-      const chunkSizeMB = chunkData.size / (1024 * 1024);
-      if (chunkSizeMB > 15) {
-        throw new Error(`Часть ${chunkData.index} слишком большая: ${chunkSizeMB.toFixed(2)} MB (максимум: 15 MB)`);
-      }
-      
-      // Определяем правильный MIME type на основе расширения
-      const mimeTypeMap = {
-        '.mp3': 'audio/mpeg',
-        '.wav': 'audio/wav',
-        '.ogg': 'audio/ogg',
-        '.m4a': 'audio/m4a',
-        '.webm': 'audio/webm',
-        '.mp4': 'video/mp4',
-        '.mpeg': 'audio/mpeg',
-        '.mpga': 'audio/mpeg',
-      };
-      const mimeType = mimeTypeMap[fileExtension] || 'audio/mpeg';
-      const partFile = new File([blob], `chunk_${chunkData.index}${fileExtension}`, { 
-        type: mimeType
-      });
-      
-      addLog(`Отправка части ${chunkData.index}: ${chunkSizeMB.toFixed(2)} MB, формат: ${fileExtension}`, 'info');
+      setProgress(10);
+      setProgressText('Отправка файла на сервер...');
 
       const formData = new FormData();
-      formData.append('file', partFile);
+      formData.append('file', file);
+
+      setProgress(30);
+      setProgressText('Транскрибация...');
 
       const response = await axios.post(
         `${API_BASE_URL}/api/v1/transcribe`,
@@ -120,271 +405,80 @@ function AudioTranscriber() {
           headers: {
             'Content-Type': 'multipart/form-data',
           },
+          timeout: 300000, // 5 минут таймаут
+          onUploadProgress: (progressEvent) => {
+            if (progressEvent.total) {
+              const uploadProgress = Math.round((progressEvent.loaded * 100) / progressEvent.total);
+              const newProgress = 30 + Math.round(uploadProgress * 0.5); // 30-80% для загрузки и обработки
+              setProgress(newProgress);
+              setProgressText(`Загрузка: ${uploadProgress}%`);
+            }
+          },
         }
       );
 
       if (response.data && response.data.transcription) {
-        // Обновляем состояние части с результатом
-        setFileParts(prev => prev.map((p, idx) => 
-          idx === partIndex ? { 
-            ...p, 
-            loading: false, 
-            transcription: response.data.transcription,
-            error: null
-          } : p
-        ));
-
-        // Обновляем массив частей транскрипции
-        setTranscriptionParts(prev => {
-          const newParts = [...prev];
-          newParts[partIndex] = {
-            index: chunkData.index,
+        setTranscription(response.data.transcription);
+        setProgress(100);
+        setProgressText('Готово!');
+        addLog(`Транскрибация завершена (${response.data.transcription.length} символов)`, 'success');
+        
+        // Автоматически сохраняем транскрибацию
+        try {
+          await axios.post(`${API_BASE_URL}/api/v1/transcriptions/save`, {
             text: response.data.transcription,
-            size: response.data.transcription.length,
-          };
-          return newParts;
-        });
-
-        addLog(`Часть ${chunkData.index}/${totalParts} обработана (${response.data.transcription.length} символов)`, 'success');
+            filename: file.name,
+            file_size: file.size,
+          });
+          addLog('Транскрибация автоматически сохранена', 'success');
+          // Обновляем список транскрибаций
+          await loadTranscriptions();
+        } catch (saveErr) {
+          console.error('Error auto-saving transcription:', saveErr);
+          // Не показываем ошибку пользователю, так как транскрибация успешна
+        }
+        
+        // Очищаем сохраненное состояние после успешной транскрибации
+        sessionStorage.removeItem(STORAGE_KEY);
       } else {
         throw new Error('Ответ от сервера не содержит транскрипции');
       }
-    } catch (err) {
-      const errorMessage = err.response?.data?.detail || err.response?.data?.message || err.message || 'Ошибка при транскрибации';
-      
-      // Детальное логирование ошибки
-      console.error(`Ошибка транскрипции части ${chunkData.index}:`, {
-        error: err,
-        response: err.response?.data,
-        status: err.response?.status,
-        chunkData: {
-          index: chunkData.index,
-          size: chunkData.size,
-          extension: chunkData.extension,
-          hasData: !!chunkData.data,
-          dataLength: chunkData.data?.length
-        }
-      });
-      
-      setFileParts(prev => prev.map((p, idx) => 
-        idx === partIndex ? { ...p, loading: false, error: errorMessage } : p
-      ));
-
-      addLog(`Ошибка при обработке части ${chunkData.index}: ${errorMessage}`, 'error');
-      throw err;
-    }
-  };
-
-  const transcribe = async () => {
-    if (!file) {
-      setError('Выберите аудио файл');
-      return;
-    }
-
-    setLoading(true);
-    setError(null);
-    setTranscriptionParts([]);
-    setProgress(0);
-    setProgressText('Подготовка файла...');
-    setLogs([]);
-
-    addLog('Начало транскрибации...', 'info');
-    addLog(`Файл: ${file.name}`, 'info');
-
-    try {
-      // Если файл больше 10MB, разбиваем на части с помощью ffmpeg
-      const fileSizeMB = file.size / (1024 * 1024);
-      let chunks = [];
-      
-      if (fileSizeMB > 10) {
-        setProgress(5);
-        setProgressText('Разбиение файла на части...');
-        addLog(`Файл большой (${fileSizeMB.toFixed(2)} MB), разбиваем на части...`, 'info');
-        
-        const formData = new FormData();
-        formData.append('file', file);
-        // chunk_duration не указываем - сервер использует адаптивную стратегию
-        
-        const splitResponse = await axios.post(
-          `${API_BASE_URL}/api/v1/transcribe/split`,
-          formData,
-          {
-            headers: {
-              'Content-Type': 'multipart/form-data',
-            },
-          }
-        );
-        
-        chunks = splitResponse.data.chunks;
-        addLog(`Файл разбит на ${chunks.length} частей`, 'success');
-        
-        // Инициализируем состояние частей
-        const parts = chunks.map(chunk => ({
-          index: chunk.index,
-          start: 0,
-          end: chunk.size,
-          size: chunk.size,
-          transcription: '',
-          loading: false,
-          error: null,
-        }));
-        setFileParts(parts);
-      } else {
-        // Файл маленький, обрабатываем целиком
-        chunks = [{
-          index: 1,
-          data: null, // Будем отправлять оригинальный файл
-          size: file.size,
-          extension: file.name.split('.').pop()
-        }];
-        setFileParts([{
-          index: 1,
-          start: 0,
-          end: file.size,
-          size: file.size,
-          transcription: '',
-          loading: false,
-          error: null,
-        }]);
-      }
-
-      // Обрабатываем каждую часть последовательно
-      for (let i = 0; i < chunks.length; i++) {
-        const chunk = chunks[i];
-        const partProgress = ((i + 1) / chunks.length) * 100;
-        
-        setProgress(Math.round(5 + (partProgress * 0.9))); // 5% на разбиение, 90% на обработку
-        setProgressText(`Обработка части ${i + 1}/${chunks.length}...`);
-
-        try {
-          if (chunk.data) {
-            // Это часть из разбиения
-            await transcribePart(chunk, i, chunks.length);
-          } else {
-          // Это оригинальный файл (маленький)
-          const formData = new FormData();
-          formData.append('file', file);
-          
-          const response = await axios.post(
-            `${API_BASE_URL}/api/v1/transcribe`,
-            formData,
-            {
-              headers: {
-                'Content-Type': 'multipart/form-data',
-              },
-            }
-          );
-          
-          if (response.data && response.data.transcription) {
-            setFileParts(prev => prev.map((p, idx) => 
-              idx === i ? { 
-                ...p, 
-                loading: false, 
-                transcription: response.data.transcription,
-                error: null
-              } : p
-            ));
-            
-            setTranscriptionParts(prev => {
-              const newParts = [...prev];
-              newParts[i] = {
-                index: 1,
-                text: response.data.transcription,
-                size: response.data.transcription.length,
-              };
-              return newParts;
-            });
-            
-            addLog(`Транскрибация завершена (${response.data.transcription.length} символов)`, 'success');
-          }
-        }
-        } catch (partError) {
-          // Ошибка при обработке части, но продолжаем обработку остальных
-          const errorMessage = partError.response?.data?.detail || partError.message || 'Ошибка при транскрибации части';
-          addLog(`Ошибка при обработке части ${i + 1}: ${errorMessage}`, 'error');
-          setFileParts(prev => prev.map((p, idx) => 
-            idx === i ? { ...p, loading: false, error: errorMessage } : p
-          ));
-          // Не прерываем цикл, продолжаем обработку остальных частей
-        }
-      }
-
-      // Проверяем, есть ли успешно обработанные части
-      const currentParts = fileParts;
-      const successfulParts = currentParts.filter(p => p.transcription && !p.error);
-      if (successfulParts.length === 0) {
-        throw new Error('Не удалось обработать ни одну часть файла');
-      }
-
-      setProgress(100);
-      setProgressText('Готово!');
-      addLog(`Обработано ${successfulParts.length}/${chunks.length} частей успешно`, successfulParts.length === chunks.length ? 'success' : 'warning');
     } catch (err) {
       console.error('Transcription error:', err);
       const errorMessage = err.response?.data?.detail || err.response?.data?.message || err.message || 'Ошибка при транскрибации';
       setError(`Ошибка: ${errorMessage}`);
       setProgress(0);
       setProgressText('');
+      addLog(`Ошибка: ${errorMessage}`, 'error');
+      
+      // Очищаем сохраненное состояние при ошибке
+      sessionStorage.removeItem(STORAGE_KEY);
     } finally {
       setLoading(false);
     }
   };
 
-  const downloadPart = (partIndex) => {
-    const part = transcriptionParts[partIndex];
-    if (!part || !part.text) return;
+  const downloadTranscription = () => {
+    if (!transcription) return;
 
-    const blob = new Blob([part.text], { type: 'text/plain;charset=utf-8' });
+    const blob = new Blob([transcription], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `transcription_${file?.name?.replace(/\.[^/.]+$/, '') || 'audio'}_part${part.index}.txt`;
+    a.download = `transcription_${file?.name?.replace(/\.[^/.]+$/, '') || 'audio'}.txt`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    addLog(`Часть ${part.index} скачана`, 'success');
+    addLog('Транскрипция скачана', 'success');
   };
 
-  const copyPart = async (partIndex) => {
-    const part = transcriptionParts[partIndex];
-    if (!part || !part.text) return;
+  const copyTranscription = async () => {
+    if (!transcription) return;
 
     try {
-      await navigator.clipboard.writeText(part.text);
-      addLog(`Часть ${part.index} скопирована в буфер обмена`, 'success');
-    } catch (err) {
-      addLog(`Ошибка при копировании части ${part.index}`, 'error');
-    }
-  };
-
-  const downloadAll = () => {
-    const sortedParts = [...transcriptionParts].sort((a, b) => a.index - b.index);
-    const allText = sortedParts
-      .map((p, idx) => `--- Часть ${p.index} ---\n\n${p.text}`)
-      .join('\n\n\n');
-
-    const blob = new Blob([allText], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `transcription_${file?.name?.replace(/\.[^/.]+$/, '') || 'audio'}_all.txt`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-    addLog('Все части скачаны', 'success');
-  };
-
-  const copyAll = async () => {
-    const allText = transcriptionParts
-      .sort((a, b) => a.index - b.index)
-      .map(p => p.text)
-      .join('\n\n');
-
-    try {
-      await navigator.clipboard.writeText(allText);
-      addLog('Все части скопированы в буфер обмена', 'success');
+      await navigator.clipboard.writeText(transcription);
+      addLog('Транскрипция скопирована в буфер обмена', 'success');
     } catch (err) {
       addLog('Ошибка при копировании', 'error');
     }
@@ -392,18 +486,18 @@ function AudioTranscriber() {
 
   const resetForm = () => {
     setFile(null);
-    setTranscriptionParts([]);
-    setFileParts([]);
+    setTranscription('');
     setError(null);
     setProgress(0);
     setProgressText('');
     setLogs([]);
+    setLoading(false);
+    // Очищаем сохраненное состояние
+    sessionStorage.removeItem(STORAGE_KEY);
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
   };
-
-  const hasCompletedParts = transcriptionParts.length > 0 && transcriptionParts.every(p => p.text);
 
   return (
     <div className="audio-transcriber">
@@ -432,9 +526,6 @@ function AudioTranscriber() {
             <div className="file-details">
               <span className="file-name">{file.name}</span>
               <span className="file-size">{(file.size / 1024 / 1024).toFixed(2)} MB</span>
-              {fileParts.length > 1 && (
-                <span className="file-parts">Разделено на {fileParts.length} частей</span>
-              )}
             </div>
             {!loading && (
               <button className="remove-file" onClick={(e) => { e.stopPropagation(); resetForm(); }}>
@@ -446,7 +537,7 @@ function AudioTranscriber() {
           <div className="upload-placeholder">
             <span className="upload-icon">📁</span>
             <p>Перетащите аудио файл сюда или нажмите для выбора</p>
-            <span className="upload-hint">Поддерживаются: MP3, WAV, OGG, M4A, MP4 (файлы больше 10MB будут разбиты на части)</span>
+            <span className="upload-hint">Поддерживаются: MP3, WAV, OGG, M4A, MP4 (максимальный размер: {MAX_FILE_SIZE_MB}MB)</span>
           </div>
         )}
       </div>
@@ -474,13 +565,16 @@ function AudioTranscriber() {
           {loading ? '⏳ Транскрибирую...' : '🎤 Транскрибировать'}
         </button>
         
-        {hasCompletedParts && (
+        {transcription && (
           <>
-            <button className="btn-secondary" onClick={downloadAll}>
-              📥 Скачать все части
+            <button className="btn-secondary" onClick={downloadTranscription}>
+              📥 Скачать
             </button>
-            <button className="btn-secondary" onClick={copyAll}>
-              📋 Копировать все
+            <button className="btn-secondary" onClick={copyTranscription}>
+              📋 Копировать
+            </button>
+            <button className="btn-secondary" onClick={saveTranscription}>
+              💾 Сохранить
             </button>
           </>
         )}
@@ -493,56 +587,22 @@ function AudioTranscriber() {
         </div>
       )}
 
-      {/* Результаты по частям */}
-      {fileParts.length > 0 && (
-        <div className="parts-section">
-          <h3>📋 Части файла</h3>
-          <div className="parts-list">
-            {fileParts.map((part, index) => {
-              const transcriptionPart = transcriptionParts.find(p => p.index === part.index);
-              const hasTranscription = transcriptionPart && transcriptionPart.text;
-              
-              return (
-                <div key={index} className={`part-item ${hasTranscription ? 'completed' : ''} ${part.loading ? 'loading' : ''} ${part.error ? 'error' : ''}`}>
-                  <div className="part-header">
-                    <span className="part-number">Часть {part.index}</span>
-                    <span className="part-size">{(part.size / 1024 / 1024).toFixed(2)} MB</span>
-                    {part.loading && <span className="part-status">⏳ Обработка...</span>}
-                    {part.error && <span className="part-status error">❌ Ошибка</span>}
-                    {hasTranscription && <span className="part-status success">✅ Готово</span>}
-                  </div>
-                  
-                  {hasTranscription && (
-                    <div className="part-actions">
-                      <button 
-                        className="btn-part" 
-                        onClick={() => downloadPart(index)}
-                        title="Скачать эту часть"
-                      >
-                        📥 Скачать
-                      </button>
-                      <button 
-                        className="btn-part" 
-                        onClick={() => copyPart(index)}
-                        title="Копировать эту часть"
-                      >
-                        📋 Копировать
-                      </button>
-                      <span className="part-text-length">
-                        {transcriptionPart.text.length} символов
-                      </span>
-                    </div>
-                  )}
-                  
-                  {part.error && (
-                    <div className="part-error-message">
-                      {part.error}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
+      {/* Результат транскрибации */}
+      {transcription && (
+        <div className="transcription-result">
+          <div className="transcription-header">
+            <h3>📝 Результат транскрибации:</h3>
+            <span className="transcription-stats">
+              {transcription.length} символов
+            </span>
           </div>
+          <textarea
+            className="transcription-text"
+            value={transcription}
+            readOnly
+            rows={10}
+            placeholder="Результат транскрибации появится здесь..."
+          />
         </div>
       )}
 
@@ -557,6 +617,162 @@ function AudioTranscriber() {
                 <span className="log-message">{log.message}</span>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {/* Список сохраненных транскрибаций */}
+      <div className="saved-transcriptions-section">
+        <div className="transcriptions-header">
+          <h3>📚 Сохраненные транскрибации</h3>
+          <button 
+            className="btn-refresh" 
+            onClick={loadTranscriptions}
+            disabled={loadingTranscriptions}
+            title="Обновить список"
+          >
+            {loadingTranscriptions ? '⏳' : '🔄'}
+          </button>
+        </div>
+        
+        {loadingTranscriptions ? (
+          <div className="loading-transcriptions">Загрузка...</div>
+        ) : savedTranscriptions.length === 0 ? (
+          <div className="no-transcriptions">Нет сохраненных транскрибаций</div>
+        ) : (
+          <div className="transcriptions-list">
+            {savedTranscriptions.map((item) => (
+              <div key={item.id} className="transcription-item">
+                <div className="transcription-item-header">
+                  <div className="transcription-item-info">
+                    <span className="transcription-filename">📄 {item.filename}</span>
+                    <span className="transcription-meta">
+                      {(item.file_size / 1024 / 1024).toFixed(2)} MB • {item.text_length} символов
+                    </span>
+                    {item.created_at && (
+                      <span className="transcription-date">
+                        {new Date(item.created_at).toLocaleString('ru-RU')}
+                      </span>
+                    )}
+                  </div>
+                  <div className="transcription-item-actions">
+                    <button
+                      className="btn-view"
+                      onClick={() => {
+                        setTranscription(item.text);
+                        setFile({ name: item.filename, size: item.file_size });
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }}
+                      title="Просмотреть"
+                    >
+                      👁️
+                    </button>
+                    <button
+                      className="btn-copy-item"
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(item.text);
+                          addLog('Транскрибация скопирована', 'success');
+                        } catch (err) {
+                          addLog('Ошибка при копировании', 'error');
+                        }
+                      }}
+                      title="Копировать"
+                    >
+                      📋
+                    </button>
+                    <button
+                      className="btn-delete"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        deleteTranscription(item.id);
+                      }}
+                      title="Удалить"
+                      type="button"
+                    >
+                      🗑️
+                    </button>
+                  </div>
+                </div>
+                <div className="transcription-item-preview">
+                  {item.text.substring(0, 200)}
+                  {item.text.length > 200 && '...'}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Модальное окно подтверждения */}
+      {showConfirmDialog && (
+        <div className="confirm-modal-overlay" onClick={() => handleConfirm(false)}>
+          <div className="confirm-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="confirm-modal-icon">
+              <svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+                {/* Буква A */}
+                <path d="M32 12 L20 52 L28 52 L30 44 L34 44 L36 52 L44 52 L32 12 Z" 
+                      stroke="url(#gradient)" 
+                      strokeWidth="3" 
+                      strokeLinecap="round" 
+                      strokeLinejoin="round" 
+                      fill="none"/>
+                {/* Горизонтальная линия в A */}
+                <path d="M28 36 L36 36" 
+                      stroke="url(#gradient)" 
+                      strokeWidth="3" 
+                      strokeLinecap="round"/>
+                {/* Молния */}
+                <path d="M38 20 L42 28 L38 28 L40 36 L46 24 L42 24 L38 20 Z" 
+                      fill="url(#gradient)" 
+                      stroke="url(#gradient)" 
+                      strokeWidth="1.5" 
+                      strokeLinecap="round" 
+                      strokeLinejoin="round"/>
+                <defs>
+                  <linearGradient id="gradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor="#667eea" />
+                    <stop offset="100%" stopColor="#764ba2" />
+                  </linearGradient>
+                </defs>
+              </svg>
+            </div>
+            <div className="confirm-modal-title">
+              Подтвердите действие на {window.location.hostname || 'localhost:3000'}
+            </div>
+            <div className="confirm-modal-message">
+              {confirmMessage ? confirmMessage.split('\n\n').map((line, idx) => (
+                <React.Fragment key={idx}>
+                  {line}
+                  {idx < confirmMessage.split('\n\n').length - 1 && <><br /><br /></>}
+                </React.Fragment>
+              )) : 'Вы уверены, что хотите продолжить?'}
+            </div>
+            <div className="confirm-modal-checkbox">
+              <label>
+                <input
+                  type="checkbox"
+                  checked={dontShowAgain}
+                  onChange={(e) => setDontShowAgain(e.target.checked)}
+                />
+                <span>Don't show this again</span>
+              </label>
+            </div>
+            <div className="confirm-modal-actions">
+              <button 
+                className="confirm-modal-btn cancel"
+                onClick={() => handleConfirm(false)}
+              >
+                Cancel
+              </button>
+              <button 
+                className="confirm-modal-btn confirm"
+                onClick={() => handleConfirm(true)}
+              >
+                OK
+              </button>
+            </div>
           </div>
         </div>
       )}

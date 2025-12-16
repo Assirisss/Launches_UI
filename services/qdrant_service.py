@@ -281,3 +281,131 @@ class QdrantService:
         
         return list(books_dict.values())
 
+    def save_transcription(
+        self,
+        transcription_id: str,
+        text: str,
+        filename: str,
+        file_size: int,
+        collection_name: str = "transcriptions",
+    ) -> str:
+        """
+        Save transcription to Qdrant
+        
+        Args:
+            transcription_id: Unique transcription ID
+            text: Transcription text
+            filename: Original filename
+            file_size: File size in bytes
+            collection_name: Collection name (default: transcriptions)
+            
+        Returns:
+            Point ID
+        """
+        import time
+        from datetime import datetime
+        
+        name = collection_name
+        self.ensure_collection(name)
+        
+        # Create a zero vector (we don't need embeddings for transcriptions, just storage)
+        zero_vector = [0.0] * self.vector_size
+        
+        # Create point with transcription data
+        point = PointStruct(
+            id=transcription_id,
+            vector=zero_vector,
+            payload={
+                "text": text,
+                "filename": filename,
+                "file_size": file_size,
+                "text_length": len(text),
+                "created_at": datetime.now().isoformat(),
+                "timestamp": int(time.time()),
+            },
+        )
+        
+        # Insert point
+        client = self._get_client()
+        client.upsert(
+            collection_name=name,
+            points=[point],
+        )
+        
+        return transcription_id
+
+    def get_transcriptions(
+        self,
+        limit: int = 50,
+        offset: int = 0,
+        collection_name: str = "transcriptions",
+    ) -> List[Dict[str, Any]]:
+        """
+        Get list of transcriptions from collection
+        
+        Args:
+            limit: Maximum number of results (default: 50)
+            offset: Offset for pagination (default: 0)
+            collection_name: Collection name (default: transcriptions)
+            
+        Returns:
+            List of transcription dictionaries
+        """
+        name = collection_name
+        client = self._get_client()
+        
+        # Scroll through points
+        result = client.scroll(
+            collection_name=name,
+            limit=limit,
+            offset=offset,
+            with_payload=True,
+            with_vectors=False,
+        )
+        
+        points, _ = result
+        
+        transcriptions = []
+        for point in points:
+            payload = point.payload
+            transcriptions.append({
+                "id": str(point.id),
+                "text": payload.get("text", ""),
+                "filename": payload.get("filename", "unknown"),
+                "file_size": payload.get("file_size", 0),
+                "text_length": payload.get("text_length", 0),
+                "created_at": payload.get("created_at", ""),
+                "timestamp": payload.get("timestamp", 0),
+            })
+        
+        # Sort by timestamp descending (newest first)
+        transcriptions.sort(key=lambda x: x.get("timestamp", 0), reverse=True)
+        
+        return transcriptions
+
+    def delete_transcription(
+        self,
+        transcription_id: str,
+        collection_name: str = "transcriptions",
+    ) -> bool:
+        """
+        Delete transcription from collection
+        
+        Args:
+            transcription_id: Transcription ID to delete
+            collection_name: Collection name (default: transcriptions)
+            
+        Returns:
+            True if deleted, False if not found
+        """
+        try:
+            name = collection_name
+            client = self._get_client()
+            client.delete(
+                collection_name=name,
+                points_selector=[transcription_id],
+            )
+            return True
+        except Exception:
+            return False
+

@@ -121,7 +121,7 @@ async def split_audio_file(file: UploadFile = File(...), chunk_duration: int = N
             # Check sizes of all chunks
             chunks_data = []
             has_oversized_chunks = False
-            max_chunk_size_mb = 10  # Final limit for Polza.AI: 10MB
+            max_chunk_size_mb = 8  # Final limit for Polza.AI: 8MB
             max_chunk_size_bytes = max_chunk_size_mb * 1024 * 1024
             
             for idx, chunk_file in enumerate(chunk_files):
@@ -134,7 +134,7 @@ async def split_audio_file(file: UploadFile = File(...), chunk_duration: int = N
                         has_oversized_chunks = True
                         logger.warning(f"Chunk {idx + 1} exceeds threshold: {chunk_size_mb:.2f} MB (threshold: {size_threshold_mb} MB)")
                     
-                    # Check final limit (10MB)
+                    # Check final limit (8MB)
                     if len(chunk_content) > max_chunk_size_bytes:
                         logger.error(f"Chunk {idx + 1} is too large: {chunk_size_mb:.2f} MB (max: {max_chunk_size_mb} MB)")
                         logger.warning(f"Skipping chunk {idx + 1} as it exceeds the maximum size")
@@ -197,7 +197,7 @@ async def transcribe_audio(file: UploadFile = File(...)):
     Transcribe audio file using Whisper API via Polza.AI
     
     Supported formats: MP3, WAV, OGG, M4A, WEBM, MP4
-    Maximum file size: 10MB per chunk
+    Maximum file size: 9MB for whole files, 8MB per chunk
     """
     # Validate file type
     allowed_extensions = {'.mp3', '.wav', '.ogg', '.m4a', '.webm', '.mp4', '.mpeg', '.mpga'}
@@ -243,15 +243,15 @@ async def transcribe_audio(file: UploadFile = File(...)):
         )
     
     # Check file size 
-    # Polza.AI имеет ограничение на 10MB для файлов
-    # Учитываем, что base64 увеличивает размер на ~33%, поэтому для data URI лимита ~13MB
-    # нужно ограничить оригинальный файл до ~10MB
+    # Polza.AI имеет ограничение на размер файлов
+    # Для целых файлов: до 15MB (с учетом base64 ~20MB data URI)
+    # Для частей (chunks): до 8MB (с учетом base64 ~11MB data URI)
     file_size_mb = len(content) / 1024 / 1024
     
     # Check if this is a chunk (filename contains "chunk" or "part")
     is_chunk = file.filename and ('chunk' in file.filename.lower() or 'part' in file.filename.lower())
-    # Устанавливаем лимит 10MB для всех файлов (как указано в документации Polza.AI)
-    max_size_mb = 10
+    # Устанавливаем лимит: 9MB для целых файлов, 8MB для частей
+    max_size_mb = 8 if is_chunk else 9
     
     if len(content) > max_size_mb * 1024 * 1024:
         raise HTTPException(
@@ -294,15 +294,16 @@ async def transcribe_audio(file: UploadFile = File(...)):
         logger.info(f"Base64 length: {len(base64_content)}, data URI length: {len(file_data_uri)} ({data_uri_size_mb:.2f} MB)")
         
         # Проверяем размер data URI
-        # Base64 увеличивает размер на ~33%, поэтому для 10MB файла data URI будет ~13MB
-        # Устанавливаем лимит 13MB для data URI (это примерно 10MB оригинального файла)
-        max_data_uri_mb = 13
+        # Base64 увеличивает размер на ~33%
+        # Для целых файлов: 15MB * 1.33 ≈ 20MB data URI
+        # Для частей: 8MB * 1.33 ≈ 11MB data URI
+        max_data_uri_mb = 11 if is_chunk else 20
         if len(file_data_uri) > max_data_uri_mb * 1024 * 1024:
             logger.error(f"Data URI слишком большой: {data_uri_size_mb:.2f} MB (максимум: {max_data_uri_mb} MB)")
             raise HTTPException(
                 status_code=400,
                 detail=f"Файл слишком большой для отправки через data URI ({data_uri_size_mb:.2f} MB, максимум: {max_data_uri_mb} MB). "
-                       f"Попробуйте уменьшить размер части до 10MB или меньше при разделении файла."
+                       f"Попробуйте уменьшить размер части до 8MB или меньше при разделении файла."
             )
         
         # Prepare request payload according to Polza.AI API docs

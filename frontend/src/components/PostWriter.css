@@ -178,10 +178,16 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 20px;
+  padding: 60px 0;
   background: #2a2a2a;
-  border-radius: 6px;
-  border: 1px solid #444;
+  border-radius: 6;
+  border-left: 1px solid #444;
+  border-right: 1px solid #444;
+  border-top: none;
+  border-bottom: none;
+  max-width: 550px;
+  margin-left: 20px;
+  margin-right: auto;
 }
 
 .output-header {
@@ -226,9 +232,12 @@
 
 .post-output {
   width: 100%;
-  padding: 12px;
-  border: 1px solid #444;
-  border-radius: 6px;
+  padding: 40px 0;
+  border-left: 1px solid #444;
+  border-right: 1px solid #444;
+  border-top: none;
+  border-bottom: none;
+  border-radius: 0;
   background: #1a1a1a;
   color: #ffffff;
   font-size: 14px;
@@ -236,6 +245,7 @@
   resize: vertical;
   min-height: 200px;
   line-height: 1.6;
+  display: block;
 }
 
 .post-output:focus {

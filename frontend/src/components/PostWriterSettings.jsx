@@ -33,6 +33,32 @@ const DEFAULT_MODELS = [
 
 const STORAGE_KEY = 'postWriterSettings';
 
+// Функция для конвертации стоимости из долларов в рубли
+const convertToRubles = (costStr) => {
+  // Извлекаем число из строки вида "≈ $0.003"
+  const match = costStr.match(/\$?([\d.]+)/);
+  if (!match) return '';
+  
+  const dollars = parseFloat(match[1]);
+  if (isNaN(dollars)) return '';
+  
+  // Курс доллара к рублю (примерно 95 руб за доллар на декабрь 2024)
+  const exchangeRate = 95;
+  const rubles = dollars * exchangeRate;
+  
+  // Форматируем результат
+  if (rubles < 0.01) {
+    // Если меньше 1 копейки, показываем в копейках с большей точностью
+    return `≈ ${(rubles * 100).toFixed(2)} коп.`;
+  } else if (rubles < 1) {
+    // Если меньше 1 рубля, показываем в копейках
+    return `≈ ${Math.round(rubles * 100)} коп.`;
+  } else {
+    // Если больше 1 рубля, показываем в рублях
+    return `≈ ${rubles.toFixed(2)}₽`;
+  }
+};
+
 function PostWriterSettings({ isOpen, onClose, onSave }) {
   const [systemPrompt, setSystemPrompt] = useState(DEFAULT_SYSTEM_PROMPT);
   const [promptTemplate, setPromptTemplate] = useState(DEFAULT_PROMPT_TEMPLATE);
@@ -158,10 +184,26 @@ function PostWriterSettings({ isOpen, onClose, onSave }) {
     setModels(models.filter(m => m.value !== value));
   };
 
+  // Обработка Escape - закрытие без сохранения
+  useEffect(() => {
+    if (!isOpen) return;
+    
+    const handleEscape = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    
+    window.addEventListener('keydown', handleEscape);
+    return () => window.removeEventListener('keydown', handleEscape);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   return (
-    <div className="settings-modal-overlay" onClick={onClose}>
+    <div className="settings-modal-overlay">
       <div className="settings-modal" onClick={(e) => e.stopPropagation()}>
         <div className="settings-modal-header">
           <h2>⚙️ Настройки генерации постов</h2>
@@ -240,7 +282,7 @@ function PostWriterSettings({ isOpen, onClose, onSave }) {
                     <label htmlFor={`model-${model.value}`} className="model-label">
                       <strong>{model.label}</strong>
                       <span className="model-details">
-                        {model.cost} • {model.apiModel}
+                        {model.cost} ({convertToRubles(model.cost)}) • {model.apiModel}
                       </span>
                     </label>
                   </div>
@@ -316,9 +358,6 @@ function PostWriterSettings({ isOpen, onClose, onSave }) {
             🔄 Сбросить к умолчанию
           </button>
           <div className="settings-footer-actions">
-            <button className="settings-cancel-btn" onClick={onClose}>
-              Отменить
-            </button>
             <button className="settings-save-btn" onClick={handleSave}>
               Сохранить
             </button>
