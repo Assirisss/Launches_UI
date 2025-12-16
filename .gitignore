@@ -65,6 +65,16 @@ lightrag/inputs/
 lightrag/.env
 lightrag/config.ini
 
+# LightRAG WebUI build artifacts
+lightrag/lightrag_webui/node_modules/
+lightrag/lightrag_webui/dist/
+lightrag/lightrag_webui/.env*
+
+# LightRAG Python build artifacts
+lightrag/**/__pycache__/
+lightrag/**/*.pyc
+lightrag/**/*.egg-info/
+
 # Node
 node_modules/
 npm-debug.log*
