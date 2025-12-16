@@ -92,6 +92,22 @@
   font-size: 0.9rem;
 }
 
+.file-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.estimated-time-badge {
+  color: #667eea;
+  font-size: 0.85rem;
+  background: rgba(102, 126, 234, 0.1);
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px solid rgba(102, 126, 234, 0.3);
+}
+
 .file-parts {
   color: #667eea;
   font-size: 0.85rem;
@@ -147,6 +163,50 @@
 .progress-percent {
   color: #667eea;
   font-weight: 600;
+}
+
+.time-info {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+  font-size: 0.85rem;
+  color: #777;
+  gap: 16px;
+}
+
+.elapsed-time {
+  color: #aaa;
+}
+
+.estimated-time {
+  color: #667eea;
+}
+
+.progress-actions {
+  margin-top: 12px;
+  display: flex;
+  justify-content: center;
+}
+
+.btn-cancel-loading {
+  padding: 8px 16px;
+  background: #ff6b7a;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-cancel-loading:hover {
+  background: #ff5252;
+  box-shadow: 0 4px 12px rgba(255, 107, 122, 0.4);
+}
+
+.btn-cancel-loading:active {
+  transform: scale(0.98);
 }
 
 .progress-eta {

@@ -12,6 +12,9 @@ function AudioTranscriber() {
   const [loading, setLoading] = useState(false);
   const [progress, setProgress] = useState(0);
   const [progressText, setProgressText] = useState('');
+  const [estimatedTime, setEstimatedTime] = useState(null);
+  const [elapsedTime, setElapsedTime] = useState(0);
+  const [startTime, setStartTime] = useState(null);
   const [error, setError] = useState(null);
   const [logs, setLogs] = useState([]);
   const [savedTranscriptions, setSavedTranscriptions] = useState([]);
@@ -27,6 +30,28 @@ function AudioTranscriber() {
   const addLog = (message, type = 'info') => {
     const timestamp = new Date().toLocaleTimeString('ru-RU');
     setLogs(prev => [...prev, { timestamp, message, type }]);
+  };
+
+  // Функция для расчета примерного времени транскрибации
+  const calculateEstimatedTime = (fileSizeMB) => {
+    // Примерная оценка: 1 МБ аудио ≈ 1 минута аудио (при среднем битрейте)
+    // Время транскрибации обычно составляет 1.5-2x от длительности аудио
+    // Используем коэффициент 2 для более консервативной оценки
+    const estimatedMinutes = fileSizeMB * 2;
+    return Math.ceil(estimatedMinutes); // Округляем вверх до целых минут
+  };
+
+  // Форматирование времени в читаемый вид
+  const formatTime = (seconds) => {
+    if (seconds < 60) {
+      return `${seconds} сек`;
+    }
+    const minutes = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    if (secs === 0) {
+      return `${minutes} мин`;
+    }
+    return `${minutes} мин ${secs} сек`;
   };
 
   // Функция для показа модального диалога подтверждения
@@ -100,8 +125,37 @@ function AudioTranscriber() {
               size: state.fileInfo.size,
             });
             setLogs(state.logs || []);
+            if (state.estimatedTime) {
+              setEstimatedTime(state.estimatedTime);
+            } else if (state.fileInfo) {
+              // Если estimatedTime не было сохранено, пересчитываем на основе размера файла
+              const fileSizeMB = state.fileInfo.size / (1024 * 1024);
+              const estimatedMinutes = calculateEstimatedTime(fileSizeMB);
+              setEstimatedTime(estimatedMinutes * 60);
+            }
+            // Восстанавливаем startTime для таймера, если загрузка была активна
+            if (state.loading) {
+              const savedElapsedTime = state.elapsedTime || 0;
+              setElapsedTime(savedElapsedTime);
+              setStartTime(Date.now() - savedElapsedTime * 1000);
+            }
             addLog('Восстановлено состояние транскрибации. Запрос продолжает выполняться в фоне.', 'info');
             return true;
+          }
+        } else if (state.fileInfo && !state.loading) {
+          // Если файл был выбран, но транскрибация не идет - восстанавливаем только файл
+          if (!file || file.name !== state.fileInfo.name) {
+            setFile({
+              name: state.fileInfo.name,
+              size: state.fileInfo.size,
+            });
+            if (state.estimatedTime) {
+              setEstimatedTime(state.estimatedTime);
+            }
+            if (state.transcription) {
+              setTranscription(state.transcription);
+            }
+            setLogs(state.logs || []);
           }
         }
       } catch (e) {
@@ -119,13 +173,11 @@ function AudioTranscriber() {
     // Восстанавливаем состояние при монтировании
     restoreStateFromStorage();
 
-    // Также восстанавливаем при событии pageshow (когда страница становится видимой из кэша)
+    // Также восстанавливаем при событии pageshow (при возврате на вкладку или перезагрузке)
     const handlePageShow = (e) => {
-      if (e.persisted) {
-        // Страница была загружена из кэша (например, при возврате на вкладку)
-        console.log('Page shown from cache, restoring state');
-        restoreStateFromStorage();
-      }
+      // Восстанавливаем состояние и при перезагрузке, и при возврате из кэша
+      console.log('Page shown, restoring state');
+      restoreStateFromStorage();
     };
 
     window.addEventListener('pageshow', handlePageShow);
@@ -147,6 +199,8 @@ function AudioTranscriber() {
         } : null,
         transcription,
         logs: logs.slice(-10),
+        estimatedTime,
+        elapsedTime,
       };
       try {
         sessionStorage.setItem(STORAGE_KEY, JSON.stringify(stateToSave));
@@ -154,7 +208,7 @@ function AudioTranscriber() {
         console.error('Error saving state to storage:', e);
       }
     }
-  }, [loading, progress, progressText, file, transcription, logs]);
+  }, [loading, progress, progressText, file, transcription, logs, estimatedTime, elapsedTime]);
 
   // Сохранение и восстановление состояния при переключении вкладок
   useEffect(() => {
@@ -176,6 +230,8 @@ function AudioTranscriber() {
             } : null,
             transcription,
             logs: logs.slice(-10),
+            estimatedTime,
+            elapsedTime,
           };
           try {
             sessionStorage.setItem(STORAGE_KEY, JSON.stringify(stateToSave));
@@ -204,7 +260,7 @@ function AudioTranscriber() {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('blur', handleWindowBlur);
     };
-  }, [loading, progress, progressText, file, transcription, logs, saveStateToStorage, restoreStateFromStorage]);
+  }, [loading, progress, progressText, file, transcription, logs, estimatedTime, saveStateToStorage, restoreStateFromStorage]);
 
   // Предупреждение при попытке покинуть страницу во время транскрибации
   useEffect(() => {
@@ -238,6 +294,8 @@ function AudioTranscriber() {
         } : null,
         transcription,
         logs: logs.slice(-10), // Сохраняем последние 10 логов
+        estimatedTime,
+        elapsedTime,
       };
       try {
         sessionStorage.setItem(STORAGE_KEY, JSON.stringify(stateToSave));
@@ -249,41 +307,8 @@ function AudioTranscriber() {
       // Очищаем сохраненное состояние, если транскрибация завершена
       sessionStorage.removeItem(STORAGE_KEY);
     }
-  }, [loading, progress, progressText, file, transcription, logs]);
+  }, [loading, progress, progressText, file, transcription, logs, estimatedTime, elapsedTime]);
 
-  // Периодическая проверка и восстановление состояния (на случай если оно потерялось)
-  useEffect(() => {
-    const checkAndRestoreState = () => {
-      // Если у нас нет загрузки, но в sessionStorage есть состояние загрузки - восстанавливаем
-      if (!loading && !file) {
-        const savedState = sessionStorage.getItem(STORAGE_KEY);
-        if (savedState) {
-          try {
-            const state = JSON.parse(savedState);
-            if (state.loading && state.fileInfo) {
-              console.log('State mismatch detected, restoring from sessionStorage');
-              setLoading(true);
-              setProgress(state.progress || 0);
-              setProgressText(state.progressText || 'Транскрибация в процессе...');
-              setFile({
-                name: state.fileInfo.name,
-                size: state.fileInfo.size,
-              });
-              setLogs(state.logs || []);
-              addLog('Восстановлено состояние транскрибации. Запрос продолжает выполняться в фоне.', 'info');
-            }
-          } catch (e) {
-            console.error('Error restoring state on check:', e);
-          }
-        }
-      }
-    };
-
-    // Проверяем каждые 2 секунды
-    const interval = setInterval(checkAndRestoreState, 2000);
-    
-    return () => clearInterval(interval);
-  }, [loading, file]);
 
   // Сохранение транскрибации
   const saveTranscription = async () => {
@@ -348,8 +373,15 @@ function AudioTranscriber() {
       setLogs([]);
       setProgress(0);
       setProgressText('');
+      
+      // Рассчитываем примерное время транскрибации
+      const estimatedMinutes = calculateEstimatedTime(fileSizeMB);
+      setEstimatedTime(estimatedMinutes * 60); // Конвертируем в секунды
+      setElapsedTime(0);
+      setStartTime(null);
 
       addLog(`Файл выбран: ${selectedFile.name} (${fileSizeMB.toFixed(2)} MB)`, 'info');
+      addLog(`Примерное время транскрибации: ~${estimatedMinutes} мин`, 'info');
       console.log('File selected:', selectedFile.name, selectedFile.size);
     }
   };
@@ -384,9 +416,14 @@ function AudioTranscriber() {
     setProgress(0);
     setProgressText('Обработка файла...');
     setLogs([]);
+    setElapsedTime(0);
+    setStartTime(Date.now()); // Запускаем таймер
 
     addLog('Начало транскрибации...', 'info');
     addLog(`Файл: ${file.name} (${fileSizeMB.toFixed(2)} MB)`, 'info');
+    if (estimatedTime) {
+      addLog(`Примерное время: ~${formatTime(estimatedTime)}`, 'info');
+    }
 
     try {
       setProgress(10);
@@ -455,8 +492,23 @@ function AudioTranscriber() {
       sessionStorage.removeItem(STORAGE_KEY);
     } finally {
       setLoading(false);
+      setStartTime(null); // Останавливаем таймер
     }
   };
+
+  // Таймер для отслеживания прошедшего времени
+  useEffect(() => {
+    if (!loading || !startTime) {
+      return;
+    }
+
+    const interval = setInterval(() => {
+      const elapsed = Math.floor((Date.now() - startTime) / 1000);
+      setElapsedTime(elapsed);
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [loading, startTime]);
 
   const downloadTranscription = () => {
     if (!transcription) return;
@@ -492,11 +544,34 @@ function AudioTranscriber() {
     setProgressText('');
     setLogs([]);
     setLoading(false);
+    setEstimatedTime(null);
+    setElapsedTime(0);
+    setStartTime(null);
     // Очищаем сохраненное состояние
     sessionStorage.removeItem(STORAGE_KEY);
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
+  };
+
+  const cancelLoading = () => {
+    // Полностью сбрасываем состояние, включая файл
+    setFile(null);
+    setTranscription('');
+    setError(null);
+    setProgress(0);
+    setProgressText('');
+    setLogs([]);
+    setLoading(false);
+    setEstimatedTime(null);
+    setElapsedTime(0);
+    setStartTime(null);
+    // Очищаем сохраненное состояние
+    sessionStorage.removeItem(STORAGE_KEY);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+    addLog('Загрузка отменена', 'info');
   };
 
   return (
@@ -525,7 +600,14 @@ function AudioTranscriber() {
             <span className="file-icon">🎵</span>
             <div className="file-details">
               <span className="file-name">{file.name}</span>
-              <span className="file-size">{(file.size / 1024 / 1024).toFixed(2)} MB</span>
+              <div className="file-meta">
+                <span className="file-size">{(file.size / 1024 / 1024).toFixed(2)} MB</span>
+                {estimatedTime && !loading && (
+                  <span className="estimated-time-badge">
+                    ⏱️ ~{formatTime(estimatedTime)}
+                  </span>
+                )}
+              </div>
             </div>
             {!loading && (
               <button className="remove-file" onClick={(e) => { e.stopPropagation(); resetForm(); }}>
@@ -551,6 +633,23 @@ function AudioTranscriber() {
           <div className="progress-info">
             <span className="progress-text">{progressText}</span>
             <span className="progress-percent">{progress}%</span>
+          </div>
+          <div className="time-info">
+            <span className="elapsed-time">Прошло: {formatTime(elapsedTime)}</span>
+            {estimatedTime && (
+              <span className="estimated-time">
+                Примерно: ~{formatTime(estimatedTime)}
+              </span>
+            )}
+          </div>
+          <div className="progress-actions">
+            <button 
+              className="btn-cancel-loading"
+              onClick={cancelLoading}
+              title="Отменить загрузку"
+            >
+              ✕ Сбросить загрузку
+            </button>
           </div>
         </div>
       )}
