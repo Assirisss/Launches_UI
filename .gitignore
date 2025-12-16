@@ -49,7 +49,7 @@ Thumbs.db
 *.log
 
 # Docker
-.dockerignore
+# .dockerignore  # Оставляем .dockerignore в репозитории
 
 # Data
 *.db
@@ -57,6 +57,13 @@ Thumbs.db
 *.sqlite3
 lightrag_data/
 qdrant_data/
+
+# LightRAG data directories
+lightrag/data/
+lightrag/rag_storage/
+lightrag/inputs/
+lightrag/.env
+lightrag/config.ini
 
 # Node
 node_modules/
@@ -69,3 +76,14 @@ dist/
 build/
 *.egg-info/
 
+
+# Qdrant data
+qdrant/data/
+
+# Frontend build
+static/
+frontend/node_modules/
+frontend/dist/
+
+# Books/PDF files (usually large binary files)
+books/*.pdf

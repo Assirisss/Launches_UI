@@ -1,0 +1,8 @@
+.lightrag-webui-container {
+  width: 100%;
+  min-height: calc(100vh - 120px);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+}
+

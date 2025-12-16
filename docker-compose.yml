@@ -1,0 +1,86 @@
+services:
+  lightrag:
+    container_name: lightrag
+    build:
+      context: ./lightrag
+      dockerfile: Dockerfile
+    ports:
+      - "${LIGHTRAG_PORT:-9621}:9621"
+    volumes:
+      - ./lightrag/data/rag_storage:/app/data/rag_storage
+      - ./lightrag/data/inputs:/app/data/inputs
+    env_file:
+      - ./lightrag/.env
+    environment:
+      - WORKING_DIR=/app/data/rag_storage
+      - INPUT_DIR=/app/data/inputs
+      - TIKTOKEN_CACHE_DIR=/app/data/tiktoken
+      - QDRANT_URL=http://qdrant:6333
+    depends_on:
+      qdrant:
+        condition: service_healthy
+    restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - launches-network
+
+  launches-ui:
+    container_name: launches-ui
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "${LAUNCHES_UI_PORT:-8000}:8000"
+    volumes:
+      - .:/app
+    environment:
+      - LIGHTRAG_URL=http://lightrag:9621
+      - QDRANT_URL=http://qdrant:6333
+      - POLZA_AI_API_KEY=${POLZA_AI_API_KEY:-}
+      - POLZA_AI_API_URL=${POLZA_AI_API_URL:-https://api.polza.ai/v1}
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    depends_on:
+      qdrant:
+        condition: service_healthy
+      lightrag:
+        condition: service_started
+    restart: unless-stopped
+    networks:
+      - launches-network
+
+  qdrant:
+    container_name: qdrant
+    image: qdrant/qdrant:latest
+    ports:
+      - "${QDRANT_PORT:-6333}:6333"
+      - "${QDRANT_GRPC_PORT:-6334}:6334"
+    volumes:
+      - ./qdrant/data:/qdrant/storage
+    environment:
+      - QDRANT__SERVICE__HTTP_PORT=6333
+      - QDRANT__SERVICE__GRPC_PORT=6334
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:6333/"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+    networks:
+      - launches-network
+
+networks:
+  launches-network:
+    driver: bridge
+
+volumes:
+  lightrag-storage:
+    driver: local
+  lightrag-inputs:
+    driver: local

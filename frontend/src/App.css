@@ -1,0 +1,65 @@
+.App {
+  min-height: 100vh;
+  background: #0a0a0a;
+  padding: 20px;
+}
+
+.App-header {
+  background: #1a1a1a;
+  padding: 30px;
+  border-radius: 8px;
+  margin-bottom: 30px;
+  border: 1px solid #2a2a2a;
+}
+
+.App-header h1 {
+  color: #ffffff;
+  font-size: 2.5em;
+  margin-bottom: 10px;
+}
+
+.App-header p {
+  color: #a0a0a0;
+  font-size: 1.2em;
+  margin-bottom: 20px;
+}
+
+.main-nav {
+  display: flex;
+  gap: 15px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-top: 20px;
+}
+
+.main-nav a {
+  padding: 10px 20px;
+  text-decoration: none;
+  color: #a0a0a0;
+  border: 1px solid #2a2a2a;
+  border-radius: 5px;
+  transition: all 0.3s;
+  font-weight: 500;
+  background: #1a1a1a;
+}
+
+.main-nav a:hover {
+  background-color: #2a2a2a;
+  color: #ffffff;
+  border-color: #3a3a3a;
+}
+
+.main-nav a.active {
+  background-color: #2a2a2a;
+  color: #ffffff;
+  border-color: #4a4a4a;
+}
+
+main {
+  background: #0a0a0a;
+  padding: 40px;
+  border-radius: 8px;
+  border: 1px solid #1a1a1a;
+  min-height: calc(100vh - 300px);
+}
+

@@ -1,0 +1,54 @@
+"""Main FastAPI application."""
+from contextlib import asynccontextmanager
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from backend.app.core.config import settings
+from backend.app.routers import data_router, posts_router, health_router, lightrag_router
+from backend.app.services.polza_service import polza_service
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Application lifespan manager."""
+    # Startup
+    print("Starting Launches UI API...")
+    yield
+    # Shutdown
+    print("Shutting down Launches UI API...")
+    await polza_service.close()
+
+
+app = FastAPI(
+    title=settings.app_name,
+    description="UI API для продюсеров запусков - загрузка данных и генерация постов с AI",
+    version="0.1.0",
+    lifespan=lifespan,
+)
+
+# Configure CORS
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Include routers
+app.include_router(health_router)
+app.include_router(data_router, prefix=settings.api_v1_prefix)
+app.include_router(posts_router, prefix=settings.api_v1_prefix)
+# LightRAG router - already has /lightrag prefix, add /api/v1
+app.include_router(lightrag_router, prefix=settings.api_v1_prefix)
+
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(
+        "backend.app.main:app",
+        host="0.0.0.0",
+        port=8000,
+        reload=settings.debug,
+    )
+
