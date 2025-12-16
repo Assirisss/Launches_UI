@@ -63,6 +63,7 @@ lightrag/data/
 lightrag/rag_storage/
 lightrag/inputs/
 lightrag/.env
+lightrag/.env.*
 lightrag/config.ini
 
 # LightRAG WebUI build artifacts
