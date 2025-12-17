@@ -24,9 +24,43 @@ try:
 except ImportError:
     pass  # python-dotenv не установлен, используем системные переменные окружения
 
+# Setup logger
+logger = logging.getLogger(__name__)
+
 from services import ChunkingService, EmbeddingService, QdrantService
 from services.llm_service import LLMService
 from models.document import SearchResult
+
+# Import experts router and service
+import sys
+backend_path = Path(__file__).parent
+
+EXPERTS_AVAILABLE = False
+experts_router = None
+init_database = None
+close_pool = None
+
+try:
+    # Add project root to path
+    if str(backend_path) not in sys.path:
+        sys.path.insert(0, str(backend_path))
+    
+    # Check if asyncpg is available first
+    import asyncpg
+    
+    # Import using backend.app path
+    from backend.app.routers.experts import router as experts_router
+    from backend.app.services.expert_service import init_database, close_pool
+    EXPERTS_AVAILABLE = True
+    logger.info("Experts module loaded successfully")
+except ImportError as e:
+    logger.warning(f"Experts module not available (ImportError): {e}")
+    EXPERTS_AVAILABLE = False
+except Exception as e:
+    logger.error(f"Error loading experts module: {e}")
+    import traceback
+    traceback.print_exc()
+    EXPERTS_AVAILABLE = False
 
 app = FastAPI(
     title="Launches UI",
@@ -52,6 +86,31 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Initialize experts database on startup (if available)
+if EXPERTS_AVAILABLE and init_database:
+    @app.on_event("startup")
+    async def startup_experts():
+        """Initialize experts database on startup."""
+        try:
+            await init_database()
+            logger.info("Experts database initialized successfully")
+        except Exception as e:
+            logger.error(f"Failed to initialize experts database: {e}")
+
+    @app.on_event("shutdown")
+    async def shutdown_experts():
+        """Close database connections on shutdown."""
+        if close_pool:
+            try:
+                await close_pool()
+                logger.info("Experts database connections closed")
+            except Exception as e:
+                logger.error(f"Error closing database connections: {e}")
+
+    # Include experts router
+    app.include_router(experts_router, prefix="/api/v1")
+    logger.info("Experts router registered at /api/v1/experts")
 
 # URL LightRAG сервиса (из переменной окружения или по умолчанию)
 LIGHTRAG_URL = os.getenv("LIGHTRAG_URL", "http://lightrag:9621")
@@ -175,9 +234,23 @@ async def health():
     except Exception as e:
         lightrag_status = f"error: {str(e)}"
     
+    # Check PostgreSQL connection if experts module is available
+    postgres_status = "not_configured"
+    if EXPERTS_AVAILABLE:
+        try:
+            from backend.app.services.expert_service import get_pool
+            pool = await get_pool()
+            async with pool.acquire() as conn:
+                await conn.fetchval("SELECT 1")
+            postgres_status = "connected"
+        except Exception as e:
+            postgres_status = f"error: {str(e)}"
+    
     return {
         "status": "healthy",
-        "lightrag": lightrag_status
+        "lightrag": lightrag_status,
+        "postgres": postgres_status,
+        "experts_available": EXPERTS_AVAILABLE
     }
 
 
