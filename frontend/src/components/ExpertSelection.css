@@ -1,0 +1,38 @@
+.expert-selection-container {
+  width: 100%;
+  padding: 30px;
+  min-height: 100vh;
+}
+
+.expert-selection-header {
+  margin-bottom: 30px;
+}
+
+.expert-selection-header h2 {
+  color: #ffffff;
+  font-size: 2em;
+  margin: 0;
+}
+
+.expert-selection-content {
+  background: #1a1a1a;
+  padding: 40px;
+  border-radius: 8px;
+  border: 1px solid #2a2a2a;
+  min-height: 400px;
+}
+
+.expert-selection-welcome {
+  text-align: center;
+  color: #a0a0a0;
+}
+
+.expert-selection-welcome h3 {
+  color: #ffffff;
+  font-size: 1.5em;
+  margin-bottom: 15px;
+}
+
+.expert-selection-welcome p {
+  font-size: 1.1em;
+}
