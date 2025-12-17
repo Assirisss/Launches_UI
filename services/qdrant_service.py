@@ -349,6 +349,78 @@ class QdrantService:
             logger.error(f"Error in get_books for collection {collection_name or self.collection_name}: {str(e)}", exc_info=True)
             raise
 
+    def delete_book_by_id(
+        self,
+        book_id: str,
+        collection_name: Optional[str] = None,
+    ) -> int:
+        """
+        Delete all chunks for a specific book by book_id
+        
+        Args:
+            book_id: Book ID to delete
+            collection_name: Collection name (default: self.collection_name)
+            
+        Returns:
+            Number of deleted points
+        """
+        import logging
+        logger = logging.getLogger(__name__)
+        
+        try:
+            name = collection_name or self.collection_name
+            client = self._get_client()
+            
+            logger.info(f"Deleting book {book_id} from collection: {name}")
+            
+            # Create filter to delete all points with this book_id
+            delete_filter = Filter(
+                must=[
+                    FieldCondition(
+                        key="book_id",
+                        match=MatchValue(value=book_id),
+                    )
+                ]
+            )
+            
+            # First, count points to be deleted by scrolling with filter
+            point_ids = []
+            offset = None
+            while True:
+                scroll_result = client.scroll(
+                    collection_name=name,
+                    scroll_filter=delete_filter,
+                    limit=100,
+                    offset=offset,
+                    with_payload=False,
+                    with_vectors=False
+                )
+                points, next_offset = scroll_result
+                if not points:
+                    break
+                point_ids.extend([point.id for point in points])
+                if next_offset is None:
+                    break
+                offset = next_offset
+            
+            deleted_count = len(point_ids)
+            
+            if deleted_count > 0:
+                # Delete points using FilterSelector (more efficient for large deletions)
+                client.delete(
+                    collection_name=name,
+                    points_selector=FilterSelector(filter=delete_filter),
+                )
+                logger.info(f"Deleted {deleted_count} chunks for book {book_id} from collection {name}")
+            else:
+                logger.warning(f"No chunks found for book {book_id} in collection {name}")
+            
+            return deleted_count
+            
+        except Exception as e:
+            logger.error(f"Error deleting book {book_id} from collection {collection_name or self.collection_name}: {str(e)}", exc_info=True)
+            raise
+
     def save_transcription(
         self,
         transcription_id: str,

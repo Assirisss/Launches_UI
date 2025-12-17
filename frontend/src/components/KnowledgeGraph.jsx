@@ -7,6 +7,7 @@ import { EdgeCurvedArrowProgram, createEdgeCurveProgram } from '@sigma/edge-curv
 import { UndirectedGraph } from 'graphology';
 import { graphAPI } from '../api/lightrag';
 import { resolveNodeColor, DEFAULT_NODE_COLOR } from '../utils/graphColor';
+import DocumentsManager from './DocumentsManager';
 import './KnowledgeGraph.css';
 
 import '@react-sigma/core/lib/style.css';
@@ -703,6 +704,10 @@ function KnowledgeGraph() {
           <span>Узлов: {graph.order}</span>
           <span>Связей: {graph.size}</span>
         </div>
+      </div>
+
+      <div className="documents-section">
+        <DocumentsManager />
       </div>
     </div>
   );

@@ -445,6 +445,48 @@ async def delete_collection(collection_name: str):
         raise HTTPException(status_code=500, detail=f"Error deleting collection: {str(e)}")
 
 
+@app.delete("/books/{book_id}")
+async def delete_book(book_id: str, collection_name: Optional[str] = None):
+    """
+    Delete a book and all its chunks from Qdrant
+    
+    Args:
+        book_id: Book ID to delete
+        collection_name: Optional collection name (default: books_posts)
+    
+    Returns:
+        Success message with number of deleted chunks
+    """
+    import logging
+    logger = logging.getLogger(__name__)
+    
+    try:
+        logger.info(f"[delete_book] Request received, book_id: {book_id}, collection_name: {collection_name}")
+        qdrant = get_qdrant_service()
+        
+        # Run in executor to prevent blocking
+        import concurrent.futures
+        import asyncio
+        loop = asyncio.get_event_loop()
+        with concurrent.futures.ThreadPoolExecutor() as executor:
+            deleted_count = await loop.run_in_executor(
+                executor, 
+                qdrant.delete_book_by_id, 
+                book_id, 
+                collection_name
+            )
+        
+        logger.info(f"[delete_book] Book {book_id} deleted, chunks removed: {deleted_count}")
+        return {
+            "message": f"Book {book_id} deleted successfully",
+            "book_id": book_id,
+            "deleted_chunks": deleted_count
+        }
+    except Exception as e:
+        logger.error(f"[delete_book] Error deleting book {book_id}: {str(e)}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"Error deleting book: {str(e)}")
+
+
 # LightRAG proxy endpoints - через /api/v1/lightrag для совместимости с новой структурой
 @app.get("/api/v1/lightrag/{path:path}")
 @app.post("/api/v1/lightrag/{path:path}")

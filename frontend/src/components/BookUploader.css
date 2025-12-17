@@ -370,6 +370,22 @@
   position: relative;
 }
 
+.book-delete-button {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 18px;
+  padding: 5px 10px;
+  transition: transform 0.2s;
+  opacity: 0.7;
+  margin-left: auto;
+}
+
+.book-delete-button:hover {
+  transform: scale(1.2);
+  opacity: 1;
+}
+
 .book-icon {
   font-size: 1.5em;
 }

@@ -241,6 +241,36 @@ function BookUploader() {
     }
   }, [stage, loadBooks])
 
+  const handleDeleteBook = useCallback(async (bookId) => {
+    if (!bookId) {
+      setError('Ошибка: ID книги не найден')
+      return
+    }
+
+    console.log('Deleting book:', bookId)
+    
+    try {
+      const response = await axios.delete(`${API_BASE_URL}/books/${bookId}`)
+      console.log('Delete book response:', response.data)
+      
+      // Удаляем книгу из списка сразу (оптимистичное обновление)
+      setBooks(prevBooks => prevBooks.filter(book => book.book_id !== bookId))
+      
+      // Показываем сообщение об успехе
+      setResult({
+        message: `Книга удалена успешно. Удалено чанков: ${response.data.deleted_chunks || 0}`,
+        book_id: bookId
+      })
+    } catch (err) {
+      console.error('Error deleting book:', err)
+      const errorMsg = err.response?.data?.detail || err.message || 'Ошибка удаления книги'
+      setError(errorMsg)
+      
+      // При ошибке перезагружаем список книг
+      loadBooks()
+    }
+  }, [loadBooks])
+
   return (
     <div className="book-uploader">
       <div className="upload-section">
@@ -396,6 +426,13 @@ function BookUploader() {
                 <div className="book-card-header">
                   <span className="book-icon">📖</span>
                   <h4 className="book-title">{book.book_title || 'Без названия'}</h4>
+                  <button
+                    onClick={() => handleDeleteBook(book.book_id)}
+                    className="book-delete-button"
+                    title="Удалить книгу"
+                  >
+                    🗑️
+                  </button>
                 </div>
                 <div className="book-card-details">
                   <div className="book-detail">

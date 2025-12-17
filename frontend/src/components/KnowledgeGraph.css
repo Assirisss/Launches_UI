@@ -4,7 +4,7 @@
   min-height: calc(100vh - 300px);
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow: auto;
   background: #0a0a0a;
 }
 
@@ -75,13 +75,13 @@
 
 .graph-container {
   position: relative;
-  flex: 1 1 0;
+  flex: 0 0 auto;
   border: 1px solid #2a2a2a;
   border-radius: 8px;
   overflow: hidden;
   background: #1a1a1a;
-  margin: 0 20px;
-  min-height: 600px;
+  margin: 0 20px 20px;
+  height: 600px;
   display: flex;
   flex-direction: column;
 }
@@ -400,5 +400,27 @@
   font-style: italic;
   color: #a0a0a0;
   line-height: 1.5;
+}
+
+.documents-section {
+  margin: 0 20px 20px;
+  padding: 20px;
+  background: #1a1a1a;
+  border: 1px solid #2a2a2a;
+  border-radius: 8px;
+}
+
+.documents-section .documents-manager {
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+.documents-section .documents-header {
+  margin-bottom: 20px;
+}
+
+.documents-section .documents-header h2 {
+  font-size: 1.5em;
 }
 
