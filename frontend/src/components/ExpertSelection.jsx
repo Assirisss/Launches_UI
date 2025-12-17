@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import './ExpertSelection.css';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
 
 function ExpertSelection() {
+  const navigate = useNavigate();
   const [experts, setExperts] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -101,6 +103,14 @@ function ExpertSelection() {
     setError(null);
   };
 
+  const handleRowClick = (expertId, e) => {
+    // Don't navigate if clicking on action buttons
+    if (e.target.closest('.expert-action-button') || e.target.closest('.expert-table-actions-cell')) {
+      return;
+    }
+    navigate(`/expert-selection/${expertId}`);
+  };
+
   return (
     <div className="expert-selection-container">
       <div className="expert-selection-header">
@@ -141,24 +151,24 @@ function ExpertSelection() {
               </thead>
               <tbody>
                 {experts.map((expert) => (
-                  <tr key={expert.id} className="expert-table-row">
+                  <tr 
+                    key={expert.id} 
+                    className="expert-table-row expert-table-row-clickable"
+                    onClick={(e) => handleRowClick(expert.id, e)}
+                  >
                     <td className="expert-table-cell expert-table-name">
                       {expert.name}
                     </td>
                     <td className="expert-table-cell expert-table-description">
                       {expert.description || <span className="expert-empty-text">—</span>}
                     </td>
-                    <td className="expert-table-cell expert-table-actions-cell">
-                      <button
-                        className="expert-action-button expert-edit-button"
-                        onClick={() => handleEditExpert(expert)}
-                        title="Редактировать"
-                      >
-                        ✏️
-                      </button>
+                    <td className="expert-table-cell expert-table-actions-cell" onClick={(e) => e.stopPropagation()}>
                       <button
                         className="expert-action-button expert-delete-button"
-                        onClick={() => handleDeleteExpert(expert.id)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDeleteExpert(expert.id);
+                        }}
                         title="Удалить"
                       >
                         🗑️

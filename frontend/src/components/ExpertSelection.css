@@ -117,8 +117,16 @@
   transition: background-color 0.15s ease;
 }
 
-.expert-table-row:hover {
+.expert-table-row-clickable {
+  cursor: pointer;
+}
+
+.expert-table-row-clickable:hover {
   background-color: #252525;
+}
+
+.expert-table-row-clickable:active {
+  background-color: #2a2a2a;
 }
 
 .expert-table-row:last-child {

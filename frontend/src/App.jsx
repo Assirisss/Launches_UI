@@ -7,6 +7,7 @@ import PostWriter from './components/PostWriter'
 import Tools from './components/Tools'
 import ExpertSelection from './components/ExpertSelection'
 import ExpertWork from './components/ExpertWork'
+import ExpertDetail from './components/ExpertDetail'
 import './App.css'
 
 function Sidebar() {
@@ -24,7 +25,7 @@ function Sidebar() {
       <nav className="sidebar-nav">
         <Link 
           to="/expert-selection" 
-          className={`nav-item ${location.pathname === '/expert-selection' || location.pathname === '/' ? 'active' : ''}`}
+          className={`nav-item ${location.pathname === '/expert-selection' || location.pathname === '/' || location.pathname.startsWith('/expert-selection/') ? 'active' : ''}`}
         >
           <span className="nav-icon">👤</span>
           <span className="nav-text">Подбор Эксперта</span>
@@ -62,6 +63,7 @@ function App() {
           <div className="main-content">
             <Routes>
               <Route path="/expert-selection" element={<ExpertSelection />} />
+              <Route path="/expert-selection/:expertId" element={<ExpertDetail />} />
               <Route path="/expert-work/*" element={<ExpertWork />} />
               <Route path="/tools/*" element={<Tools />} />
               <Route path="/" element={<ExpertSelection />} />
