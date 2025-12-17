@@ -9,37 +9,42 @@ import ExpertSelection from './components/ExpertSelection'
 import ExpertWork from './components/ExpertWork'
 import './App.css'
 
-function Navigation() {
+function Sidebar() {
   const location = useLocation()
   
-  // Логирование только в dev режиме
-  useEffect(() => {
-    if (import.meta.env.DEV) {
-      console.log('Navigation: current pathname =', location.pathname);
-    }
-  }, [location.pathname]);
-  
   return (
-    <nav className="main-nav">
-      <Link 
-        to="/expert-selection" 
-        className={location.pathname === '/expert-selection' ? 'active' : ''}
-      >
-        👤 Подбор Эксперта
-      </Link>
-      <Link 
-        to="/expert-work" 
-        className={location.pathname.startsWith('/expert-work') ? 'active' : ''}
-      >
-        💼 Работа с экспертом
-      </Link>
-      <Link 
-        to="/tools" 
-        className={location.pathname.startsWith('/tools') ? 'active' : ''}
-      >
-        🛠️ Инструменты
-      </Link>
-    </nav>
+    <aside className="sidebar">
+      <div className="sidebar-header">
+        <div className="logo">
+          <div className="logo-icon">📚</div>
+          <span className="logo-text">Launches UI</span>
+        </div>
+      </div>
+      
+      <nav className="sidebar-nav">
+        <Link 
+          to="/expert-selection" 
+          className={`nav-item ${location.pathname === '/expert-selection' || location.pathname === '/' ? 'active' : ''}`}
+        >
+          <span className="nav-icon">👤</span>
+          <span className="nav-text">Подбор Эксперта</span>
+        </Link>
+        <Link 
+          to="/expert-work" 
+          className={`nav-item ${location.pathname.startsWith('/expert-work') ? 'active' : ''}`}
+        >
+          <span className="nav-icon">💼</span>
+          <span className="nav-text">Работа с экспертом</span>
+        </Link>
+        <Link 
+          to="/tools" 
+          className={`nav-item ${location.pathname.startsWith('/tools') ? 'active' : ''}`}
+        >
+          <span className="nav-icon">🛠️</span>
+          <span className="nav-text">Инструменты</span>
+        </Link>
+      </nav>
+    </aside>
   )
 }
 
@@ -53,12 +58,8 @@ function App() {
     return (
       <Router>
         <div className="App">
-          <header className="App-header">
-            <h1>📚 Launches UI</h1>
-            <p>Управление знаниями и документами</p>
-            <Navigation />
-          </header>
-          <main>
+          <Sidebar />
+          <div className="main-content">
             <Routes>
               <Route path="/expert-selection" element={<ExpertSelection />} />
               <Route path="/expert-work/*" element={<ExpertWork />} />
@@ -69,7 +70,7 @@ function App() {
               <Route path="/graph" element={<KnowledgeGraph />} />
               <Route path="/post" element={<PostWriter />} />
             </Routes>
-          </main>
+          </div>
         </div>
       </Router>
     )

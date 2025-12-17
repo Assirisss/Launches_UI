@@ -672,9 +672,6 @@ function AudioTranscriber() {
             <button className="btn-secondary" onClick={copyTranscription}>
               📋 Копировать
             </button>
-            <button className="btn-secondary" onClick={saveTranscription}>
-              💾 Сохранить
-            </button>
           </>
         )}
       </div>
@@ -683,25 +680,6 @@ function AudioTranscriber() {
       {error && (
         <div className="error-message">
           ⚠️ {error}
-        </div>
-      )}
-
-      {/* Результат транскрибации */}
-      {transcription && (
-        <div className="transcription-result">
-          <div className="transcription-header">
-            <h3>📝 Результат транскрибации:</h3>
-            <span className="transcription-stats">
-              {transcription.length} символов
-            </span>
-          </div>
-          <textarea
-            className="transcription-text"
-            value={transcription}
-            readOnly
-            rows={10}
-            placeholder="Результат транскрибации появится здесь..."
-          />
         </div>
       )}
 
