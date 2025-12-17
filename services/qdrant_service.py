@@ -14,7 +14,7 @@ class QdrantService:
     def __init__(
         self,
         url: Optional[str] = None,
-        collection_name: str = "books",
+        collection_name: str = "books_posts",
         vector_size: int = 3072,
     ):
         """
@@ -22,7 +22,7 @@ class QdrantService:
 
         Args:
             url: Qdrant URL (default: from QDRANT_URL env var or http://qdrant:6333)
-            collection_name: Default collection name (default: books)
+            collection_name: Default collection name (default: books_posts)
             vector_size: Vector dimension size (default: 3072)
         """
         self.url = url or os.getenv("QDRANT_URL", "http://qdrant:6333")

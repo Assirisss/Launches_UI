@@ -5,6 +5,8 @@ import LightRAGWebUI from './components/LightRAGWebUI'
 import KnowledgeGraph from './components/KnowledgeGraph'
 import PostWriter from './components/PostWriter'
 import Tools from './components/Tools'
+import ExpertSelection from './components/ExpertSelection'
+import ExpertWork from './components/ExpertWork'
 import './App.css'
 
 function Navigation() {
@@ -20,28 +22,16 @@ function Navigation() {
   return (
     <nav className="main-nav">
       <Link 
-        to="/" 
-        className={location.pathname === '/' ? 'active' : ''}
+        to="/expert-selection" 
+        className={location.pathname === '/expert-selection' ? 'active' : ''}
       >
-        📚 Библиотека для создания офферов
+        👤 Подбор Эксперта
       </Link>
       <Link 
-        to="/lightrag" 
-        className={location.pathname === '/lightrag' ? 'active' : ''}
+        to="/expert-work" 
+        className={location.pathname.startsWith('/expert-work') ? 'active' : ''}
       >
-        📄 Документы
-      </Link>
-      <Link 
-        to="/graph" 
-        className={location.pathname === '/graph' ? 'active' : ''}
-      >
-        🕸️ Граф знаний
-      </Link>
-      <Link 
-        to="/post" 
-        className={location.pathname === '/post' ? 'active' : ''}
-      >
-        ✍️ Написание поста
+        💼 Работа с экспертом
       </Link>
       <Link 
         to="/tools" 
@@ -70,11 +60,14 @@ function App() {
           </header>
           <main>
             <Routes>
-              <Route path="/" element={<BookUploader />} />
+              <Route path="/expert-selection" element={<ExpertSelection />} />
+              <Route path="/expert-work/*" element={<ExpertWork />} />
+              <Route path="/tools/*" element={<Tools />} />
+              <Route path="/" element={<ExpertSelection />} />
+              {/* Старые маршруты для обратной совместимости */}
               <Route path="/lightrag" element={<LightRAGWebUI />} />
               <Route path="/graph" element={<KnowledgeGraph />} />
               <Route path="/post" element={<PostWriter />} />
-              <Route path="/tools/*" element={<Tools />} />
             </Routes>
           </main>
         </div>
