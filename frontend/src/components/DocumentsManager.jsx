@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { documentsAPI } from '../api/lightrag';
 import './DocumentsManager.css';
 
@@ -80,9 +80,33 @@ function DocumentsManager() {
   const [error, setError] = useState(null);
   const pollingIntervalRef = useRef(null);
 
+  const loadDocuments = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await documentsAPI.getDocuments(page, 10);
+      console.log('Loaded documents:', data);
+      setDocuments(data.documents || data.items || []);
+      setTotalPages(data.pagination?.total_pages || data.pagination?.total_count ? Math.ceil(data.pagination.total_count / 10) : 1);
+    } catch (error) {
+      // Не логируем ошибку в консоль, если это просто недоступность сервиса
+      if (error.code === 'ERR_NETWORK' || error.message?.includes('CONNECTION_REFUSED')) {
+        setError('LightRAG недоступен. Убедитесь, что сервис запущен на порту 9621.');
+        setDocuments([]); // Показываем пустой список вместо ошибки
+      } else {
+        console.error('Error loading documents:', error);
+        const errorMsg = error.response?.data?.detail || error.message;
+        const errorText = Array.isArray(errorMsg) ? errorMsg.map(e => e.msg || e).join(', ') : String(errorMsg);
+        setError('Ошибка загрузки документов: ' + errorText);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [page]);
+
   useEffect(() => {
     loadDocuments();
-  }, [page]);
+  }, [loadDocuments]);
 
   // Polling для документов в процессе обработки
   useEffect(() => {
@@ -111,30 +135,8 @@ function DocumentsManager() {
         pollingIntervalRef.current = null;
       }
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [documents]);
-
-  const loadDocuments = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await documentsAPI.getDocuments(page, 10);
-      setDocuments(data.documents || data.items || []);
-      setTotalPages(data.pagination?.total_pages || data.pagination?.total_count ? Math.ceil(data.pagination.total_count / 10) : 1);
-    } catch (error) {
-      // Не логируем ошибку в консоль, если это просто недоступность сервиса
-      if (error.code === 'ERR_NETWORK' || error.message?.includes('CONNECTION_REFUSED')) {
-        setError('LightRAG недоступен. Убедитесь, что сервис запущен на порту 9621.');
-        setDocuments([]); // Показываем пустой список вместо ошибки
-      } else {
-        console.error('Error loading documents:', error);
-        const errorMsg = error.response?.data?.detail || error.message;
-        const errorText = Array.isArray(errorMsg) ? errorMsg.map(e => e.msg || e).join(', ') : String(errorMsg);
-        setError('Ошибка загрузки документов: ' + errorText);
-      }
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const handleFileUpload = async (event) => {
     const file = event.target.files[0];
@@ -221,28 +223,51 @@ function DocumentsManager() {
     }
   };
 
-  const handleDelete = async (docId) => {
-    if (!confirm('Удалить документ?')) return;
+  const handleDelete = useCallback(async (docId) => {
+    console.log('handleDelete called with docId:', docId);
     
+    if (!docId) {
+      console.error('docId is undefined or empty');
+      setError('Ошибка: ID документа не найден');
+      return;
+    }
+    
+    // Просим подтверждение через confirm (временно убираем для тестирования)
+    // const confirmed = confirm('Вы уверены, что хотите удалить этот документ?');
+    // console.log('Confirm dialog result:', confirmed);
+    // if (!confirmed) {
+    //   console.log('User cancelled deletion');
+    //   return;
+    // }
+    
+    console.log('Starting deletion for docId:', docId);
     setError(null);
+    
+    // Оптимистичное обновление UI - сразу удаляем из списка
+    setDocuments(prevDocs => prevDocs.filter(doc => doc.id !== docId));
+    
     try {
-      const result = await documentsAPI.deleteDocument(docId);
+      const result = await documentsAPI.deleteDocument(docId, false, false);
+      console.log('Delete API response:', result);
       
       // Проверяем статус ответа (как в LightRAG)
       if (result.status === 'deletion_started') {
-        // Успешно начато удаление - просто перезагружаем страницу
+        // Успешно начато удаление - документ уже удален из UI
         console.log('Deletion started:', result.message);
-        
-        // Небольшая задержка, чтобы сервер успел обработать запрос
-        setTimeout(() => {
-          window.location.reload();
-        }, 500);
+        setError(null);
       } else if (result.status === 'busy') {
+        // Если сервер занят, возвращаем документ обратно в список
         setError('Система занята обработкой других документов. Попробуйте позже.');
+        // Перезагружаем список, чтобы вернуть документ
+        loadDocuments();
       } else if (result.status === 'not_allowed') {
         setError('Удаление не разрешено: ' + (result.message || ''));
+        // Перезагружаем список, чтобы вернуть документ
+        loadDocuments();
       } else {
         setError('Неизвестный статус удаления: ' + (result.message || ''));
+        // Перезагружаем список, чтобы вернуть документ
+        loadDocuments();
       }
     } catch (error) {
       console.error('Error deleting document:', error);
@@ -274,8 +299,10 @@ function DocumentsManager() {
       }
       
       setError(errorMessage);
+      // При ошибке возвращаем документ обратно в список
+      loadDocuments();
     }
-  };
+  }, [loadDocuments]);
 
   const getStatusBadge = (status) => {
     const statusMap = {
@@ -302,6 +329,8 @@ function DocumentsManager() {
       return dateString;
     }
   };
+
+  console.log('DocumentsManager render:', { documentsCount: documents.length, loading, error });
 
   return (
     <div className="documents-manager">
@@ -364,35 +393,54 @@ function DocumentsManager() {
                   </td>
                 </tr>
               ) : (
-                documents.map((doc) => (
-                  <React.Fragment key={doc.id || doc.filename}>
-                    <tr>
-                      <td>{doc.filename || doc.id || 'Без названия'}</td>
-                      <td>{getStatusBadge(doc.status)}</td>
-                      <td>{formatDate(doc.created_at)}</td>
-                      <td>
-                        <button
-                          onClick={() => handleDelete(doc.id)}
-                          className="delete-button"
-                          title="Удалить документ"
-                        >
-                          🗑️
-                        </button>
-                      </td>
-                    </tr>
-                    {(() => {
-                      const status = doc.status?.toLowerCase();
-                      const showIndicator = status === 'processing' || status === 'pending';
-                      return showIndicator ? (
-                        <tr>
-                          <td colSpan="4" style={{ padding: '15px', background: '#1a1a1a' }}>
-                            <ProcessingIndicator document={doc} />
-                          </td>
-                        </tr>
-                      ) : null;
-                    })()}
-                  </React.Fragment>
-                ))
+                documents.map((doc) => {
+                  const docId = doc.id;
+                  const isProcessing = doc.status?.toLowerCase() === 'processing' || doc.status?.toLowerCase() === 'pending';
+                  
+                  return (
+                    <React.Fragment key={docId || doc.filename}>
+                      <tr>
+                        <td>{doc.filename || docId || 'Без названия'}</td>
+                        <td>{getStatusBadge(doc.status)}</td>
+                        <td>{formatDate(doc.created_at)}</td>
+                        <td>
+                          <button
+                            type="button"
+                            onClick={async (e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              console.log('Delete button clicked!', { docId, doc, handleDelete: typeof handleDelete });
+                              if (docId) {
+                                await handleDelete(docId);
+                              } else {
+                                console.error('docId is missing:', doc);
+                                alert('Ошибка: ID документа не найден. Проверьте консоль для деталей.');
+                                setError('Ошибка: ID документа не найден');
+                              }
+                            }}
+                            className="delete-button"
+                            title={isProcessing ? 'Документ обрабатывается, удаление недоступно' : 'Удалить документ'}
+                            disabled={isProcessing}
+                            style={{ cursor: isProcessing ? 'not-allowed' : 'pointer' }}
+                          >
+                            🗑️
+                          </button>
+                        </td>
+                      </tr>
+                      {(() => {
+                        const status = doc.status?.toLowerCase();
+                        const showIndicator = status === 'processing' || status === 'pending';
+                        return showIndicator ? (
+                          <tr>
+                            <td colSpan="4" style={{ padding: '15px', background: '#1a1a1a' }}>
+                              <ProcessingIndicator document={doc} />
+                            </td>
+                          </tr>
+                        ) : null;
+                      })()}
+                    </React.Fragment>
+                  );
+                })
               )}
             </tbody>
           </table>

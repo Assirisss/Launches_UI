@@ -4,7 +4,7 @@ import os
 import uuid
 from typing import List, Optional, Dict, Any
 from qdrant_client import QdrantClient
-from qdrant_client.models import Distance, VectorParams, PointStruct, Filter, FieldCondition, MatchValue
+from qdrant_client.models import Distance, VectorParams, PointStruct, Filter, FieldCondition, MatchValue, PointIdsList, FilterSelector
 from models.document import Chunk, SearchResult
 
 
@@ -30,19 +30,68 @@ class QdrantService:
         self.vector_size = vector_size
         self._client = None  # Ленивая инициализация
 
-    def _get_client(self):
+    def _get_client(self, force_reconnect: bool = False):
         """Get or create Qdrant client with error handling"""
-        if self._client is None:
+        import logging
+        logger = logging.getLogger(__name__)
+        
+        if self._client is None or force_reconnect:
+            if force_reconnect and self._client is not None:
+                logger.warning(f"Force reconnecting to Qdrant at {self.url}")
+                self._client = None
+            
             try:
-                self._client = QdrantClient(url=self.url)
-                # Проверяем подключение
-                self._client.get_collections()
+                logger.info(f"Connecting to Qdrant at {self.url}")
+                # Create client with timeout
+                self._client = QdrantClient(
+                    url=self.url,
+                    timeout=30  # Increased timeout to 30 seconds
+                )
+                # Don't test connection here - let operations fail naturally if connection is bad
+                # This avoids slowing down every operation
             except Exception as e:
+                logger.error(f"Failed to create Qdrant client at {self.url}: {str(e)}", exc_info=True)
+                self._client = None  # Reset client on error
                 raise ConnectionError(
                     f"Failed to connect to Qdrant at {self.url}. "
                     f"Make sure Qdrant is running. Error: {e}"
                 )
         return self._client
+    
+    def test_connection(self) -> Dict[str, Any]:
+        """Test Qdrant connection and return status"""
+        import logging
+        logger = logging.getLogger(__name__)
+        
+        try:
+            client = self._get_client(force_reconnect=True)
+            collections = client.get_collections()
+            collection_info = []
+            for col in collections.collections:
+                try:
+                    info = client.get_collection(col.name)
+                    collection_info.append({
+                        "name": col.name,
+                        "points_count": info.points_count,
+                        "vectors_count": info.vectors_count if hasattr(info, 'vectors_count') else None
+                    })
+                except Exception as e:
+                    logger.warning(f"Could not get info for collection {col.name}: {e}")
+                    collection_info.append({"name": col.name, "error": str(e)})
+            
+            return {
+                "status": "connected",
+                "url": self.url,
+                "collections_count": len(collections.collections),
+                "collections": collection_info
+            }
+        except Exception as e:
+            logger.error(f"Qdrant connection test failed: {str(e)}", exc_info=True)
+            return {
+                "status": "error",
+                "url": self.url,
+                "error": str(e)
+            }
 
     def ensure_collection(self, collection_name: Optional[str] = None) -> None:
         """
@@ -229,6 +278,7 @@ class QdrantService:
             },
         }
 
+
     def get_books(self, collection_name: Optional[str] = None) -> List[Dict[str, Any]]:
         """
         Get list of unique books from collection
@@ -239,47 +289,65 @@ class QdrantService:
         Returns:
             List of books with book_id, book_title, and chunks_count
         """
-        name = collection_name or self.collection_name
-        client = self._get_client()
+        import logging
+        logger = logging.getLogger(__name__)
         
-        # Scroll through all points to get unique books
-        books_dict = {}
-        offset = None
-        limit = 100
-        
-        while True:
-            result = client.scroll(
-                collection_name=name,
-                limit=limit,
-                offset=offset,
-                with_payload=True,
-                with_vectors=False
-            )
+        try:
+            name = collection_name or self.collection_name
+            client = self._get_client()
             
-            points, next_offset = result
+            logger.info(f"Getting books from collection: {name}")
             
-            if not points:
-                break
+            # Scroll through all points to get unique books
+            books_dict = {}
+            offset = None
+            limit = 100
             
-            # Group by book_id
-            for point in points:
-                payload = point.payload
-                book_id = payload.get("book_id")
-                if book_id:
-                    if book_id not in books_dict:
-                        books_dict[book_id] = {
-                            "book_id": book_id,
-                            "book_title": payload.get("book_title", "Без названия"),
-                            "chunks_count": 0,
-                            "metadata": payload.get("metadata", {})
-                        }
-                    books_dict[book_id]["chunks_count"] += 1
+            logger.info(f"Starting to scroll collection {name}")
+            while True:
+                try:
+                    result = client.scroll(
+                        collection_name=name,
+                        limit=limit,
+                        offset=offset,
+                        with_payload=True,
+                        with_vectors=False
+                    )
+                    
+                    points, next_offset = result
+                    logger.info(f"Got {len(points) if points else 0} points in this batch")
+                    
+                    if not points:
+                        break
+                    
+                    # Group by book_id
+                    for point in points:
+                        payload = point.payload or {}
+                        book_id = payload.get("book_id")
+                        if book_id:
+                            if book_id not in books_dict:
+                                books_dict[book_id] = {
+                                    "book_id": book_id,
+                                    "book_title": payload.get("book_title", "Без названия"),
+                                    "chunks_count": 0,
+                                    "metadata": payload.get("metadata", {})
+                                }
+                            books_dict[book_id]["chunks_count"] += 1
+                    
+                    if next_offset is None:
+                        break
+                    offset = next_offset
+                except Exception as scroll_error:
+                    logger.error(f"Error scrolling collection {name}: {str(scroll_error)}", exc_info=True)
+                    break
             
-            if next_offset is None:
-                break
-            offset = next_offset
-        
-        return list(books_dict.values())
+            books_list = list(books_dict.values())
+            logger.info(f"Found {len(books_list)} unique books in collection {name}")
+            return books_list
+            
+        except Exception as e:
+            logger.error(f"Error in get_books for collection {collection_name or self.collection_name}: {str(e)}", exc_info=True)
+            raise
 
     def save_transcription(
         self,

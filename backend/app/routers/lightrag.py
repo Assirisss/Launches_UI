@@ -21,10 +21,29 @@ async def _proxy_request(request: Request, path: str = ""):
     # Get query parameters
     query_params = dict(request.query_params)
     
-    # Get request body
+    # Get request body - handle DELETE requests with JSON body (like document deletion)
     body = None
-    if request.method in ["POST", "PUT", "PATCH"]:
-        body = await request.body()
+    json_data = None
+    content_type = request.headers.get("content-type", "").lower()
+    
+    if request.method in ["POST", "PUT", "PATCH", "DELETE"]:
+        # Read body as bytes first (more reliable for DELETE requests)
+        body_bytes = await request.body()
+        
+        if body_bytes:
+            if "application/json" in content_type:
+                # For JSON requests, parse and use json parameter for better compatibility
+                try:
+                    import json
+                    json_data = json.loads(body_bytes.decode("utf-8"))
+                except Exception as e:
+                    # Fallback to raw body if JSON parsing fails
+                    import logging
+                    logger = logging.getLogger(__name__)
+                    logger.warning(f"Failed to parse JSON body: {e}")
+                    body = body_bytes
+            else:
+                body = body_bytes
     
     # Get headers (exclude host and connection)
     headers = dict(request.headers)
@@ -37,13 +56,23 @@ async def _proxy_request(request: Request, path: str = ""):
     
     try:
         async with httpx.AsyncClient(timeout=120.0, follow_redirects=True) as client:
-            response = await client.request(
-                method=request.method,
-                url=target_url,
-                params=query_params,
-                content=body,
-                headers=headers,
-            )
+            # Use json parameter for JSON requests, content for others
+            if json_data is not None:
+                response = await client.request(
+                    method=request.method,
+                    url=target_url,
+                    params=query_params,
+                    json=json_data,
+                    headers=headers,
+                )
+            else:
+                response = await client.request(
+                    method=request.method,
+                    url=target_url,
+                    params=query_params,
+                    content=body,
+                    headers=headers,
+                )
             
             # Prepare response headers
             response_headers = dict(response.headers)

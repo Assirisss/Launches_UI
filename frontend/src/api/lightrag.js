@@ -54,19 +54,22 @@ export const documentsAPI = {
   },
 
   // Удалить документ (как в LightRAG)
-  async deleteDocument(docId, deleteFile = false, deleteLLMCache = false) {
+  async deleteDocument(docIds, deleteFile = false, deleteLLMCache = false) {
     // LightRAG использует /documents/delete_document с массивом doc_ids в теле запроса
     const url = `${LIGHTRAG_URL}/documents/delete_document`;
     const requestData = { 
-      doc_ids: Array.isArray(docId) ? docId : [docId], 
+      doc_ids: Array.isArray(docIds) ? docIds : [docIds], 
       delete_file: deleteFile, 
       delete_llm_cache: deleteLLMCache 
     };
     
-    console.log('Deleting document:', { url, requestData, docId });
+    console.log('Deleting document:', { url, requestData, docIds });
     
     const response = await axios.delete(url, {
-      data: requestData
+      data: requestData,
+      headers: {
+        'Content-Type': 'application/json'
+      }
     });
     
     console.log('Delete response:', response.data);

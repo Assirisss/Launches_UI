@@ -139,10 +139,16 @@
   font-size: 18px;
   padding: 5px 10px;
   transition: transform 0.2s;
+  opacity: 1;
 }
 
-.delete-button:hover {
+.delete-button:hover:not(:disabled) {
   transform: scale(1.2);
+}
+
+.delete-button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .pagination {

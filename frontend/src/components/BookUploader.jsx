@@ -197,14 +197,35 @@ function BookUploader() {
 
   const loadBooks = useCallback(async () => {
     setLoadingBooks(true)
+    console.log('[loadBooks] Starting to load books...')
     try {
-      const response = await axios.get(`${API_BASE_URL}/books/list`)
-      setBooks(response.data.books || [])
+      console.log('[loadBooks] Making request to:', `${API_BASE_URL}/books/list`)
+      const startTime = Date.now()
+      const response = await axios.get(`${API_BASE_URL}/books/list`, {
+        timeout: 30000 // 30 секунд таймаут
+      })
+      const duration = Date.now() - startTime
+      console.log(`[loadBooks] Response received in ${duration}ms`)
+      console.log('[loadBooks] Response status:', response.status)
+      console.log('[loadBooks] Response data:', response.data)
+      console.log('[loadBooks] Books array:', response.data?.books)
+      console.log('[loadBooks] Books count:', response.data?.books?.length || 0)
+      
+      const booksArray = response.data?.books || []
+      console.log('[loadBooks] Setting books state with', booksArray.length, 'books')
+      setBooks(booksArray)
+      console.log('[loadBooks] Books state updated')
     } catch (err) {
-      console.error('Error loading books:', err)
+      console.error('[loadBooks] Error loading books:', err)
+      console.error('[loadBooks] Error type:', err.constructor.name)
+      console.error('[loadBooks] Error message:', err.message)
+      console.error('[loadBooks] Error response:', err.response)
+      console.error('[loadBooks] Error response data:', err.response?.data)
+      console.error('[loadBooks] Error response status:', err.response?.status)
       // Не показываем ошибку пользователю, просто пустой список
       setBooks([])
     } finally {
+      console.log('[loadBooks] Setting loadingBooks to false')
       setLoadingBooks(false)
     }
   }, [])

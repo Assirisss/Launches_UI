@@ -373,6 +373,32 @@ async def get_collection_info(collection_name: str):
         raise HTTPException(status_code=500, detail=f"Error getting collection info: {str(e)}")
 
 
+@app.get("/books/test")
+async def test_books_endpoint():
+    """Test endpoint to verify server is reachable"""
+    import logging
+    logger = logging.getLogger(__name__)
+    logger.info("[test_books_endpoint] Test endpoint called")
+    return {"status": "ok", "message": "Books endpoint is reachable"}
+
+@app.get("/books/qdrant-status")
+async def qdrant_status():
+    """Check Qdrant connection status"""
+    import logging
+    logger = logging.getLogger(__name__)
+    
+    try:
+        logger.info("Checking Qdrant connection status...")
+        qdrant = get_qdrant_service()
+        status = qdrant.test_connection()
+        return status
+    except Exception as e:
+        logger.error(f"Error checking Qdrant status: {str(e)}", exc_info=True)
+        return {
+            "status": "error",
+            "error": str(e)
+        }
+
 @app.get("/books/list")
 async def list_books(collection_name: Optional[str] = None):
     """
@@ -383,11 +409,25 @@ async def list_books(collection_name: Optional[str] = None):
     - book_title: Book title
     - chunks_count: Number of chunks for this book
     """
+    import logging
+    import asyncio
+    logger = logging.getLogger(__name__)
+    
     try:
+        logger.info(f"[list_books] Request received, collection_name: {collection_name}")
         qdrant = get_qdrant_service()
-        books = qdrant.get_books(collection_name)
+        logger.info(f"[list_books] Qdrant service obtained, calling get_books...")
+        
+        # Run in executor to prevent blocking
+        import concurrent.futures
+        loop = asyncio.get_event_loop()
+        with concurrent.futures.ThreadPoolExecutor() as executor:
+            books = await loop.run_in_executor(executor, qdrant.get_books, collection_name)
+        
+        logger.info(f"[list_books] get_books completed, returning {len(books)} books")
         return {"books": books}
     except Exception as e:
+        logger.error(f"[list_books] Error getting books list: {str(e)}", exc_info=True)
         raise HTTPException(status_code=500, detail=f"Error getting books list: {str(e)}")
 
 
@@ -422,7 +462,8 @@ async def proxy_lightrag_api_v1(request: Request, path: str):
     async with httpx.AsyncClient(timeout=120.0, follow_redirects=True) as client:
         try:
             target_url = f"{LIGHTRAG_URL}/{path}"
-            body = await request.body() if request.method in ["POST", "PUT", "PATCH"] else None
+            # DELETE также может иметь body (например, для удаления документов)
+            body = await request.body() if request.method in ["POST", "PUT", "PATCH", "DELETE"] else None
             response = await client.request(
                 method=request.method,
                 url=target_url,
@@ -528,7 +569,7 @@ async def proxy_lightrag_documents(request: Request, path: str):
     async with httpx.AsyncClient(timeout=120.0) as client:
         try:
             target_url = f"{LIGHTRAG_URL}/documents/{path}"
-            body = await request.body() if request.method in ["POST", "PUT", "PATCH"] else None
+            body = await request.body() if request.method in ["POST", "PUT", "PATCH", "DELETE"] else None
             response = await client.request(
                 method=request.method,
                 url=target_url,
@@ -579,7 +620,7 @@ async def proxy_lightrag_graph(request: Request, path: str):
     async with httpx.AsyncClient(timeout=120.0) as client:
         try:
             target_url = f"{LIGHTRAG_URL}/graph/{path}"
-            body = await request.body() if request.method in ["POST", "PUT", "PATCH"] else None
+            body = await request.body() if request.method in ["POST", "PUT", "PATCH", "DELETE"] else None
             response = await client.request(
                 method=request.method,
                 url=target_url,
@@ -1444,7 +1485,7 @@ async def serve_spa(full_path: str):
     This allows React Router to handle client-side routing
     """
     # Don't serve index.html for API routes or static files
-    if full_path.startswith(("api/", "books/", "health", "lightrag/", "documents/", "graphs", "graph/", "static/", "docs", "openapi.json", "post", "transcribe", "transcriptions")):
+    if full_path.startswith(("api/", "books/", "health", "lightrag/", "documents/", "graphs", "graph/", "static/", "docs", "openapi.json", "post", "tools", "transcribe", "transcriptions")):
         raise HTTPException(status_code=404, detail="Not found")
     
     index_path = static_dir / "index.html"
