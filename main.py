@@ -843,6 +843,18 @@ async def generate_post(request: PostGenerateRequest):
                 override_model=llm_model,
             )
             
+            # Логируем ответ модели в консоль в чистом виде
+            print("=" * 80)
+            print("ОТВЕТ МОДЕЛИ (ЧИСТЫЙ ВИД):")
+            print("=" * 80)
+            print(generated_text)
+            print("=" * 80)
+            logging.info("=" * 80)
+            logging.info("ОТВЕТ МОДЕЛИ (ЧИСТЫЙ ВИД):")
+            logging.info("=" * 80)
+            logging.info(generated_text)
+            logging.info("=" * 80)
+            
             # Проверяем, что ответ получен
             if not generated_text or not generated_text.strip():
                 add_log("ОШИБКА: LLM вернул пустой ответ!", "error")
@@ -867,21 +879,11 @@ async def generate_post(request: PostGenerateRequest):
             add_log(f"Ошибка при генерации поста: {str(e)}", "error")
             raise HTTPException(status_code=500, detail=f"Failed to generate post: {str(e)}")
         
-        # Step 3: Format and limit post
-        add_log("Форматирование поста...", "info")
+        # Step 3: Return post as-is from LLM
+        add_log("Подготовка поста...", "info")
         
-        # Clean up the text
+        # Only remove leading/trailing whitespace, keep everything else as-is
         post = generated_text.strip()
-        
-        # Remove any markdown formatting if present
-        post = re.sub(r'\*\*(.*?)\*\*', r'\1', post)  # Remove bold
-        post = re.sub(r'\*(.*?)\*', r'\1', post)  # Remove italic
-        post = re.sub(r'#+\s*', '', post)  # Remove headers
-        
-        # Limit to 1024 characters
-        if len(post) > 1024:
-            post = post[:1021] + "..."
-            add_log(f"Пост обрезан до 1024 символов (было {len(generated_text)})", "info")
         
         add_log(f"Пост готов, длина: {len(post)} символов", "success")
         add_log("Генерация завершена успешно", "success")
