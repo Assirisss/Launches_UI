@@ -4,7 +4,7 @@ import BookUploader from './components/BookUploader'
 import LightRAGWebUI from './components/LightRAGWebUI'
 import KnowledgeGraph from './components/KnowledgeGraph'
 import PostWriter from './components/PostWriter'
-import AudioTranscriber from './components/AudioTranscriber'
+import Tools from './components/Tools'
 import './App.css'
 
 function Navigation() {
@@ -23,7 +23,7 @@ function Navigation() {
         to="/" 
         className={location.pathname === '/' ? 'active' : ''}
       >
-        📚 Библиотека
+        📚 Библиотека для создания офферов
       </Link>
       <Link 
         to="/lightrag" 
@@ -44,10 +44,10 @@ function Navigation() {
         ✍️ Написание поста
       </Link>
       <Link 
-        to="/transcribe" 
-        className={location.pathname === '/transcribe' ? 'active' : ''}
+        to="/tools" 
+        className={location.pathname.startsWith('/tools') ? 'active' : ''}
       >
-        🎙️ Транскрибация
+        🛠️ Инструменты
       </Link>
     </nav>
   )
@@ -74,7 +74,7 @@ function App() {
               <Route path="/lightrag" element={<LightRAGWebUI />} />
               <Route path="/graph" element={<KnowledgeGraph />} />
               <Route path="/post" element={<PostWriter />} />
-              <Route path="/transcribe" element={<AudioTranscriber />} />
+              <Route path="/tools/*" element={<Tools />} />
             </Routes>
           </main>
         </div>
