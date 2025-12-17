@@ -39,6 +39,11 @@ services:
       - QDRANT_URL=http://qdrant:6333
       - POLZA_AI_API_KEY=${POLZA_AI_API_KEY:-}
       - POLZA_AI_API_URL=${POLZA_AI_API_URL:-https://api.polza.ai/v1}
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PORT=5432
+      - POSTGRES_USER=${POSTGRES_USER:-launches_user}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-launches_password}
+      - POSTGRES_DB=${POSTGRES_DB:-launches_db}
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
       interval: 30s
@@ -46,6 +51,8 @@ services:
       retries: 3
       start_period: 40s
     depends_on:
+      postgres:
+        condition: service_healthy
       qdrant:
         condition: service_healthy
       lightrag:
@@ -75,6 +82,27 @@ services:
     networks:
       - launches-network
 
+  postgres:
+    container_name: postgres
+    image: postgres:16-alpine
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER:-launches_user}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-launches_password}
+      - POSTGRES_DB=${POSTGRES_DB:-launches_db}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-launches_user} -d ${POSTGRES_DB:-launches_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+    networks:
+      - launches-network
+
 networks:
   launches-network:
     driver: bridge
@@ -83,4 +111,6 @@ volumes:
   lightrag-storage:
     driver: local
   lightrag-inputs:
+    driver: local
+  postgres_data:
     driver: local

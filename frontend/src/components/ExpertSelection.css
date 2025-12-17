@@ -5,7 +5,12 @@
 }
 
 .expert-selection-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
   margin-bottom: 30px;
+  flex-wrap: wrap;
+  gap: 20px;
 }
 
 .expert-selection-header h2 {
@@ -14,25 +19,348 @@
   margin: 0;
 }
 
+.expert-add-button {
+  padding: 10px 20px;
+  background: #4A90E2;
+  color: #ffffff;
+  border: none;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.2s;
+  white-space: nowrap;
+}
+
+.expert-add-button:hover {
+  background: #357ABD;
+}
+
 .expert-selection-content {
   background: #1a1a1a;
-  padding: 40px;
+  padding: 0;
   border-radius: 8px;
   border: 1px solid #2a2a2a;
   min-height: 400px;
+  overflow: hidden;
 }
 
-.expert-selection-welcome {
+.expert-error-message {
+  background-color: #2a1a1a;
+  color: #ff6b6b;
+  padding: 12px 20px;
+  border-radius: 5px;
+  margin: 20px;
+  border-left: 4px solid #ff6b6b;
+  font-size: 14px;
+}
+
+.expert-loading {
   text-align: center;
+  padding: 40px;
+  color: #a0a0a0;
+  font-size: 16px;
+}
+
+.expert-empty-state {
+  text-align: center;
+  padding: 60px 40px;
   color: #a0a0a0;
 }
 
-.expert-selection-welcome h3 {
-  color: #ffffff;
-  font-size: 1.5em;
-  margin-bottom: 15px;
+.expert-empty-state p {
+  margin: 10px 0;
+  font-size: 16px;
 }
 
-.expert-selection-welcome p {
-  font-size: 1.1em;
+.expert-empty-hint {
+  font-size: 14px !important;
+  color: #666 !important;
+  font-style: italic;
+}
+
+/* Table Styles - Notion Database Style */
+.expert-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.expert-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: #1a1a1a;
+  font-size: 14px;
+}
+
+.expert-table-header {
+  padding: 12px 16px;
+  text-align: left;
+  font-weight: 600;
+  color: #ffffff;
+  background: #2a2a2a;
+  border-bottom: 2px solid #3a3a3a;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.expert-table-header:first-child {
+  padding-left: 20px;
+}
+
+.expert-table-header:last-child {
+  padding-right: 20px;
+}
+
+.expert-table-row {
+  border-bottom: 1px solid #2a2a2a;
+  transition: background-color 0.15s ease;
+}
+
+.expert-table-row:hover {
+  background-color: #252525;
+}
+
+.expert-table-row:last-child {
+  border-bottom: none;
+}
+
+.expert-table-cell {
+  padding: 12px 16px;
+  color: #e0e0e0;
+  vertical-align: top;
+}
+
+.expert-table-cell:first-child {
+  padding-left: 20px;
+}
+
+.expert-table-cell:last-child {
+  padding-right: 20px;
+}
+
+.expert-table-name {
+  font-weight: 500;
+  color: #ffffff;
+  min-width: 200px;
+}
+
+.expert-table-description {
+  color: #a0a0a0;
+  max-width: 500px;
+  word-wrap: break-word;
+}
+
+.expert-empty-text {
+  color: #666;
+  font-style: italic;
+}
+
+.expert-table-actions {
+  width: 120px;
+  text-align: center;
+}
+
+.expert-table-actions-cell {
+  text-align: center;
+  white-space: nowrap;
+}
+
+.expert-action-button {
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  font-size: 18px;
+  padding: 6px 10px;
+  margin: 0 4px;
+  border-radius: 4px;
+  transition: background-color 0.2s, transform 0.1s;
+  display: inline-block;
+}
+
+.expert-action-button:hover {
+  background-color: #3a3a3a;
+  transform: scale(1.1);
+}
+
+.expert-action-button:active {
+  transform: scale(0.95);
+}
+
+.expert-edit-button:hover {
+  background-color: #2a4a6a;
+}
+
+.expert-delete-button:hover {
+  background-color: #4a2a2a;
+}
+
+/* Modal Styles */
+.expert-modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 20px;
+}
+
+.expert-modal {
+  background: #1a1a1a;
+  border: 1px solid #2a2a2a;
+  border-radius: 8px;
+  width: 100%;
+  max-width: 500px;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+}
+
+.expert-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 20px;
+  border-bottom: 1px solid #2a2a2a;
+}
+
+.expert-modal-header h3 {
+  margin: 0;
+  color: #ffffff;
+  font-size: 20px;
+}
+
+.expert-modal-close {
+  background: transparent;
+  border: none;
+  color: #a0a0a0;
+  font-size: 28px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  transition: background-color 0.2s, color 0.2s;
+}
+
+.expert-modal-close:hover {
+  background-color: #2a2a2a;
+  color: #ffffff;
+}
+
+.expert-modal-form {
+  padding: 20px;
+}
+
+.expert-form-group {
+  margin-bottom: 20px;
+}
+
+.expert-form-group label {
+  display: block;
+  margin-bottom: 8px;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.expert-form-group input,
+.expert-form-group textarea {
+  width: 100%;
+  padding: 10px 12px;
+  background: #2a2a2a;
+  border: 1px solid #3a3a3a;
+  border-radius: 6px;
+  color: #ffffff;
+  font-size: 14px;
+  font-family: inherit;
+  box-sizing: border-box;
+  transition: border-color 0.2s;
+}
+
+.expert-form-group input:focus,
+.expert-form-group textarea:focus {
+  outline: none;
+  border-color: #4A90E2;
+}
+
+.expert-form-group textarea {
+  resize: vertical;
+  min-height: 100px;
+}
+
+.expert-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid #2a2a2a;
+}
+
+.expert-cancel-button,
+.expert-save-button {
+  padding: 10px 20px;
+  border: none;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.expert-cancel-button {
+  background: #2a2a2a;
+  color: #ffffff;
+}
+
+.expert-cancel-button:hover {
+  background: #3a3a3a;
+}
+
+.expert-save-button {
+  background: #4A90E2;
+  color: #ffffff;
+}
+
+.expert-save-button:hover {
+  background: #357ABD;
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+  .expert-selection-container {
+    padding: 20px;
+  }
+
+  .expert-selection-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .expert-add-button {
+    width: 100%;
+  }
+
+  .expert-table-wrapper {
+    overflow-x: scroll;
+  }
+
+  .expert-table {
+    min-width: 600px;
+  }
+
+  .expert-modal {
+    max-width: 100%;
+    margin: 10px;
+  }
 }

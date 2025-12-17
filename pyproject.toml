@@ -18,6 +18,7 @@ python-multipart = "^0.0.9"
 tenacity = "^8.2.3"
 pypdf = "^6.4.0"
 python-dotenv = "^1.0.0"
+asyncpg = "^0.29.0"
 
 [tool.poetry.group.dev.dependencies]
 pytest = "^8.3.0"
