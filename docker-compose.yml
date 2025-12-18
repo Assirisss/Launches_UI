@@ -34,6 +34,7 @@ services:
       - "${LAUNCHES_UI_PORT:-8000}:8000"
     volumes:
       - .:/app
+      - ./telegram_sessions:/app/telegram_sessions
     environment:
       - LIGHTRAG_URL=http://lightrag:9621
       - QDRANT_URL=http://qdrant:6333

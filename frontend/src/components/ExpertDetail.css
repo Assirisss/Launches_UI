@@ -392,6 +392,92 @@
   line-height: 1.5;
 }
 
+/* Parse Telegram Section */
+.expert-detail-parse-section {
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid #3a3a3a;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.expert-detail-parse-buttons {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.expert-detail-parse-button,
+.expert-detail-view-posts-button {
+  padding: 12px 24px;
+  background: #4A90E2;
+  color: #ffffff;
+  border: none;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.expert-detail-view-posts-button {
+  background: #2a4a2a;
+}
+
+.expert-detail-view-posts-button:hover:not(:disabled) {
+  background: #3a6a3a;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 8px rgba(74, 222, 128, 0.3);
+}
+
+.expert-detail-view-posts-button:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.expert-detail-view-posts-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  background: #3a3a3a;
+}
+
+.expert-detail-parse-button:hover:not(:disabled) {
+  background: #357ABD;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 8px rgba(74, 144, 226, 0.3);
+}
+
+.expert-detail-parse-button:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.expert-detail-parse-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  background: #3a3a3a;
+}
+
+.expert-detail-parse-message {
+  padding: 12px 16px;
+  border-radius: 6px;
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.expert-detail-parse-message-success {
+  background: #2a4a2a;
+  color: #4ade80;
+  border: 1px solid #3a6a3a;
+}
+
+.expert-detail-parse-message-error {
+  background: #4a2a2a;
+  color: #ff6b6b;
+  border: 1px solid #6a3a3a;
+}
+
 /* Responsive Design */
 @media (max-width: 768px) {
   .expert-detail-container {

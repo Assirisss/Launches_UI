@@ -1,8 +1,9 @@
 """Expert service for database operations with PostgreSQL."""
 import os
 import uuid
+import json
 from datetime import datetime
-from typing import Optional, List
+from typing import Optional, List, Dict
 import asyncpg
 import logging
 
@@ -295,4 +296,44 @@ async def delete_expert(expert_id: str) -> bool:
             return deleted_count > 0
     except Exception as e:
         logger.error(f"Error deleting expert: {e}")
+        raise
+
+
+async def update_expert_telegram_posts(expert_id: str, posts: List[Dict]) -> Optional[dict]:
+    """
+    Update telegram_posts field for an expert.
+    
+    Args:
+        expert_id: Expert ID
+        posts: List of post dictionaries with 'text', 'date', and 'id' keys
+    
+    Returns:
+        Updated expert dictionary or None if expert not found
+    """
+    now = datetime.utcnow()
+    
+    # Convert posts list to JSON string
+    try:
+        posts_json = json.dumps(posts, ensure_ascii=False)
+    except (TypeError, ValueError) as e:
+        logger.error(f"Error serializing posts to JSON: {e}")
+        raise ValueError(f"Failed to serialize posts: {str(e)}")
+    
+    try:
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            # Update telegram_posts and updated_at
+            await conn.execute(
+                """
+                UPDATE experts 
+                SET telegram_posts = $1, updated_at = $2 
+                WHERE id = $3
+                """,
+                posts_json, now, expert_id
+            )
+            
+            # Return updated expert
+            return await get_expert(expert_id)
+    except Exception as e:
+        logger.error(f"Error updating expert telegram posts: {e}")
         raise

@@ -341,6 +341,9 @@ function ExpertDetail() {
   const [expert, setExpert] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [parsing, setParsing] = useState(false);
+  const [parseMessage, setParseMessage] = useState(null);
+  const [viewingPosts, setViewingPosts] = useState(false);
 
   useEffect(() => {
     loadExpert();
@@ -376,6 +379,104 @@ function ExpertDetail() {
       console.error('Error updating expert:', err);
       const errorMsg = err.response?.data?.detail || err.message || 'Ошибка обновления эксперта';
       throw new Error(errorMsg);
+    }
+  };
+
+  const handleParseTelegram = async () => {
+    if (!expert?.telegram) {
+      setParseMessage({ type: 'error', text: 'У эксперта не указан Telegram канал' });
+      return;
+    }
+
+    setParsing(true);
+    setParseMessage(null);
+
+    try {
+      const response = await axios.post(`${API_BASE_URL}/api/v1/experts/${expertId}/parse-telegram`);
+      const { posts_count, message } = response.data;
+      
+      setParseMessage({
+        type: 'success',
+        text: message || `Успешно спарсено ${posts_count} постов`
+      });
+
+      // Reload expert data to get updated telegram_posts
+      await loadExpert();
+    } catch (err) {
+      console.error('Error parsing Telegram:', err);
+      const errorMsg = err.response?.data?.detail || err.message || 'Ошибка парсинга Telegram канала';
+      setParseMessage({
+        type: 'error',
+        text: errorMsg
+      });
+    } finally {
+      setParsing(false);
+      // Clear message after 5 seconds
+      setTimeout(() => {
+        setParseMessage(null);
+      }, 5000);
+    }
+  };
+
+  const handleViewPosts = async () => {
+    setViewingPosts(true);
+    try {
+      const response = await axios.get(`${API_BASE_URL}/api/v1/experts/${expertId}/telegram-posts`);
+      const { posts, posts_count } = response.data;
+      
+      if (posts_count === 0 || !posts || posts.length === 0) {
+        alert('Посты еще не спарсены. Нажмите "Парсить посты за неделю" сначала.');
+        return;
+      }
+      
+      // Показываем JSON в новом окне
+      const jsonString = JSON.stringify(posts, null, 2);
+      const newWindow = window.open();
+      if (newWindow) {
+        newWindow.document.write(`
+          <html>
+            <head>
+              <title>Telegram Posts - ${expert?.name || 'Expert'}</title>
+              <style>
+                body {
+                  font-family: 'Courier New', monospace;
+                  padding: 20px;
+                  background: #1a1a1a;
+                  color: #ffffff;
+                }
+                pre {
+                  background: #2a2a2a;
+                  padding: 20px;
+                  border-radius: 8px;
+                  overflow-x: auto;
+                  white-space: pre-wrap;
+                  word-wrap: break-word;
+                }
+                h1 {
+                  color: #4A90E2;
+                }
+                .info {
+                  color: #a0a0a0;
+                  margin-bottom: 20px;
+                }
+              </style>
+            </head>
+            <body>
+              <h1>📱 Telegram Posts</h1>
+              <div class="info">Эксперт: ${expert?.name || 'Unknown'}</div>
+              <div class="info">Всего постов: ${posts_count}</div>
+              <pre>${jsonString}</pre>
+            </body>
+          </html>
+        `);
+        newWindow.document.close();
+      }
+    } catch (err) {
+      console.error('Error loading posts:', err);
+      const errorMsg = err.response?.data?.detail || err.message || 'Ошибка загрузки постов';
+      alert(`Ошибка: ${errorMsg}`);
+    } finally {
+      setViewingPosts(false);
     }
   };
 
@@ -494,6 +595,33 @@ function ExpertDetail() {
               placeholder="https://youtube.com/..."
             />
           </div>
+          {expert.telegram && (
+            <div className="expert-detail-parse-section">
+              <div className="expert-detail-parse-buttons">
+                <button
+                  className="expert-detail-parse-button"
+                  onClick={handleParseTelegram}
+                  disabled={parsing}
+                  title="Парсить посты из Telegram канала за последнюю неделю"
+                >
+                  {parsing ? '⏳ Парсинг...' : '📥 Парсить посты за неделю'}
+                </button>
+                <button
+                  className="expert-detail-view-posts-button"
+                  onClick={handleViewPosts}
+                  disabled={viewingPosts}
+                  title="Просмотреть спарсенные посты в JSON формате"
+                >
+                  {viewingPosts ? '⏳ Загрузка...' : '👁️ Просмотреть посты'}
+                </button>
+              </div>
+              {parseMessage && (
+                <div className={`expert-detail-parse-message expert-detail-parse-message-${parseMessage.type}`}>
+                  {parseMessage.type === 'success' ? '✓' : '✕'} {parseMessage.text}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </div>

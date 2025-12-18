@@ -1,4 +1,5 @@
 """Experts management router."""
+import json
 import logging
 import sys
 from pathlib import Path
@@ -14,6 +15,7 @@ try:
         list_experts,
         update_expert,
         delete_expert,
+        update_expert_telegram_posts,
     )
 except ImportError:
     # Fallback for direct file import
@@ -27,11 +29,26 @@ except ImportError:
         list_experts,
         update_expert,
         delete_expert,
+        update_expert_telegram_posts,
     )
 
 router = APIRouter(tags=["Experts"])
 
 logger = logging.getLogger(__name__)
+
+# Try to import telegram parser - if it fails, the parse endpoint will be disabled
+try:
+    try:
+        from backend.app.services.telegram_parser import parse_telegram_channel, TELETHON_AVAILABLE as TELEGRAM_TELETHON_AVAILABLE
+    except ImportError:
+        from app.services.telegram_parser import parse_telegram_channel, TELETHON_AVAILABLE as TELEGRAM_TELETHON_AVAILABLE
+    TELEGRAM_PARSER_AVAILABLE = True
+    logger.info(f"Telegram parser module loaded. Telethon available: {TELEGRAM_TELETHON_AVAILABLE}")
+except ImportError as e:
+    logger.warning(f"Telegram parser not available: {e}. Parse endpoint will be disabled.")
+    TELEGRAM_PARSER_AVAILABLE = False
+    TELEGRAM_TELETHON_AVAILABLE = False
+    parse_telegram_channel = None
 
 
 @router.get("/experts", response_model=List[ExpertResponse])
@@ -139,4 +156,162 @@ async def delete_expert_by_id(expert_id: str):
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to delete expert: {str(e)}"
+        )
+
+
+@router.post("/experts/{expert_id}/parse-telegram")
+async def parse_expert_telegram(expert_id: str):
+    """
+    Parse Telegram posts from expert's channel for the last week.
+    
+    Args:
+        expert_id: Expert ID
+    
+    Returns:
+        Dictionary with parsing results:
+        {
+            "expert_id": "...",
+            "posts_count": 10,
+            "message": "Successfully parsed 10 posts"
+        }
+    """
+    if not TELEGRAM_PARSER_AVAILABLE:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Telegram parser is not available. Please install telethon and configure TELEGRAM_API_ID and TELEGRAM_API_HASH."
+        )
+    
+    # Check if telethon is actually available inside the module
+    logger.info(f"Checking telethon availability: TELEGRAM_PARSER_AVAILABLE={TELEGRAM_PARSER_AVAILABLE}, TELEGRAM_TELETHON_AVAILABLE={TELEGRAM_TELETHON_AVAILABLE}")
+    if not TELEGRAM_TELETHON_AVAILABLE:
+        logger.error("Telethon is not available in the telegram_parser module")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Telethon library is not installed or not available. Please install it with: poetry add telethon (or pip install telethon) and restart the server."
+        )
+    
+    try:
+        # Check if expert exists
+        expert = await get_expert(expert_id)
+        if not expert:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Expert with id {expert_id} not found"
+            )
+        
+        # Check if expert has telegram field
+        if not expert.get("telegram"):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Expert {expert_id} does not have a Telegram channel specified"
+            )
+        
+        telegram_url = expert["telegram"]
+        logger.info(f"Parsing Telegram channel for expert {expert_id}: {telegram_url}")
+        
+        # Parse Telegram channel (last 7 days)
+        try:
+            posts = await parse_telegram_channel(telegram_url, days=7, max_posts=100)
+        except ValueError as e:
+            # Handle validation errors (invalid URL, channel not found, etc.)
+            logger.error(f"Error parsing Telegram channel: {e}")
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=str(e)
+            )
+        except Exception as e:
+            # Handle other errors (API issues, connection problems, etc.)
+            logger.error(f"Telegram API error: {e}")
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=f"Failed to parse Telegram channel: {str(e)}"
+            )
+        
+        # Save posts to database
+        if posts:
+            await update_expert_telegram_posts(expert_id, posts)
+            logger.info(f"Saved {len(posts)} posts for expert {expert_id}")
+            return {
+                "expert_id": expert_id,
+                "posts_count": len(posts),
+                "message": f"Successfully parsed {len(posts)} posts from Telegram channel"
+            }
+        else:
+            # No posts found, but still return success
+            logger.info(f"No posts found for expert {expert_id} in the last 7 days")
+            return {
+                "expert_id": expert_id,
+                "posts_count": 0,
+                "message": "No posts found in the last 7 days"
+            }
+    
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error parsing expert Telegram: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to parse Telegram posts: {str(e)}"
+        )
+
+
+@router.get("/experts/{expert_id}/telegram-posts")
+async def get_expert_telegram_posts(expert_id: str):
+    """
+    Get parsed Telegram posts for an expert.
+    
+    Args:
+        expert_id: Expert ID
+    
+    Returns:
+        Dictionary with posts data:
+        {
+            "expert_id": "...",
+            "posts": [...],
+            "posts_count": 10
+        }
+    """
+    try:
+        # Check if expert exists
+        expert = await get_expert(expert_id)
+        if not expert:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Expert with id {expert_id} not found"
+            )
+        
+        # Get telegram_posts from expert
+        telegram_posts_json = expert.get("telegram_posts")
+        
+        if not telegram_posts_json:
+            return {
+                "expert_id": expert_id,
+                "posts": [],
+                "posts_count": 0,
+                "message": "No posts parsed yet"
+            }
+        
+        # Parse JSON string to list
+        try:
+            posts = json.loads(telegram_posts_json)
+        except json.JSONDecodeError as e:
+            logger.error(f"Error parsing telegram_posts JSON: {e}")
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"Failed to parse stored posts: {str(e)}"
+            )
+        
+        return {
+            "expert_id": expert_id,
+            "posts": posts,
+            "posts_count": len(posts) if isinstance(posts, list) else 0
+        }
+    
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error getting expert Telegram posts: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to get Telegram posts: {str(e)}"
         )
