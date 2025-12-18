@@ -1,0 +1,228 @@
+"""Telegram channel parser service using Telethon."""
+import os
+import re
+import logging
+from datetime import datetime, timedelta
+from typing import List, Dict, Optional
+
+logger = logging.getLogger(__name__)
+
+# Try to import telethon - if not available, functions will raise ImportError when called
+try:
+    from telethon import TelegramClient
+    from telethon.errors import (
+        ChannelInvalidError,
+        ChannelPrivateError,
+        UsernameInvalidError,
+        UsernameNotOccupiedError,
+        FloodWaitError,
+        SessionPasswordNeededError,
+    )
+    from telethon.tl.types import Message, Channel
+    TELETHON_AVAILABLE = True
+    logger.info("Telethon library successfully imported")
+except ImportError as e:
+    logger.warning(f"Telethon not available: {e}. Telegram parsing will not work.")
+    TELETHON_AVAILABLE = False
+    TelegramClient = None
+    ChannelInvalidError = Exception
+    ChannelPrivateError = Exception
+    UsernameInvalidError = Exception
+    UsernameNotOccupiedError = Exception
+    FloodWaitError = Exception
+    SessionPasswordNeededError = Exception
+    Message = None
+    Channel = None
+
+# Global client instance
+_client: Optional[TelegramClient] = None
+
+
+def get_telegram_client() -> TelegramClient:
+    """Get or create Telegram client instance."""
+    if not TELETHON_AVAILABLE:
+        raise ImportError(
+            "Telethon is not installed. Please install it with: pip install telethon"
+        )
+    
+    global _client
+    
+    if _client is None:
+        api_id = os.getenv("TELEGRAM_API_ID")
+        api_hash = os.getenv("TELEGRAM_API_HASH")
+        session_name = os.getenv("TELEGRAM_SESSION_NAME", "telegram_session")
+        
+        if not api_id or not api_hash:
+            raise ValueError(
+                "TELEGRAM_API_ID and TELEGRAM_API_HASH must be set in environment variables. "
+                "Get them from https://my.telegram.org/apps"
+            )
+        
+        try:
+            api_id_int = int(api_id)
+        except ValueError:
+            raise ValueError(f"TELEGRAM_API_ID must be a valid integer, got: {api_id}")
+        
+        _client = TelegramClient(session_name, api_id_int, api_hash)
+        logger.info("Telegram client initialized")
+    
+    return _client
+
+
+def extract_channel_username(telegram_url: str) -> str:
+    """
+    Extract channel username from various Telegram URL formats.
+    
+    Supports:
+    - https://t.me/channelname
+    - @channelname
+    - t.me/channelname
+    - channelname
+    
+    Returns:
+        Channel username without @ or URL prefix
+    """
+    if not telegram_url:
+        raise ValueError("Telegram URL cannot be empty")
+    
+    # Remove whitespace
+    telegram_url = telegram_url.strip()
+    
+    # Remove @ if present
+    if telegram_url.startswith("@"):
+        telegram_url = telegram_url[1:]
+    
+    # Extract from https://t.me/ or t.me/
+    if "t.me/" in telegram_url:
+        telegram_url = telegram_url.split("t.me/")[-1]
+    
+    # Remove query parameters if any
+    if "?" in telegram_url:
+        telegram_url = telegram_url.split("?")[0]
+    
+    # Remove trailing slash
+    telegram_url = telegram_url.rstrip("/")
+    
+    if not telegram_url:
+        raise ValueError(f"Could not extract channel username from: {telegram_url}")
+    
+    return telegram_url
+
+
+async def parse_telegram_channel(telegram_url: str, days: int = 7, max_posts: int = 100) -> List[Dict]:
+    """
+    Parse posts from a Telegram channel for the last N days.
+    
+    Args:
+        telegram_url: Telegram channel URL or username
+        days: Number of days to look back (default: 7)
+        max_posts: Maximum number of posts to fetch (default: 100)
+    
+    Returns:
+        List of dictionaries with post data:
+        [
+            {
+                "text": "Post text",
+                "date": "2024-01-15T10:30:00Z",
+                "id": 12345
+            },
+            ...
+        ]
+    
+    Raises:
+        ImportError: If telethon is not installed
+        ValueError: If URL is invalid or channel not found
+        ChannelInvalidError: If channel is invalid
+        ChannelPrivateError: If channel is private
+    """
+    if not TELETHON_AVAILABLE:
+        raise ImportError(
+            "Telethon is not installed. Please install it with: pip install telethon"
+        )
+    
+    client = get_telegram_client()
+    
+    # Extract channel username
+    try:
+        channel_username = extract_channel_username(telegram_url)
+    except ValueError as e:
+        logger.error(f"Invalid Telegram URL format: {telegram_url}, error: {e}")
+        raise
+    
+    logger.info(f"Parsing channel: {channel_username} for last {days} days")
+    
+    # Connect to Telegram if not already connected
+    if not client.is_connected():
+        try:
+            await client.connect()
+            if not await client.is_user_authorized():
+                raise ValueError(
+                    "Telegram client is not authorized. "
+                    "Please run the authentication script first or set up the session file."
+                )
+        except Exception as e:
+            logger.error(f"Failed to connect to Telegram: {e}")
+            raise ValueError(f"Failed to connect to Telegram: {str(e)}")
+    
+    # Calculate date threshold
+    date_threshold = datetime.utcnow() - timedelta(days=days)
+    
+    posts = []
+    
+    try:
+        # Get channel entity
+        try:
+            entity = await client.get_entity(channel_username)
+        except (UsernameInvalidError, UsernameNotOccupiedError) as e:
+            logger.error(f"Channel not found: {channel_username}, error: {e}")
+            raise ValueError(f"Channel '{channel_username}' not found or invalid")
+        except ChannelPrivateError as e:
+            logger.error(f"Channel is private: {channel_username}, error: {e}")
+            raise ValueError(f"Channel '{channel_username}' is private and cannot be accessed")
+        except Exception as e:
+            logger.error(f"Error getting channel entity: {channel_username}, error: {e}")
+            raise ValueError(f"Failed to access channel '{channel_username}': {str(e)}")
+        
+        # Fetch messages
+        try:
+            messages = await client.get_messages(
+                entity,
+                limit=max_posts,
+                offset_date=None  # Get recent messages
+            )
+        except FloodWaitError as e:
+            logger.error(f"Flood wait error: need to wait {e.seconds} seconds")
+            raise ValueError(f"Rate limit exceeded. Please wait {e.seconds} seconds before trying again")
+        except Exception as e:
+            logger.error(f"Error fetching messages: {e}")
+            raise ValueError(f"Failed to fetch messages: {str(e)}")
+        
+        # Process messages
+        for message in messages:
+            # Skip if message is too old
+            if message.date and message.date.replace(tzinfo=None) < date_threshold:
+                continue
+            
+            # Skip if message has no text
+            if not message.message or not message.message.strip():
+                continue
+            
+            # Extract text (remove markdown/HTML if needed)
+            text = message.message.strip()
+            
+            # Create post data
+            post_data = {
+                "text": text,
+                "date": message.date.isoformat() if message.date else datetime.utcnow().isoformat(),
+                "id": message.id,
+            }
+            
+            posts.append(post_data)
+        
+        logger.info(f"Parsed {len(posts)} posts from channel {channel_username}")
+        
+    except Exception as e:
+        logger.error(f"Error parsing channel {channel_username}: {e}")
+        raise
+    
+    return posts
