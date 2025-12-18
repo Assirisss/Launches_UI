@@ -354,6 +354,8 @@ function ExpertDetail() {
   const [viewingPosts, setViewingPosts] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
   const [analysisResult, setAnalysisResult] = useState(null);
+  const [analyzingExpert, setAnalyzingExpert] = useState(false);
+  const [expertAnalysis, setExpertAnalysis] = useState(null);
 
   useEffect(() => {
     loadExpert();
@@ -563,6 +565,33 @@ function ExpertDetail() {
     }
   };
 
+  const handleAnalyzeExpert = async () => {
+    setAnalyzingExpert(true);
+    setExpertAnalysis(null);
+    
+    try {
+      // Check if posts exist
+      const postsResponse = await axios.get(`${API_BASE_URL}/api/v1/experts/${expertId}/telegram-posts`);
+      const { posts_count } = postsResponse.data;
+      
+      if (posts_count === 0 || !postsResponse.data.posts || postsResponse.data.posts.length === 0) {
+        alert('Сначала спарсите посты. Нажмите "Парсить посты за месяц" сначала.');
+        return;
+      }
+      
+      // Call analyze endpoint
+      const response = await axios.post(`${API_BASE_URL}/api/v1/experts/${expertId}/analyze`);
+      setExpertAnalysis(response.data);
+      
+    } catch (err) {
+      console.error('Error analyzing expert:', err);
+      const errorMsg = err.response?.data?.detail || err.message || 'Ошибка анализа эксперта';
+      alert(`Ошибка: ${errorMsg}`);
+    } finally {
+      setAnalyzingExpert(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="expert-detail-container">
@@ -705,6 +734,14 @@ function ExpertDetail() {
                 >
                   {analyzing ? '⏳ Анализ...' : '📊 Анализ постов'}
                 </button>
+                <button
+                  className="expert-detail-analyze-expert-button"
+                  onClick={handleAnalyzeExpert}
+                  disabled={analyzingExpert}
+                  title="Анализ эксперта: общая информация, обучение, оффер"
+                >
+                  {analyzingExpert ? '⏳ Анализ...' : '🤖 Анализ эксперта'}
+                </button>
               </div>
               {parseMessage && (
                 <div className={`expert-detail-parse-message expert-detail-parse-message-${parseMessage.type}`}>
@@ -751,6 +788,34 @@ function ExpertDetail() {
                       <div className="analysis-metric">
                         <div className="analysis-metric-label">Отношение реакций к просмотрам</div>
                         <div className="analysis-metric-value analysis-metric-percentage">{analysisResult.reactionPercentage}%</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+              {expertAnalysis && (
+                <div className="expert-detail-expert-analysis">
+                  <h4>📋 Общая информация о эксперте</h4>
+                  
+                  <div className="expert-analysis-cards">
+                    <div className="expert-analysis-card">
+                      <h5 className="expert-analysis-card-title">ℹ️ Общая информация</h5>
+                      <div className="expert-analysis-card-content">
+                        {expertAnalysis.general_info || 'Информация не найдена'}
+                      </div>
+                    </div>
+                    
+                    <div className="expert-analysis-card">
+                      <h5 className="expert-analysis-card-title">🎓 Обучение</h5>
+                      <div className="expert-analysis-card-content">
+                        {expertAnalysis.training || 'Информация не найдена'}
+                      </div>
+                    </div>
+                    
+                    <div className="expert-analysis-card">
+                      <h5 className="expert-analysis-card-title">💼 Оффер</h5>
+                      <div className="expert-analysis-card-content">
+                        {expertAnalysis.offer || 'Информация не найдена'}
                       </div>
                     </div>
                   </div>

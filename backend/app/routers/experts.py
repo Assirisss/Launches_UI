@@ -36,6 +36,20 @@ router = APIRouter(tags=["Experts"])
 
 logger = logging.getLogger(__name__)
 
+# Try to import LLMService - if it fails, the analyze endpoint will be disabled
+try:
+    # Try to import from services.llm_service (root level)
+    backend_path = Path(__file__).parent.parent.parent
+    if str(backend_path) not in sys.path:
+        sys.path.insert(0, str(backend_path))
+    from services.llm_service import LLMService
+    LLM_SERVICE_AVAILABLE = True
+    logger.info("LLMService module loaded successfully")
+except ImportError as e:
+    logger.warning(f"LLMService not available: {e}. Analyze endpoint will be disabled.")
+    LLM_SERVICE_AVAILABLE = False
+    LLMService = None
+
 # Try to import telegram parser - if it fails, the parse endpoint will be disabled
 try:
     try:
@@ -320,4 +334,203 @@ async def get_expert_telegram_posts(expert_id: str):
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to get Telegram posts: {str(e)}"
+        )
+
+
+@router.post("/experts/{expert_id}/analyze")
+async def analyze_expert(expert_id: str):
+    """
+    Analyze expert's posts using LLM to get general information, training info, and offer points.
+    
+    Args:
+        expert_id: Expert ID
+    
+    Returns:
+        Dictionary with analysis results:
+        {
+            "expert_id": "...",
+            "general_info": "...",
+            "training": "...",
+            "offer": "..."
+        }
+    """
+    if not LLM_SERVICE_AVAILABLE:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="LLM service is not available. Please configure POLZA_AI_API_KEY environment variable."
+        )
+    
+    try:
+        # Check if expert exists
+        expert = await get_expert(expert_id)
+        if not expert:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Expert with id {expert_id} not found"
+            )
+        
+        # Get telegram_posts from expert
+        telegram_posts_json = expert.get("telegram_posts")
+        
+        if not telegram_posts_json:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="No posts found. Please parse Telegram posts first."
+            )
+        
+        # Parse JSON string to list
+        try:
+            posts = json.loads(telegram_posts_json)
+        except json.JSONDecodeError as e:
+            logger.error(f"Error parsing telegram_posts JSON: {e}")
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"Failed to parse stored posts: {str(e)}"
+            )
+        
+        if not posts or len(posts) == 0:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="No posts found. Please parse Telegram posts first."
+            )
+        
+        # Combine post texts, limit to last 20 posts or 10000 characters
+        post_texts = []
+        total_length = 0
+        max_length = 10000
+        
+        # Take last 20 posts or until we reach max_length
+        for post in reversed(posts[-20:]):
+            post_text = post.get("text", "")
+            if post_text:
+                if total_length + len(post_text) > max_length:
+                    remaining = max_length - total_length
+                    if remaining > 100:  # Only add if we have meaningful space
+                        post_texts.append(post_text[:remaining])
+                    break
+                post_texts.append(post_text)
+                total_length += len(post_text)
+        
+        if not post_texts:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="No valid post texts found for analysis."
+            )
+        
+        posts_text = "\n\n---\n\n".join(post_texts)
+        
+        # Create LLM service instance
+        llm_service = LLMService()
+        
+        # System prompt
+        system_prompt = """Ты - аналитик, который анализирует посты эксперта в Telegram. 
+Твоя задача - дать четкие и структурированные ответы на вопросы.
+Отвечай на русском языке, кратко и по делу."""
+        
+        # User prompt
+        user_prompt = f"""Проанализируй следующие посты эксперта и ответь на 3 вопроса:
+
+{posts_text}
+
+Вопросы:
+1. Общая информация: чем занимается этот эксперт? Опиши его деятельность, нишу, специализацию.
+2. Обучение: есть ли у эксперта обучение, курсы, программы? Если да, опиши их. Если нет, напиши "Обучение не найдено".
+3. Оффер: за что можно похвалить этого эксперта при составлении оффера? Перечисли его достижения, сильные стороны, уникальные предложения.
+
+Ответь в формате:
+1. Общая информация: [ответ]
+2. Обучение: [ответ]
+3. Оффер: [ответ]"""
+        
+        # Call LLM
+        logger.info(f"Analyzing expert {expert_id} with {len(post_texts)} posts")
+        try:
+            analysis_text = await llm_service.generate_text(
+                prompt=user_prompt,
+                system_prompt=system_prompt,
+                temperature=0.7,
+                max_tokens=2000
+            )
+        except Exception as e:
+            logger.error(f"Error calling LLM service: {e}")
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=f"Failed to analyze posts: {str(e)}"
+            )
+        
+        # Parse response
+        general_info = ""
+        training = ""
+        offer = ""
+        
+        # Try to parse structured response
+        lines = analysis_text.split('\n')
+        current_section = None
+        
+        for line in lines:
+            line = line.strip()
+            if not line:
+                continue
+            
+            # Check for section headers
+            if line.startswith('1.') or 'Общая информация' in line:
+                current_section = 'general'
+                # Extract text after colon
+                if ':' in line:
+                    general_info = line.split(':', 1)[1].strip()
+                continue
+            elif line.startswith('2.') or 'Обучение' in line:
+                current_section = 'training'
+                if ':' in line:
+                    training = line.split(':', 1)[1].strip()
+                continue
+            elif line.startswith('3.') or 'Оффер' in line:
+                current_section = 'offer'
+                if ':' in line:
+                    offer = line.split(':', 1)[1].strip()
+                continue
+            
+            # Add line to current section
+            if current_section == 'general':
+                if general_info:
+                    general_info += ' ' + line
+                else:
+                    general_info = line
+            elif current_section == 'training':
+                if training:
+                    training += ' ' + line
+                else:
+                    training = line
+            elif current_section == 'offer':
+                if offer:
+                    offer += ' ' + line
+                else:
+                    offer = line
+        
+        # If parsing failed, return raw text
+        if not general_info and not training and not offer:
+            logger.warning("Failed to parse LLM response, returning raw text")
+            # Try to split by numbers
+            parts = analysis_text.split('\n\n')
+            if len(parts) >= 3:
+                general_info = parts[0].strip()
+                training = parts[1].strip()
+                offer = parts[2].strip()
+            else:
+                general_info = analysis_text
+        
+        return {
+            "expert_id": expert_id,
+            "general_info": general_info or "Информация не найдена",
+            "training": training or "Информация не найдена",
+            "offer": offer or "Информация не найдена"
+        }
+    
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error analyzing expert: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to analyze expert: {str(e)}"
         )
