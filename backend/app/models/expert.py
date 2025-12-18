@@ -1,7 +1,16 @@
 """Expert data models."""
 from datetime import datetime
+from enum import Enum
 from typing import Optional
 from pydantic import BaseModel, Field
+
+
+class Priority(str, Enum):
+    """Expert priority levels."""
+    
+    LOW = "Низкий"
+    MEDIUM = "Средний"
+    HIGH = "Высокий"
 
 
 class ExpertCreate(BaseModel):
@@ -9,6 +18,10 @@ class ExpertCreate(BaseModel):
     
     name: str = Field(..., min_length=1, max_length=255, description="Expert name")
     description: Optional[str] = Field(None, max_length=2000, description="Expert description")
+    telegram: Optional[str] = Field(None, max_length=255, description="Telegram username or link")
+    youtube: Optional[str] = Field(None, max_length=500, description="YouTube channel URL")
+    niche: Optional[str] = Field(None, max_length=255, description="Expert niche")
+    priority: Optional[Priority] = Field(None, description="Expert priority: Низкий, Средний, Высокий")
 
 
 class ExpertUpdate(BaseModel):
@@ -16,6 +29,10 @@ class ExpertUpdate(BaseModel):
     
     name: Optional[str] = Field(None, min_length=1, max_length=255, description="Expert name")
     description: Optional[str] = Field(None, max_length=2000, description="Expert description")
+    telegram: Optional[str] = Field(None, max_length=255, description="Telegram username or link")
+    youtube: Optional[str] = Field(None, max_length=500, description="YouTube channel URL")
+    niche: Optional[str] = Field(None, max_length=255, description="Expert niche")
+    priority: Optional[Priority] = Field(None, description="Expert priority: Низкий, Средний, Высокий")
 
 
 class ExpertResponse(BaseModel):
@@ -24,6 +41,11 @@ class ExpertResponse(BaseModel):
     id: str = Field(..., description="Expert unique identifier")
     name: str = Field(..., description="Expert name")
     description: Optional[str] = Field(None, description="Expert description")
+    telegram: Optional[str] = Field(None, description="Telegram username or link")
+    youtube: Optional[str] = Field(None, description="YouTube channel URL")
+    niche: Optional[str] = Field(None, description="Expert niche")
+    priority: Optional[Priority] = Field(None, description="Expert priority: Низкий, Средний, Высокий")
+    telegram_posts: Optional[str] = Field(None, description="Parsed Telegram posts in JSON format")
     created_at: datetime = Field(..., description="Creation timestamp")
     updated_at: datetime = Field(..., description="Last update timestamp")
     

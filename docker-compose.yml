@@ -44,6 +44,9 @@ services:
       - POSTGRES_USER=${POSTGRES_USER:-launches_user}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-launches_password}
       - POSTGRES_DB=${POSTGRES_DB:-launches_db}
+      - TELEGRAM_API_ID=${TELEGRAM_API_ID:-}
+      - TELEGRAM_API_HASH=${TELEGRAM_API_HASH:-}
+      - TELEGRAM_SESSION_NAME=${TELEGRAM_SESSION_NAME:-telegram_session}
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
       interval: 30s

@@ -12,7 +12,14 @@ function ExpertSelection() {
   const [error, setError] = useState(null);
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingExpert, setEditingExpert] = useState(null);
-  const [formData, setFormData] = useState({ name: '', description: '' });
+  const [formData, setFormData] = useState({ 
+    name: '', 
+    description: '', 
+    telegram: '', 
+    youtube: '', 
+    niche: '', 
+    priority: '' 
+  });
 
   // Load experts on component mount
   useEffect(() => {
@@ -35,13 +42,27 @@ function ExpertSelection() {
   };
 
   const handleAddExpert = () => {
-    setFormData({ name: '', description: '' });
+    setFormData({ 
+      name: '', 
+      description: '', 
+      telegram: '', 
+      youtube: '', 
+      niche: '', 
+      priority: '' 
+    });
     setEditingExpert(null);
     setShowAddModal(true);
   };
 
   const handleEditExpert = (expert) => {
-    setFormData({ name: expert.name, description: expert.description || '' });
+    setFormData({ 
+      name: expert.name || '', 
+      description: expert.description || '',
+      telegram: expert.telegram || '',
+      youtube: expert.youtube || '',
+      niche: expert.niche || '',
+      priority: expert.priority || ''
+    });
     setEditingExpert(expert);
     setShowAddModal(true);
   };
@@ -71,22 +92,32 @@ function ExpertSelection() {
     }
 
     try {
+      const expertData = {
+        name: formData.name.trim(),
+        description: formData.description.trim() || null,
+        telegram: formData.telegram.trim() || null,
+        youtube: formData.youtube.trim() || null,
+        niche: formData.niche.trim() || null,
+        priority: formData.priority || null,
+      };
+
       if (editingExpert) {
         // Update existing expert
-        await axios.put(`${API_BASE_URL}/api/v1/experts/${editingExpert.id}`, {
-          name: formData.name.trim(),
-          description: formData.description.trim() || null,
-        });
+        await axios.put(`${API_BASE_URL}/api/v1/experts/${editingExpert.id}`, expertData);
       } else {
         // Create new expert
-        await axios.post(`${API_BASE_URL}/api/v1/experts`, {
-          name: formData.name.trim(),
-          description: formData.description.trim() || null,
-        });
+        await axios.post(`${API_BASE_URL}/api/v1/experts`, expertData);
       }
       
       setShowAddModal(false);
-      setFormData({ name: '', description: '' });
+      setFormData({ 
+        name: '', 
+        description: '', 
+        telegram: '', 
+        youtube: '', 
+        niche: '', 
+        priority: '' 
+      });
       setEditingExpert(null);
       await loadExperts();
     } catch (err) {
@@ -98,7 +129,14 @@ function ExpertSelection() {
 
   const handleCancel = () => {
     setShowAddModal(false);
-    setFormData({ name: '', description: '' });
+    setFormData({ 
+      name: '', 
+      description: '', 
+      telegram: '', 
+      youtube: '', 
+      niche: '', 
+      priority: '' 
+    });
     setEditingExpert(null);
     setError(null);
   };
@@ -145,6 +183,8 @@ function ExpertSelection() {
               <thead>
                 <tr>
                   <th className="expert-table-header">Имя</th>
+                  <th className="expert-table-header">Ниша</th>
+                  <th className="expert-table-header">Приоритет</th>
                   <th className="expert-table-header">Описание</th>
                   <th className="expert-table-header expert-table-actions">Действия</th>
                 </tr>
@@ -158,6 +198,21 @@ function ExpertSelection() {
                   >
                     <td className="expert-table-cell expert-table-name">
                       {expert.name}
+                    </td>
+                    <td className="expert-table-cell">
+                      {expert.niche || <span className="expert-empty-text">—</span>}
+                    </td>
+                    <td className="expert-table-cell">
+                      {expert.priority ? (
+                        <span 
+                          className="expert-priority-badge"
+                          data-priority={expert.priority === 'Низкий' ? 'low' : expert.priority === 'Средний' ? 'medium' : 'high'}
+                        >
+                          {expert.priority}
+                        </span>
+                      ) : (
+                        <span className="expert-empty-text">—</span>
+                      )}
                     </td>
                     <td className="expert-table-cell expert-table-description">
                       {expert.description || <span className="expert-empty-text">—</span>}
@@ -219,6 +274,53 @@ function ExpertSelection() {
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                   placeholder="Введите описание эксперта (необязательно)"
                   rows="4"
+                />
+              </div>
+
+              <div className="expert-form-group">
+                <label htmlFor="expert-niche">Ниша</label>
+                <input
+                  id="expert-niche"
+                  type="text"
+                  value={formData.niche}
+                  onChange={(e) => setFormData({ ...formData, niche: e.target.value })}
+                  placeholder="Введите нишу эксперта (необязательно)"
+                />
+              </div>
+
+              <div className="expert-form-group">
+                <label htmlFor="expert-priority">Приоритет</label>
+                <select
+                  id="expert-priority"
+                  value={formData.priority}
+                  onChange={(e) => setFormData({ ...formData, priority: e.target.value })}
+                >
+                  <option value="">Не выбран</option>
+                  <option value="Низкий">Низкий</option>
+                  <option value="Средний">Средний</option>
+                  <option value="Высокий">Высокий</option>
+                </select>
+              </div>
+
+              <div className="expert-form-group">
+                <label htmlFor="expert-telegram">Telegram</label>
+                <input
+                  id="expert-telegram"
+                  type="text"
+                  value={formData.telegram}
+                  onChange={(e) => setFormData({ ...formData, telegram: e.target.value })}
+                  placeholder="@username или ссылка (необязательно)"
+                />
+              </div>
+
+              <div className="expert-form-group">
+                <label htmlFor="expert-youtube">YouTube</label>
+                <input
+                  id="expert-youtube"
+                  type="url"
+                  value={formData.youtube}
+                  onChange={(e) => setFormData({ ...formData, youtube: e.target.value })}
+                  placeholder="https://youtube.com/... (необязательно)"
                 />
               </div>
 

@@ -55,14 +55,46 @@ async def init_database():
     try:
         pool = await get_pool()
         async with pool.acquire() as conn:
+            # Create table if it doesn't exist
             await conn.execute("""
                 CREATE TABLE IF NOT EXISTS experts (
                     id VARCHAR(255) PRIMARY KEY,
                     name VARCHAR(255) NOT NULL,
                     description TEXT,
+                    telegram VARCHAR(255),
+                    youtube VARCHAR(500),
+                    niche VARCHAR(255),
+                    priority VARCHAR(50),
                     created_at TIMESTAMP NOT NULL,
                     updated_at TIMESTAMP NOT NULL
                 )
+            """)
+            
+            # Add new columns if they don't exist (for existing databases)
+            await conn.execute("""
+                DO $$ 
+                BEGIN
+                    IF NOT EXISTS (SELECT 1 FROM information_schema.columns 
+                                   WHERE table_name='experts' AND column_name='telegram') THEN
+                        ALTER TABLE experts ADD COLUMN telegram VARCHAR(255);
+                    END IF;
+                    IF NOT EXISTS (SELECT 1 FROM information_schema.columns 
+                                   WHERE table_name='experts' AND column_name='youtube') THEN
+                        ALTER TABLE experts ADD COLUMN youtube VARCHAR(500);
+                    END IF;
+                    IF NOT EXISTS (SELECT 1 FROM information_schema.columns 
+                                   WHERE table_name='experts' AND column_name='niche') THEN
+                        ALTER TABLE experts ADD COLUMN niche VARCHAR(255);
+                    END IF;
+                    IF NOT EXISTS (SELECT 1 FROM information_schema.columns 
+                                   WHERE table_name='experts' AND column_name='priority') THEN
+                        ALTER TABLE experts ADD COLUMN priority VARCHAR(50);
+                    END IF;
+                    IF NOT EXISTS (SELECT 1 FROM information_schema.columns 
+                                   WHERE table_name='experts' AND column_name='telegram_posts') THEN
+                        ALTER TABLE experts ADD COLUMN telegram_posts TEXT;
+                    END IF;
+                END $$;
             """)
             logger.info("Experts table initialized/verified")
     except Exception as e:
@@ -70,25 +102,38 @@ async def init_database():
         raise
 
 
-async def create_expert(name: str, description: Optional[str] = None) -> dict:
+async def create_expert(
+    name: str, 
+    description: Optional[str] = None,
+    telegram: Optional[str] = None,
+    youtube: Optional[str] = None,
+    niche: Optional[str] = None,
+    priority: Optional[str] = None
+) -> dict:
     """Create a new expert."""
     expert_id = str(uuid.uuid4())
     now = datetime.utcnow()
+    
+    # Convert priority enum to string value if provided
+    if priority is not None:
+        priority_value = priority.value if hasattr(priority, 'value') else str(priority)
+    else:
+        priority_value = None
     
     try:
         pool = await get_pool()
         async with pool.acquire() as conn:
             await conn.execute(
                 """
-                INSERT INTO experts (id, name, description, created_at, updated_at)
-                VALUES ($1, $2, $3, $4, $5)
+                INSERT INTO experts (id, name, description, telegram, youtube, niche, priority, created_at, updated_at)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
                 """,
-                expert_id, name, description, now, now
+                expert_id, name, description, telegram, youtube, niche, priority_value, now, now
             )
             
             # Fetch the created expert
             row = await conn.fetchrow(
-                "SELECT id, name, description, created_at, updated_at FROM experts WHERE id = $1",
+                "SELECT id, name, description, telegram, youtube, niche, priority, telegram_posts, created_at, updated_at FROM experts WHERE id = $1",
                 expert_id
             )
             if row:
@@ -96,6 +141,11 @@ async def create_expert(name: str, description: Optional[str] = None) -> dict:
                     "id": row["id"],
                     "name": row["name"],
                     "description": row["description"],
+                    "telegram": row["telegram"],
+                    "youtube": row["youtube"],
+                    "niche": row["niche"],
+                    "priority": row["priority"],
+                    "telegram_posts": row["telegram_posts"],
                     "created_at": row["created_at"],
                     "updated_at": row["updated_at"],
                 }
@@ -111,7 +161,7 @@ async def get_expert(expert_id: str) -> Optional[dict]:
         pool = await get_pool()
         async with pool.acquire() as conn:
             row = await conn.fetchrow(
-                "SELECT id, name, description, created_at, updated_at FROM experts WHERE id = $1",
+                "SELECT id, name, description, telegram, youtube, niche, priority, telegram_posts, created_at, updated_at FROM experts WHERE id = $1",
                 expert_id
             )
             if row:
@@ -119,6 +169,11 @@ async def get_expert(expert_id: str) -> Optional[dict]:
                     "id": row["id"],
                     "name": row["name"],
                     "description": row["description"],
+                    "telegram": row["telegram"],
+                    "youtube": row["youtube"],
+                    "niche": row["niche"],
+                    "priority": row["priority"],
+                    "telegram_posts": row["telegram_posts"],
                     "created_at": row["created_at"],
                     "updated_at": row["updated_at"],
                 }
@@ -134,13 +189,18 @@ async def list_experts() -> List[dict]:
         pool = await get_pool()
         async with pool.acquire() as conn:
             rows = await conn.fetch(
-                "SELECT id, name, description, created_at, updated_at FROM experts ORDER BY created_at DESC"
+                "SELECT id, name, description, telegram, youtube, niche, priority, telegram_posts, created_at, updated_at FROM experts ORDER BY created_at DESC"
             )
             return [
                 {
                     "id": row["id"],
                     "name": row["name"],
                     "description": row["description"],
+                    "telegram": row["telegram"],
+                    "youtube": row["youtube"],
+                    "niche": row["niche"],
+                    "priority": row["priority"],
+                    "telegram_posts": row["telegram_posts"],
                     "created_at": row["created_at"],
                     "updated_at": row["updated_at"],
                 }
@@ -151,7 +211,15 @@ async def list_experts() -> List[dict]:
         raise
 
 
-async def update_expert(expert_id: str, name: Optional[str] = None, description: Optional[str] = None) -> Optional[dict]:
+async def update_expert(
+    expert_id: str, 
+    name: Optional[str] = None, 
+    description: Optional[str] = None,
+    telegram: Optional[str] = None,
+    youtube: Optional[str] = None,
+    niche: Optional[str] = None,
+    priority: Optional[str] = None
+) -> Optional[dict]:
     """Update an expert."""
     now = datetime.utcnow()
     
@@ -168,6 +236,28 @@ async def update_expert(expert_id: str, name: Optional[str] = None, description:
     if description is not None:
         updates.append(f"description = ${param_num}")
         params.append(description)
+        param_num += 1
+    
+    if telegram is not None:
+        updates.append(f"telegram = ${param_num}")
+        params.append(telegram)
+        param_num += 1
+    
+    if youtube is not None:
+        updates.append(f"youtube = ${param_num}")
+        params.append(youtube)
+        param_num += 1
+    
+    if niche is not None:
+        updates.append(f"niche = ${param_num}")
+        params.append(niche)
+        param_num += 1
+    
+    if priority is not None:
+        # Convert priority enum to string value if provided
+        priority_value = priority.value if hasattr(priority, 'value') else str(priority)
+        updates.append(f"priority = ${param_num}")
+        params.append(priority_value)
         param_num += 1
     
     if not updates:

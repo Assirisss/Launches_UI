@@ -103,6 +103,9 @@
   border-radius: 6px;
   border: 1px solid #3a3a3a;
   word-wrap: break-word;
+  min-height: 44px;
+  box-sizing: border-box;
+  line-height: 1.5;
 }
 
 .expert-detail-description {
@@ -138,6 +141,255 @@
   font-size: 14px !important;
   font-style: italic;
   color: #555 !important;
+}
+
+.expert-detail-link {
+  color: #4a9eff;
+  text-decoration: none;
+  transition: color 0.2s;
+  word-break: break-all;
+  display: inline-block;
+  width: 100%;
+}
+
+.expert-detail-link:hover {
+  color: #6bb3ff;
+  text-decoration: underline;
+}
+
+.expert-detail-clickable .expert-detail-link {
+  pointer-events: auto;
+}
+
+.expert-detail-clickable:hover .expert-detail-link {
+  pointer-events: auto;
+}
+
+/* Don't show edit icon on links */
+.expert-detail-clickable:hover .expert-detail-link::after {
+  display: none;
+}
+
+.expert-detail-priority {
+  font-weight: 600;
+  text-align: center;
+  padding: 12px;
+  border-radius: 6px;
+  width: 100%;
+  display: block;
+  min-height: 44px;
+  box-sizing: border-box;
+  line-height: 1.5;
+}
+
+.expert-detail-priority[data-priority="low"] {
+  background: #4a2a2a;
+  color: #ff6b6b;
+  border: 1px solid #6a3a3a;
+}
+
+.expert-detail-priority[data-priority="medium"] {
+  background: #4a4a2a;
+  color: #ffd700;
+  border: 1px solid #6a6a3a;
+}
+
+.expert-detail-priority[data-priority="high"] {
+  background: #2a4a2a;
+  color: #4ade80;
+  border: 1px solid #3a6a3a;
+}
+
+/* Inline Editing Styles - Notion-like */
+.expert-detail-clickable {
+  cursor: pointer;
+  transition: all 0.2s ease;
+  position: relative;
+  padding-right: 32px;
+}
+
+.expert-detail-clickable:hover {
+  background: #333333;
+  border-color: #4a4a4a;
+}
+
+.expert-detail-clickable:hover::after {
+  content: '✎';
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #666;
+  font-size: 14px;
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.expert-detail-clickable:active {
+  background: #2a2a2a;
+}
+
+/* Priority badge doesn't need edit icon padding */
+.expert-detail-priority.expert-detail-clickable {
+  padding-right: 12px;
+}
+
+/* Ensure priority field takes full width like niche */
+.expert-detail-priority-wrapper {
+  width: 100%;
+}
+
+.expert-detail-empty {
+  border-style: dashed;
+  border-color: #4a4a4a;
+}
+
+.expert-detail-placeholder-text {
+  color: #666;
+  font-style: italic;
+  font-weight: normal;
+}
+
+.expert-detail-editing-wrapper {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.expert-detail-editable {
+  flex: 1;
+  background: #2a2a2a;
+  border: 2px solid #4A90E2;
+  border-radius: 6px;
+  color: #ffffff;
+  font-size: 16px;
+  font-family: inherit;
+  padding: 12px;
+  outline: none;
+  transition: border-color 0.2s;
+  resize: vertical;
+  min-height: 44px;
+}
+
+.expert-detail-editable:focus {
+  border-color: #4A90E2;
+  box-shadow: 0 0 0 3px rgba(74, 144, 226, 0.1);
+}
+
+.expert-detail-editable::placeholder {
+  color: #666;
+  font-style: italic;
+}
+
+.expert-detail-edit-actions {
+  display: flex;
+  gap: 4px;
+  align-items: flex-start;
+  padding-top: 4px;
+}
+
+.expert-detail-save-btn,
+.expert-detail-cancel-btn {
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  transition: all 0.2s;
+  flex-shrink: 0;
+}
+
+.expert-detail-save-btn {
+  background: #4A90E2;
+  color: #ffffff;
+}
+
+.expert-detail-save-btn:hover:not(:disabled) {
+  background: #357ABD;
+  transform: scale(1.05);
+}
+
+.expert-detail-save-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.expert-detail-cancel-btn {
+  background: #3a3a3a;
+  color: #a0a0a0;
+}
+
+.expert-detail-cancel-btn:hover:not(:disabled) {
+  background: #4a4a4a;
+  color: #ffffff;
+  transform: scale(1.05);
+}
+
+.expert-detail-cancel-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Priority wrapper for select */
+.expert-detail-priority-wrapper .expert-detail-clickable {
+  width: 100%;
+  text-align: center;
+  min-height: 44px;
+  box-sizing: border-box;
+}
+
+.expert-detail-priority-wrapper .expert-detail-editable {
+  width: 100%;
+  text-align: left;
+  min-height: 44px;
+  box-sizing: border-box;
+}
+
+/* Keep priority styling when editing */
+.expert-detail-priority.expert-detail-editable {
+  font-weight: 600;
+  text-align: center;
+}
+
+.expert-detail-priority.expert-detail-editable[data-priority="low"] {
+  background: #4a2a2a;
+  color: #ff6b6b;
+  border: 1px solid #6a3a3a;
+}
+
+.expert-detail-priority.expert-detail-editable[data-priority="medium"] {
+  background: #4a4a2a;
+  color: #ffd700;
+  border: 1px solid #6a6a3a;
+}
+
+.expert-detail-priority.expert-detail-editable[data-priority="high"] {
+  background: #2a4a2a;
+  color: #4ade80;
+  border: 1px solid #3a6a3a;
+}
+
+/* Select styling */
+.expert-detail-editable[type="select"],
+.expert-detail-editable select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23ffffff' d='M6 9L1 4h10z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  padding-right: 36px;
+  cursor: pointer;
+}
+
+/* Textarea specific */
+.expert-detail-editing-wrapper textarea.expert-detail-editable {
+  min-height: 120px;
+  font-family: inherit;
+  line-height: 1.5;
 }
 
 /* Responsive Design */

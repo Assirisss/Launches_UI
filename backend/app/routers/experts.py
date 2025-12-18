@@ -75,7 +75,11 @@ async def create_new_expert(expert_data: ExpertCreate):
     try:
         expert = await create_expert(
             name=expert_data.name,
-            description=expert_data.description
+            description=expert_data.description,
+            telegram=expert_data.telegram,
+            youtube=expert_data.youtube,
+            niche=expert_data.niche,
+            priority=expert_data.priority
         )
         return expert
     except Exception as e:
@@ -101,7 +105,11 @@ async def update_expert_by_id(expert_id: str, expert_data: ExpertUpdate):
         expert = await update_expert(
             expert_id=expert_id,
             name=expert_data.name,
-            description=expert_data.description
+            description=expert_data.description,
+            telegram=expert_data.telegram,
+            youtube=expert_data.youtube,
+            niche=expert_data.niche,
+            priority=expert_data.priority
         )
         return expert
     except HTTPException:
