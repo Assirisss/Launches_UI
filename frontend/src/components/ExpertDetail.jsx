@@ -713,30 +713,45 @@ function ExpertDetail() {
               )}
               {analysisResult && (
                 <div className="expert-detail-analysis-result">
-                  <h4>📊 Результаты анализа</h4>
-                  <div className="analysis-info">
-                    <div className="analysis-item">
-                      <strong>Выбранный пост:</strong>
-                      <div className="analysis-post-info">
-                        <div>Дата: {new Date(analysisResult.post.date).toLocaleString('ru-RU')}</div>
-                        <div>Просмотры: {analysisResult.views.toLocaleString()}</div>
-                        <div className="analysis-post-text">
-                          {analysisResult.post.text.length > 200 
-                            ? analysisResult.post.text.substring(0, 200) + '...' 
-                            : analysisResult.post.text}
-                        </div>
+                  <h4>📊 Аналитика</h4>
+                  
+                  <div className="analysis-section">
+                    <h5 className="analysis-section-title">📝 Информация о посте</h5>
+                    <div className="analysis-post-info">
+                      <div className="analysis-info-row">
+                        <span className="analysis-label">Дата публикации:</span>
+                        <span className="analysis-value">{new Date(analysisResult.post.date).toLocaleString('ru-RU')}</span>
+                      </div>
+                      <div className="analysis-info-row">
+                        <span className="analysis-label">Просмотры:</span>
+                        <span className="analysis-value">{analysisResult.views.toLocaleString()}</span>
+                      </div>
+                      <div className="analysis-info-row">
+                        <span className="analysis-label">Статус:</span>
+                        <span className="analysis-value">
+                          {analysisResult.isIn48Hours 
+                            ? 'Пост в последние 48 часов (выбран самый старый)' 
+                            : 'Постов в последние 48 часов нет (выбран самый последний)'}
+                        </span>
                       </div>
                     </div>
-                    <div className="analysis-item">
-                      <strong>Суммарные реакции:</strong> {analysisResult.totalReactions.toLocaleString()}
-                    </div>
-                    <div className="analysis-item">
-                      <strong>Отношение реакций к просмотрам:</strong> {analysisResult.reactionPercentage}%
-                    </div>
-                    <div className="analysis-item">
-                      <strong>Статус:</strong> {analysisResult.isIn48Hours 
-                        ? 'Пост в последние 48 часов (выбран самый старый)' 
-                        : 'Постов в последние 48 часов нет (выбран самый последний)'}
+                  </div>
+
+                  <div className="analysis-section">
+                    <h5 className="analysis-section-title">💚 Вовлеченность</h5>
+                    <div className="analysis-engagement">
+                      <div className="analysis-metric">
+                        <div className="analysis-metric-label">Просмотры</div>
+                        <div className="analysis-metric-value analysis-metric-views">{analysisResult.views.toLocaleString()}</div>
+                      </div>
+                      <div className="analysis-metric">
+                        <div className="analysis-metric-label">Суммарные реакции</div>
+                        <div className="analysis-metric-value">{analysisResult.totalReactions.toLocaleString()}</div>
+                      </div>
+                      <div className="analysis-metric">
+                        <div className="analysis-metric-label">Отношение реакций к просмотрам</div>
+                        <div className="analysis-metric-value analysis-metric-percentage">{analysisResult.reactionPercentage}%</div>
+                      </div>
                     </div>
                   </div>
                 </div>
