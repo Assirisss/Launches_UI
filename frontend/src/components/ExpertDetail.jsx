@@ -335,6 +335,14 @@ function EditableField({
   );
 }
 
+// Вспомогательная функция для экранирования HTML
+const escapeHtml = (text) => {
+  if (!text) return '';
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
+};
+
 function ExpertDetail() {
   const { expertId } = useParams();
   const navigate = useNavigate();
@@ -344,6 +352,8 @@ function ExpertDetail() {
   const [parsing, setParsing] = useState(false);
   const [parseMessage, setParseMessage] = useState(null);
   const [viewingPosts, setViewingPosts] = useState(false);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [analysisResult, setAnalysisResult] = useState(null);
 
   useEffect(() => {
     loadExpert();
@@ -421,11 +431,15 @@ function ExpertDetail() {
   const handleViewPosts = async () => {
     setViewingPosts(true);
     try {
+      // Загружаем актуальные данные эксперта
+      const expertResponse = await axios.get(`${API_BASE_URL}/api/v1/experts/${expertId}`);
+      const currentExpert = expertResponse.data;
+      
       const response = await axios.get(`${API_BASE_URL}/api/v1/experts/${expertId}/telegram-posts`);
       const { posts, posts_count } = response.data;
       
       if (posts_count === 0 || !posts || posts.length === 0) {
-        alert('Посты еще не спарсены. Нажмите "Парсить посты за неделю" сначала.');
+        alert('Посты еще не спарсены. Нажмите "Парсить посты за месяц" сначала.');
         return;
       }
       
@@ -436,7 +450,7 @@ function ExpertDetail() {
         newWindow.document.write(`
           <html>
             <head>
-              <title>Telegram Posts - ${expert?.name || 'Expert'}</title>
+              <title>Telegram Posts - ${escapeHtml(currentExpert?.name || 'Expert')}</title>
               <style>
                 body {
                   font-family: 'Courier New', monospace;
@@ -458,12 +472,13 @@ function ExpertDetail() {
                 .info {
                   color: #a0a0a0;
                   margin-bottom: 20px;
+                  line-height: 1.5;
                 }
               </style>
             </head>
             <body>
               <h1>📱 Telegram Posts</h1>
-              <div class="info">Эксперт: ${expert?.name || 'Unknown'}</div>
+              <div class="info">Эксперт: ${escapeHtml(currentExpert?.name || 'Unknown')}</div>
               <div class="info">Всего постов: ${posts_count}</div>
               <pre>${jsonString}</pre>
             </body>
@@ -477,6 +492,74 @@ function ExpertDetail() {
       alert(`Ошибка: ${errorMsg}`);
     } finally {
       setViewingPosts(false);
+    }
+  };
+
+  const handleAnalyzePosts = async () => {
+    setAnalyzing(true);
+    setAnalysisResult(null);
+    
+    try {
+      const response = await axios.get(`${API_BASE_URL}/api/v1/experts/${expertId}/telegram-posts`);
+      const { posts, posts_count } = response.data;
+      
+      if (posts_count === 0 || !posts || posts.length === 0) {
+        alert('Посты еще не спарсены. Нажмите "Парсить посты за месяц" сначала.');
+        return;
+      }
+      
+      // Вычисляем время 48 часов назад
+      const now = new Date();
+      const hours48Ago = new Date(now.getTime() - 48 * 60 * 60 * 1000);
+      
+      // Парсим даты постов и фильтруем
+      const postsWithDates = posts.map(post => ({
+        ...post,
+        dateObj: new Date(post.date)
+      }));
+      
+      // Находим посты за последние 48 часов
+      const postsIn48Hours = postsWithDates.filter(post => post.dateObj >= hours48Ago);
+      
+      let selectedPost;
+      
+      if (postsIn48Hours.length > 0) {
+        // Если есть посты в последние 48 часов - берем самый старый из них
+        selectedPost = postsIn48Hours.reduce((oldest, current) => 
+          current.dateObj < oldest.dateObj ? current : oldest
+        );
+      } else {
+        // Если нет постов в последние 48 часов - берем самый последний пост
+        selectedPost = postsWithDates.reduce((latest, current) => 
+          current.dateObj > latest.dateObj ? current : latest
+        );
+      }
+      
+      // Считаем суммарное количество реакций
+      const totalReactions = selectedPost.reactions 
+        ? selectedPost.reactions.reduce((sum, reaction) => sum + (reaction.count || 0), 0)
+        : 0;
+      
+      // Считаем отношение реакций к просмотрам в процентах
+      const views = selectedPost.views || 0;
+      const reactionPercentage = views > 0 
+        ? ((totalReactions / views) * 100).toFixed(2)
+        : '0.00';
+      
+      setAnalysisResult({
+        post: selectedPost,
+        totalReactions,
+        views,
+        reactionPercentage,
+        isIn48Hours: postsIn48Hours.length > 0
+      });
+      
+    } catch (err) {
+      console.error('Error analyzing posts:', err);
+      const errorMsg = err.response?.data?.detail || err.message || 'Ошибка анализа постов';
+      alert(`Ошибка: ${errorMsg}`);
+    } finally {
+      setAnalyzing(false);
     }
   };
 
@@ -602,9 +685,9 @@ function ExpertDetail() {
                   className="expert-detail-parse-button"
                   onClick={handleParseTelegram}
                   disabled={parsing}
-                  title="Парсить посты из Telegram канала за последнюю неделю"
+                  title="Парсить посты из Telegram канала за последний месяц"
                 >
-                  {parsing ? '⏳ Парсинг...' : '📥 Парсить посты за неделю'}
+                  {parsing ? '⏳ Парсинг...' : '📥 Парсить посты за месяц'}
                 </button>
                 <button
                   className="expert-detail-view-posts-button"
@@ -614,10 +697,48 @@ function ExpertDetail() {
                 >
                   {viewingPosts ? '⏳ Загрузка...' : '👁️ Просмотреть посты'}
                 </button>
+                <button
+                  className="expert-detail-analyze-button"
+                  onClick={handleAnalyzePosts}
+                  disabled={analyzing}
+                  title="Анализ постов: проверка просмотров за 48 часов"
+                >
+                  {analyzing ? '⏳ Анализ...' : '📊 Анализ постов'}
+                </button>
               </div>
               {parseMessage && (
                 <div className={`expert-detail-parse-message expert-detail-parse-message-${parseMessage.type}`}>
                   {parseMessage.type === 'success' ? '✓' : '✕'} {parseMessage.text}
+                </div>
+              )}
+              {analysisResult && (
+                <div className="expert-detail-analysis-result">
+                  <h4>📊 Результаты анализа</h4>
+                  <div className="analysis-info">
+                    <div className="analysis-item">
+                      <strong>Выбранный пост:</strong>
+                      <div className="analysis-post-info">
+                        <div>Дата: {new Date(analysisResult.post.date).toLocaleString('ru-RU')}</div>
+                        <div>Просмотры: {analysisResult.views.toLocaleString()}</div>
+                        <div className="analysis-post-text">
+                          {analysisResult.post.text.length > 200 
+                            ? analysisResult.post.text.substring(0, 200) + '...' 
+                            : analysisResult.post.text}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="analysis-item">
+                      <strong>Суммарные реакции:</strong> {analysisResult.totalReactions.toLocaleString()}
+                    </div>
+                    <div className="analysis-item">
+                      <strong>Отношение реакций к просмотрам:</strong> {analysisResult.reactionPercentage}%
+                    </div>
+                    <div className="analysis-item">
+                      <strong>Статус:</strong> {analysisResult.isIn48Hours 
+                        ? 'Пост в последние 48 часов (выбран самый старый)' 
+                        : 'Постов в последние 48 часов нет (выбран самый последний)'}
+                    </div>
+                  </div>
                 </div>
               )}
             </div>

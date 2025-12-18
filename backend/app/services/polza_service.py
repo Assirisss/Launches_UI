@@ -19,3 +19,4 @@ class PolzaService:
 # Global service instance
 polza_service = PolzaService()
 
+

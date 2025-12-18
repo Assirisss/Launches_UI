@@ -109,14 +109,14 @@ def extract_channel_username(telegram_url: str) -> str:
     return telegram_url
 
 
-async def parse_telegram_channel(telegram_url: str, days: int = 7, max_posts: int = 100) -> List[Dict]:
+async def parse_telegram_channel(telegram_url: str, days: int = 30, max_posts: int = 500) -> List[Dict]:
     """
     Parse posts from a Telegram channel for the last N days.
     
     Args:
         telegram_url: Telegram channel URL or username
-        days: Number of days to look back (default: 7)
-        max_posts: Maximum number of posts to fetch (default: 100)
+        days: Number of days to look back (default: 30, i.e., 1 month)
+        max_posts: Maximum number of posts to fetch (default: 500)
     
     Returns:
         List of dictionaries with post data:
@@ -124,7 +124,12 @@ async def parse_telegram_channel(telegram_url: str, days: int = 7, max_posts: in
             {
                 "text": "Post text",
                 "date": "2024-01-15T10:30:00Z",
-                "id": 12345
+                "id": 12345,
+                "views": 1000,
+                "reactions": [
+                    {"emoji": "👍", "count": 50},
+                    {"emoji": "❤️", "count": 30}
+                ]
             },
             ...
         ]
@@ -210,11 +215,45 @@ async def parse_telegram_channel(telegram_url: str, days: int = 7, max_posts: in
             # Extract text (remove markdown/HTML if needed)
             text = message.message.strip()
             
+            # Extract views
+            views = message.views if hasattr(message, 'views') and message.views is not None else None
+            
+            # Extract reactions
+            reactions = None
+            if hasattr(message, 'reactions') and message.reactions:
+                try:
+                    reactions_list = []
+                    # message.reactions.results contains list of ReactionCount objects
+                    if hasattr(message.reactions, 'results') and message.reactions.results:
+                        for reaction in message.reactions.results:
+                            reaction_data = {}
+                            # Get emoji from reaction
+                            if hasattr(reaction, 'reaction'):
+                                if hasattr(reaction.reaction, 'emoticon'):
+                                    reaction_data['emoji'] = reaction.reaction.emoticon
+                                elif hasattr(reaction.reaction, 'document_id'):
+                                    # Custom emoji - use document_id as identifier
+                                    reaction_data['emoji'] = f"custom_{reaction.reaction.document_id}"
+                                else:
+                                    reaction_data['emoji'] = str(reaction.reaction)
+                            # Get count
+                            if hasattr(reaction, 'count'):
+                                reaction_data['count'] = reaction.count
+                            if reaction_data:
+                                reactions_list.append(reaction_data)
+                    if reactions_list:
+                        reactions = reactions_list
+                except Exception as e:
+                    logger.warning(f"Error extracting reactions from message {message.id}: {e}")
+                    reactions = None
+            
             # Create post data
             post_data = {
                 "text": text,
                 "date": message.date.isoformat() if message.date else datetime.utcnow().isoformat(),
                 "id": message.id,
+                "views": views,
+                "reactions": reactions,
             }
             
             posts.append(post_data)

@@ -409,7 +409,8 @@
 }
 
 .expert-detail-parse-button,
-.expert-detail-view-posts-button {
+.expert-detail-view-posts-button,
+.expert-detail-analyze-button {
   padding: 12px 24px;
   background: #4A90E2;
   color: #ffffff;
@@ -423,6 +424,26 @@
 
 .expert-detail-view-posts-button {
   background: #2a4a2a;
+}
+
+.expert-detail-analyze-button {
+  background: #4a2a4a;
+}
+
+.expert-detail-analyze-button:hover:not(:disabled) {
+  background: #6a3a6a;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 8px rgba(255, 107, 107, 0.3);
+}
+
+.expert-detail-analyze-button:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.expert-detail-analyze-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  background: #3a3a3a;
 }
 
 .expert-detail-view-posts-button:hover:not(:disabled) {
@@ -476,6 +497,71 @@
   background: #4a2a2a;
   color: #ff6b6b;
   border: 1px solid #6a3a3a;
+}
+
+/* Analysis Results */
+.expert-detail-analysis-result {
+  margin-top: 20px;
+  padding: 20px;
+  background: #2a2a2a;
+  border-radius: 8px;
+  border: 1px solid #3a3a3a;
+}
+
+.expert-detail-analysis-result h4 {
+  color: #ffffff;
+  font-size: 1.2em;
+  margin: 0 0 16px 0;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #3a3a3a;
+}
+
+.analysis-info {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.analysis-item {
+  color: #ffffff;
+}
+
+.analysis-item strong {
+  color: #4A90E2;
+  display: block;
+  margin-bottom: 8px;
+  font-size: 14px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.analysis-post-info {
+  background: #1a1a1a;
+  padding: 12px;
+  border-radius: 6px;
+  border: 1px solid #3a3a3a;
+  margin-top: 8px;
+}
+
+.analysis-post-info > div {
+  margin-bottom: 8px;
+  color: #a0a0a0;
+  font-size: 14px;
+}
+
+.analysis-post-info > div:last-child {
+  margin-bottom: 0;
+}
+
+.analysis-post-text {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #3a3a3a;
+  color: #ffffff;
+  font-size: 14px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-wrap: break-word;
 }
 
 /* Responsive Design */

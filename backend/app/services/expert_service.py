@@ -337,3 +337,4 @@ async def update_expert_telegram_posts(expert_id: str, posts: List[Dict]) -> Opt
     except Exception as e:
         logger.error(f"Error updating expert telegram posts: {e}")
         raise
+

@@ -39,9 +39,15 @@ logger = logging.getLogger(__name__)
 # Try to import telegram parser - if it fails, the parse endpoint will be disabled
 try:
     try:
-        from backend.app.services.telegram_parser import parse_telegram_channel, TELETHON_AVAILABLE as TELEGRAM_TELETHON_AVAILABLE
+        from backend.app.services.telegram_parser import (
+            parse_telegram_channel,
+            TELETHON_AVAILABLE as TELEGRAM_TELETHON_AVAILABLE
+        )
     except ImportError:
-        from app.services.telegram_parser import parse_telegram_channel, TELETHON_AVAILABLE as TELEGRAM_TELETHON_AVAILABLE
+        from app.services.telegram_parser import (
+            parse_telegram_channel,
+            TELETHON_AVAILABLE as TELEGRAM_TELETHON_AVAILABLE
+        )
     TELEGRAM_PARSER_AVAILABLE = True
     logger.info(f"Telegram parser module loaded. Telethon available: {TELEGRAM_TELETHON_AVAILABLE}")
 except ImportError as e:
@@ -162,7 +168,7 @@ async def delete_expert_by_id(expert_id: str):
 @router.post("/experts/{expert_id}/parse-telegram")
 async def parse_expert_telegram(expert_id: str):
     """
-    Parse Telegram posts from expert's channel for the last week.
+    Parse Telegram posts from expert's channel for the last month.
     
     Args:
         expert_id: Expert ID
@@ -172,7 +178,7 @@ async def parse_expert_telegram(expert_id: str):
         {
             "expert_id": "...",
             "posts_count": 10,
-            "message": "Successfully parsed 10 posts"
+            "message": "Successfully parsed 10 posts from Telegram channel"
         }
     """
     if not TELEGRAM_PARSER_AVAILABLE:
@@ -209,9 +215,9 @@ async def parse_expert_telegram(expert_id: str):
         telegram_url = expert["telegram"]
         logger.info(f"Parsing Telegram channel for expert {expert_id}: {telegram_url}")
         
-        # Parse Telegram channel (last 7 days)
+        # Parse Telegram channel (last month)
         try:
-            posts = await parse_telegram_channel(telegram_url, days=7, max_posts=100)
+            posts = await parse_telegram_channel(telegram_url, days=30, max_posts=500)
         except ValueError as e:
             # Handle validation errors (invalid URL, channel not found, etc.)
             logger.error(f"Error parsing Telegram channel: {e}")
@@ -238,11 +244,11 @@ async def parse_expert_telegram(expert_id: str):
             }
         else:
             # No posts found, but still return success
-            logger.info(f"No posts found for expert {expert_id} in the last 7 days")
+            logger.info(f"No posts found for expert {expert_id} in the last month")
             return {
                 "expert_id": expert_id,
                 "posts_count": 0,
-                "message": "No posts found in the last 7 days"
+                "message": "No posts found in the last month"
             }
     
     except HTTPException:
