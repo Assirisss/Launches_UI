@@ -870,7 +870,87 @@ async def generate_post(request: PostGenerateRequest):
         if request.model:
             add_log(f"Выбранная модель: {request.model}", "info")
         
-        # Step 1: Search for information in LightRAG
+        # Step 1: Search for writing techniques in books library
+        add_log("Поиск техник написания постов в библиотеке книг...", "info")
+        books_context_parts = []
+        try:
+            embedding = get_embedding_service()
+            qdrant = get_qdrant_service()
+            
+            # Check if collection exists
+            try:
+                collections = qdrant.get_collections()
+                add_log(f"Доступные коллекции в Qdrant: {collections}", "info")
+                if "books_posts" not in collections:
+                    add_log("Коллекция 'books_posts' не найдена в Qdrant", "error")
+                    # Try to get collection info to see what's available
+                    if collections:
+                        add_log(f"Используем первую доступную коллекцию: {collections[0]}", "info")
+                        collection_name = collections[0]
+                    else:
+                        add_log("В Qdrant нет коллекций. Загрузите книги в библиотеку.", "error")
+                        collection_name = None
+                else:
+                    collection_name = "books_posts"
+                    # Check collection info
+                    try:
+                        collection_info = qdrant.get_collection_info(collection_name)
+                        points_count = collection_info.get("vectors_count", 0)
+                        add_log(f"Коллекция '{collection_name}' содержит {points_count} точек", "info")
+                        if points_count == 0:
+                            add_log("Коллекция пуста. Загрузите книги в библиотеку.", "error")
+                    except Exception as e:
+                        add_log(f"Не удалось получить информацию о коллекции: {str(e)}", "error")
+            except Exception as e:
+                add_log(f"Ошибка при проверке коллекций: {str(e)}", "error")
+                collection_name = "books_posts"  # Try default anyway
+            
+            if collection_name:
+                # Create search query - combine topic and meaning if available
+                search_query = request.topic
+                if request.meaning and request.meaning.strip():
+                    search_query = f"{request.topic}. {request.meaning}"
+                
+                add_log(f"Поисковый запрос: '{search_query}'", "info")
+                
+                # Generate embedding for query
+                query_embedding = await embedding.get_embedding(search_query)
+                
+                if query_embedding:
+                    add_log(f"Вектор запроса создан, размер: {len(query_embedding)}", "info")
+                    # Search in books library
+                    book_results = qdrant.search(
+                        query_vector=query_embedding,
+                        limit=5,  # Get top 5 most relevant chunks
+                        collection_name=collection_name
+                    )
+                    
+                    add_log(f"Поиск выполнен, получено результатов: {len(book_results) if book_results else 0}", "info")
+                    
+                    if book_results:
+                        add_log(f"Найдено {len(book_results)} релевантных фрагментов из книг по написанию постов", "success")
+                        for i, result in enumerate(book_results[:5], 1):  # Limit to top 5
+                            if result.text and result.text.strip():
+                                book_title = result.book_title or "Книга по написанию постов"
+                                score = result.score if hasattr(result, 'score') else 0.0
+                                add_log(f"Фрагмент {i}: из '{book_title}' (score: {score:.4f})", "info")
+                                books_context_parts.append(
+                                    f"[Из книги '{book_title}']: {result.text.strip()}"
+                                )
+                    else:
+                        add_log("В библиотеке книг не найдено релевантных материалов", "info")
+                else:
+                    add_log("Не удалось создать вектор для поиска в библиотеке", "error")
+            else:
+                add_log("Не удалось определить коллекцию для поиска", "error")
+        except Exception as e:
+            import traceback
+            error_details = traceback.format_exc()
+            add_log(f"Ошибка при поиске в библиотеке книг: {str(e)}", "error")
+            add_log(f"Детали ошибки: {error_details}", "error")
+            # Continue without books context if search fails
+        
+        # Step 2: Search for information in LightRAG
         add_log("Поиск информации об эксперте в LightRAG...", "info")
         
         async with httpx.AsyncClient(timeout=60.0) as client:
@@ -902,7 +982,16 @@ async def generate_post(request: PostGenerateRequest):
                 
                 # Collect context from references
                 context_parts = []
+                
+                # Add books context first (writing techniques and theory)
+                if books_context_parts:
+                    context_parts.append("=== ТЕХНИКИ И ТЕОРИЯ НАПИСАНИЯ ПОСТОВ ===")
+                    context_parts.extend(books_context_parts)
+                    context_parts.append("")  # Empty line separator
+                
+                # Add LightRAG information
                 if response_text:
+                    context_parts.append("=== ИНФОРМАЦИЯ ПО ТЕМЕ ===")
                     context_parts.append(f"Основная информация: {response_text}")
                 
                 # Add chunk content from references
@@ -915,20 +1004,39 @@ async def generate_post(request: PostGenerateRequest):
                     elif isinstance(content, str) and content.strip():
                         context_parts.append(content.strip())
                 
-                context = "\n\n".join(context_parts[:10])  # Limit total chunks
+                context = "\n\n".join(context_parts[:15])  # Limit total chunks (increased for books)
                 
                 if not context:
                     add_log("Предупреждение: не найдено достаточно информации в LightRAG", "error")
                     context = f"Тема: {request.topic}"
                 
-                add_log(f"Собрано {len(context_parts)} фрагментов контекста", "info")
+                total_parts = len(context_parts)
+                books_parts = len(books_context_parts)
+                lightrag_parts = total_parts - books_parts
+                add_log(f"Собрано {total_parts} фрагментов контекста ({books_parts} из книг, {lightrag_parts} из LightRAG)", "info")
                 
             except httpx.ConnectError:
                 add_log("Ошибка: LightRAG недоступен", "error")
-                context = f"Тема: {request.topic}"
+                # Use books context if available, otherwise just topic
+                if books_context_parts:
+                    context_parts = ["=== ТЕХНИКИ И ТЕОРИЯ НАПИСАНИЯ ПОСТОВ ==="]
+                    context_parts.extend(books_context_parts)
+                    context_parts.append("")
+                    context_parts.append(f"Тема: {request.topic}")
+                    context = "\n\n".join(context_parts)
+                else:
+                    context = f"Тема: {request.topic}"
             except Exception as e:
                 add_log(f"Ошибка при запросе к LightRAG: {str(e)}", "error")
-                context = f"Тема: {request.topic}"
+                # Use books context if available, otherwise just topic
+                if books_context_parts:
+                    context_parts = ["=== ТЕХНИКИ И ТЕОРИЯ НАПИСАНИЯ ПОСТОВ ==="]
+                    context_parts.extend(books_context_parts)
+                    context_parts.append("")
+                    context_parts.append(f"Тема: {request.topic}")
+                    context = "\n\n".join(context_parts)
+                else:
+                    context = f"Тема: {request.topic}"
         
         # Step 2: Generate post using LLM
         add_log("Генерация поста с помощью LLM...", "info")
@@ -968,6 +1076,8 @@ async def generate_post(request: PostGenerateRequest):
             add_log("Используется системный промпт по умолчанию", "info")
             add_log(f"DEBUG: request.system_prompt был: {repr(request.system_prompt)}", "info")
             system_prompt = """Ты копирайтер для Telegram. Пиши посты до 1024 символов.
+
+ВАЖНО: Используй техники и рекомендации из раздела "ТЕХНИКИ И ТЕОРИЯ НАПИСАНИЯ ПОСТОВ" при создании поста. Эти техники проверены и должны быть применены в твоей работе.
 
 ФОРМАТ:
 - *жирный* для ключевых слов (2-3 на пост)
@@ -1028,7 +1138,9 @@ async def generate_post(request: PostGenerateRequest):
 Информация:
 {context_limited}
 
-Напиши пост для Telegram (до 1024 символов) с эмодзи и *жирным* выделением."""
+ВАЖНО: В разделе "ТЕХНИКИ И ТЕОРИЯ НАПИСАНИЯ ПОСТОВ" содержатся проверенные техники и рекомендации. Обязательно используй их при написании поста.
+
+Напиши пост для Telegram (до 1024 символов) с эмодзи и *жирным* выделением, применяя техники из книг."""
 
         try:
             # Логируем перед отправкой в LLM

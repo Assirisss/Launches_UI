@@ -202,23 +202,35 @@ class QdrantService:
                 ]
             )
 
-        # Search
+        # Search using query_points (Qdrant API)
         client = self._get_client()
-        results = client.search(
+        
+        # Use query_points method (standard Qdrant API)
+        query_response = client.query_points(
             collection_name=name,
-            query_vector=query_vector,
+            query=query_vector,  # Direct vector query
             limit=limit,
             query_filter=query_filter,
+            with_payload=True,
+            with_vectors=False,
         )
+        results = query_response.points
 
         # Convert to SearchResult objects
         search_results = []
         for result in results:
             payload = result.payload
+            # score might be a ScoredPoint with score attribute, or direct value
+            score_value = result.score if hasattr(result.score, 'value') else result.score
+            try:
+                score_value = float(score_value)
+            except (TypeError, ValueError):
+                score_value = 0.0
+            
             search_result = SearchResult(
                 chunk_id=str(result.id),
                 text=payload.get("text", ""),
-                score=result.score,
+                score=score_value,
                 book_id=payload.get("book_id", ""),
                 book_title=payload.get("book_title"),
                 chunk_index=payload.get("chunk_index", 0),
@@ -270,7 +282,7 @@ class QdrantService:
         client = self._get_client()
         info = client.get_collection(name)
         return {
-            "name": info.name,
+            "name": name,  # Use the collection name we passed, not info.name
             "vectors_count": info.points_count,
             "config": {
                 "vector_size": info.config.params.vectors.size,

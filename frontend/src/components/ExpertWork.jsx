@@ -20,16 +20,16 @@ function ExpertWork() {
             📚 Библиотека для написания постов
           </Link>
           <Link 
-            to="/expert-work/post" 
-            className={location.pathname === '/expert-work/post' ? 'active' : ''}
-          >
-            ✍️ Написание текста для поста
-          </Link>
-          <Link 
             to="/expert-work/graph" 
             className={location.pathname === '/expert-work/graph' ? 'active' : ''}
           >
             🕸️ Граф знаний
+          </Link>
+          <Link 
+            to="/expert-work/post" 
+            className={location.pathname === '/expert-work/post' ? 'active' : ''}
+          >
+            ✍️ Написание текста для поста
           </Link>
         </nav>
       </div>
