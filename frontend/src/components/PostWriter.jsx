@@ -11,6 +11,8 @@ function PostWriter() {
   const [meaning, setMeaning] = useState('');
   const [post, setPost] = useState('');
   const [model, setModel] = useState('gpt-4o');
+  const [useBooksLibrary, setUseBooksLibrary] = useState(true); // По умолчанию включено
+  const [useKnowledgeGraph, setUseKnowledgeGraph] = useState(true); // По умолчанию включено
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [logs, setLogs] = useState([]);
@@ -106,6 +108,8 @@ function PostWriter() {
     addLog('Начало генерации поста...', 'info');
     addLog(`Тема поста: "${topic}"`, 'info');
     addLog(`Модель: ${model}`, 'info');
+    addLog(`Использовать библиотеку книг: ${useBooksLibrary ? 'да' : 'нет'}`, 'info');
+    addLog(`Использовать граф знаний: ${useKnowledgeGraph ? 'да' : 'нет'}`, 'info');
     if (meaning.trim()) {
       addLog(`Смысл поста: "${meaning}"`, 'info');
     }
@@ -117,7 +121,9 @@ function PostWriter() {
       const requestData = {
         topic,
         meaning: meaning.trim() || undefined,
-        model
+        model,
+        use_books_library: useBooksLibrary,
+        use_knowledge_graph: useKnowledgeGraph
       };
       
       // Находим выбранную модель в настройках для получения apiModel
@@ -223,7 +229,9 @@ function PostWriter() {
     setTopic('');
     setMeaning('');
     setPost('');
-    setModel('gpt');
+    setModel('gpt-4o');
+    setUseBooksLibrary(true);
+    setUseKnowledgeGraph(true);
     setError(null);
     setLogs([]);
   };
@@ -268,6 +276,32 @@ function PostWriter() {
             </div>
             <div className="model-cost">
               {availableModels.find(m => m.value === model)?.cost}
+            </div>
+            <div className="checkboxes-container">
+              <div className="checkbox-inline">
+                <label htmlFor="use-books-library" className="checkbox-label">
+                  <input
+                    id="use-books-library"
+                    type="checkbox"
+                    checked={useBooksLibrary}
+                    onChange={(e) => setUseBooksLibrary(e.target.checked)}
+                    disabled={loading}
+                  />
+                  <span>📚 Использовать библиотеку книг по написанию постов</span>
+                </label>
+              </div>
+              <div className="checkbox-inline">
+                <label htmlFor="use-knowledge-graph" className="checkbox-label">
+                  <input
+                    id="use-knowledge-graph"
+                    type="checkbox"
+                    checked={useKnowledgeGraph}
+                    onChange={(e) => setUseKnowledgeGraph(e.target.checked)}
+                    disabled={loading}
+                  />
+                  <span>🕸️ Использовать граф знаний</span>
+                </label>
+              </div>
             </div>
           </div>
           <textarea
