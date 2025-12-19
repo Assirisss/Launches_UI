@@ -40,6 +40,10 @@ experts_router = None
 init_database = None
 close_pool = None
 
+OFFERS_AVAILABLE = False
+offers_router = None
+init_offers_table = None
+
 try:
     # Add project root to path
     if str(backend_path) not in sys.path:
@@ -61,6 +65,27 @@ except Exception as e:
     import traceback
     traceback.print_exc()
     EXPERTS_AVAILABLE = False
+
+try:
+    # Import offers router and service
+    if str(backend_path) not in sys.path:
+        sys.path.insert(0, str(backend_path))
+    
+    # Check if asyncpg is available (already checked above, but for clarity)
+    import asyncpg
+    
+    from backend.app.routers.offers import router as offers_router
+    from backend.app.services.offer_service import init_offers_table
+    OFFERS_AVAILABLE = True
+    logger.info("Offers module loaded successfully")
+except ImportError as e:
+    logger.warning(f"Offers module not available (ImportError): {e}")
+    OFFERS_AVAILABLE = False
+except Exception as e:
+    logger.error(f"Error loading offers module: {e}")
+    import traceback
+    traceback.print_exc()
+    OFFERS_AVAILABLE = False
 
 app = FastAPI(
     title="Launches UI",
@@ -111,6 +136,21 @@ if EXPERTS_AVAILABLE and init_database:
     # Include experts router
     app.include_router(experts_router, prefix="/api/v1")
     logger.info("Experts router registered at /api/v1/experts")
+
+# Initialize offers database on startup (if available)
+if OFFERS_AVAILABLE and init_offers_table:
+    @app.on_event("startup")
+    async def startup_offers():
+        """Initialize offers database on startup."""
+        try:
+            await init_offers_table()
+            logger.info("Offers database initialized successfully")
+        except Exception as e:
+            logger.error(f"Failed to initialize offers database: {e}")
+
+    # Include offers router
+    app.include_router(offers_router, prefix="/api/v1")
+    logger.info("Offers router registered at /api/v1/offers")
 
 # URL LightRAG сервиса (из переменной окружения или по умолчанию)
 LIGHTRAG_URL = os.getenv("LIGHTRAG_URL", "http://lightrag:9621")

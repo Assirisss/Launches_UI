@@ -1,0 +1,96 @@
+.telegram-preview {
+  width: 100%;
+  height: 100%;
+  padding: 20px;
+  background: #212121;
+  border-radius: 12px;
+  border: 1px solid #3a3a3a;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 400px;
+  position: relative;
+}
+
+.telegram-preview::before {
+  content: '📱 Предпросмотр Telegram';
+  position: absolute;
+  top: -12px;
+  left: 20px;
+  background: #212121;
+  padding: 4px 12px;
+  font-size: 12px;
+  color: #a0a0a0;
+  border: 1px solid #3a3a3a;
+  border-radius: 4px;
+  z-index: 1;
+}
+
+.telegram-preview-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 400px;
+}
+
+.telegram-preview-empty p {
+  color: #666;
+  font-style: italic;
+  margin: 0;
+}
+
+.telegram-preview-content {
+  max-width: 420px;
+  width: 100%;
+  padding: 10px 12px;
+  color: #ffffff;
+  font-size: 15px;
+  line-height: 1.5;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  flex: 1;
+  overflow-y: auto;
+  background: #2b2b2b;
+  border-radius: 8px;
+  margin: 0 auto;
+}
+
+/* Telegram форматирование */
+.telegram-preview-content strong {
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.telegram-preview-content em {
+  font-style: italic;
+  color: #ffffff;
+}
+
+.telegram-preview-content code {
+  background: #2a2a2a;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-family: 'Courier New', monospace;
+  font-size: 0.9em;
+  color: #4A90E2;
+  border: 1px solid #3a3a3a;
+}
+
+.telegram-preview-content a {
+  color: #4A90E2;
+  text-decoration: none;
+  border-bottom: 1px solid #4A90E2;
+  transition: color 0.2s;
+}
+
+.telegram-preview-content a:hover {
+  color: #6bb3ff;
+  border-bottom-color: #6bb3ff;
+}
+
+.telegram-preview-content del {
+  text-decoration: line-through;
+  color: #888;
+}

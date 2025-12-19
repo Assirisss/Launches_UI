@@ -8,6 +8,7 @@ import Tools from './components/Tools'
 import ExpertSelection from './components/ExpertSelection'
 import ExpertWork from './components/ExpertWork'
 import ExpertDetail from './components/ExpertDetail'
+import OfferCollection from './components/OfferCollection'
 import './App.css'
 
 function Sidebar() {
@@ -29,6 +30,13 @@ function Sidebar() {
         >
           <span className="nav-icon">👤</span>
           <span className="nav-text">Подбор Эксперта</span>
+        </Link>
+        <Link 
+          to="/offers" 
+          className={`nav-item ${location.pathname.startsWith('/offers') ? 'active' : ''}`}
+        >
+          <span className="nav-icon">💼</span>
+          <span className="nav-text">Оффера</span>
         </Link>
         <Link 
           to="/expert-work" 
@@ -66,6 +74,7 @@ function App() {
               <Route path="/expert-selection/:expertId" element={<ExpertDetail />} />
               <Route path="/expert-work/*" element={<ExpertWork />} />
               <Route path="/tools/*" element={<Tools />} />
+              <Route path="/offers" element={<OfferCollection />} />
               <Route path="/" element={<ExpertSelection />} />
               {/* Старые маршруты для обратной совместимости */}
               <Route path="/lightrag" element={<LightRAGWebUI />} />
