@@ -44,6 +44,9 @@ OFFERS_AVAILABLE = False
 offers_router = None
 init_offers_table = None
 
+GRAMMAR_AVAILABLE = False
+grammar_router = None
+
 try:
     # Add project root to path
     if str(backend_path) not in sys.path:
@@ -151,6 +154,30 @@ if OFFERS_AVAILABLE and init_offers_table:
     # Include offers router
     app.include_router(offers_router, prefix="/api/v1")
     logger.info("Offers router registered at /api/v1/offers")
+
+# Try to import grammar router
+try:
+    if str(backend_path) not in sys.path:
+        sys.path.insert(0, str(backend_path))
+    
+    from backend.app.routers.grammar import router as grammar_router
+    GRAMMAR_AVAILABLE = True
+    logger.info("Grammar router loaded successfully")
+except ImportError as e:
+    logger.warning(f"Grammar router not available (ImportError): {e}")
+    GRAMMAR_AVAILABLE = False
+    grammar_router = None
+except Exception as e:
+    logger.error(f"Error loading grammar router: {e}")
+    import traceback
+    traceback.print_exc()
+    GRAMMAR_AVAILABLE = False
+    grammar_router = None
+
+if GRAMMAR_AVAILABLE and grammar_router:
+    # Include grammar router
+    app.include_router(grammar_router, prefix="/api/v1")
+    logger.info("Grammar router registered at /api/v1/grammar")
 
 # URL LightRAG сервиса (из переменной окружения или по умолчанию)
 LIGHTRAG_URL = os.getenv("LIGHTRAG_URL", "http://lightrag:9621")

@@ -17,7 +17,7 @@ function ExpertWork() {
             to="/expert-work/library" 
             className={location.pathname === '/expert-work/library' ? 'active' : ''}
           >
-            📚 Библиотека для создания офферов
+            📚 Библиотека для написания постов
           </Link>
           <Link 
             to="/expert-work/post" 

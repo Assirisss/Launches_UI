@@ -5,6 +5,15 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from backend.app.core.config import settings
 from backend.app.routers import data_router, posts_router, health_router, lightrag_router, experts_router
+
+# Try to import grammar router
+try:
+    from backend.app.routers.grammar import router as grammar_router
+    GRAMMAR_AVAILABLE = True
+except ImportError:
+    grammar_router = None
+    GRAMMAR_AVAILABLE = False
+
 from backend.app.services.polza_service import polza_service
 from backend.app.services.expert_service import init_database, close_pool
 
@@ -44,6 +53,8 @@ app.include_router(health_router)
 app.include_router(data_router, prefix=settings.api_v1_prefix)
 app.include_router(posts_router, prefix=settings.api_v1_prefix)
 app.include_router(experts_router, prefix=settings.api_v1_prefix)
+if GRAMMAR_AVAILABLE and grammar_router:
+    app.include_router(grammar_router, prefix=settings.api_v1_prefix)
 # LightRAG router - already has /lightrag prefix, add /api/v1
 app.include_router(lightrag_router, prefix=settings.api_v1_prefix)
 
