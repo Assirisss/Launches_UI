@@ -4,7 +4,8 @@ from .data import router as data_router
 from .posts import router as posts_router
 from .lightrag import router as lightrag_router
 from .experts import router as experts_router
+from .content_plan import router as content_plan_router
 
 # Export routers
-__all__ = ["health_router", "data_router", "posts_router", "lightrag_router", "experts_router"]
+__all__ = ["health_router", "data_router", "posts_router", "lightrag_router", "experts_router", "content_plan_router"]
 

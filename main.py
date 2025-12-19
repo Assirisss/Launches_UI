@@ -90,6 +90,27 @@ except Exception as e:
     traceback.print_exc()
     OFFERS_AVAILABLE = False
 
+try:
+    # Import content plan router and service
+    if str(backend_path) not in sys.path:
+        sys.path.insert(0, str(backend_path))
+    
+    # Check if asyncpg is available (already checked above, but for clarity)
+    import asyncpg
+    
+    from backend.app.routers.content_plan import router as content_plan_router
+    from backend.app.services.content_plan_service import init_content_plan_table
+    CONTENT_PLAN_AVAILABLE = True
+    logger.info("Content plan module loaded successfully")
+except ImportError as e:
+    logger.warning(f"Content plan module not available (ImportError): {e}")
+    CONTENT_PLAN_AVAILABLE = False
+except Exception as e:
+    logger.error(f"Error loading content plan module: {e}")
+    import traceback
+    traceback.print_exc()
+    CONTENT_PLAN_AVAILABLE = False
+
 app = FastAPI(
     title="Launches UI",
     description="UI интерфейс для продюсеров запусков",
@@ -154,6 +175,21 @@ if OFFERS_AVAILABLE and init_offers_table:
     # Include offers router
     app.include_router(offers_router, prefix="/api/v1")
     logger.info("Offers router registered at /api/v1/offers")
+
+# Initialize content plan database on startup (if available)
+if CONTENT_PLAN_AVAILABLE and init_content_plan_table:
+    @app.on_event("startup")
+    async def startup_content_plan():
+        """Initialize content plan database on startup."""
+        try:
+            await init_content_plan_table()
+            logger.info("Content plan database initialized successfully")
+        except Exception as e:
+            logger.error(f"Failed to initialize content plan database: {e}")
+
+    # Include content plan router
+    app.include_router(content_plan_router, prefix="/api/v1")
+    logger.info("Content plan router registered at /api/v1/content-plan")
 
 # Try to import grammar router
 try:

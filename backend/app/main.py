@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from backend.app.core.config import settings
-from backend.app.routers import data_router, posts_router, health_router, lightrag_router, experts_router
+from backend.app.routers import data_router, posts_router, health_router, lightrag_router, experts_router, content_plan_router
 
 # Try to import grammar router
 try:
@@ -16,6 +16,7 @@ except ImportError:
 
 from backend.app.services.polza_service import polza_service
 from backend.app.services.expert_service import init_database, close_pool
+from backend.app.services.content_plan_service import init_content_plan_table
 
 
 @asynccontextmanager
@@ -25,6 +26,8 @@ async def lifespan(app: FastAPI):
     print("Starting Launches UI API...")
     # Initialize experts database
     await init_database()
+    # Initialize content plan table
+    await init_content_plan_table()
     yield
     # Shutdown
     print("Shutting down Launches UI API...")
@@ -53,6 +56,13 @@ app.include_router(health_router)
 app.include_router(data_router, prefix=settings.api_v1_prefix)
 app.include_router(posts_router, prefix=settings.api_v1_prefix)
 app.include_router(experts_router, prefix=settings.api_v1_prefix)
+app.include_router(content_plan_router, prefix=settings.api_v1_prefix)
+# Debug: print registered routes
+if settings.debug:
+    print("Registered content plan routes:")
+    for route in content_plan_router.routes:
+        if hasattr(route, 'path'):
+            print(f"  {route.methods if hasattr(route, 'methods') else 'N/A'} {route.path}")
 if GRAMMAR_AVAILABLE and grammar_router:
     app.include_router(grammar_router, prefix=settings.api_v1_prefix)
 # LightRAG router - already has /lightrag prefix, add /api/v1
