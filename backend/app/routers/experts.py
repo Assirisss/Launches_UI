@@ -340,7 +340,7 @@ async def get_expert_telegram_posts(expert_id: str):
 @router.post("/experts/{expert_id}/analyze")
 async def analyze_expert(expert_id: str):
     """
-    Analyze expert's posts using LLM to get general information, training info, and offer points.
+    Analyze expert's posts using LLM to get general information, training info, offer points, and offer insights.
     
     Args:
         expert_id: Expert ID
@@ -351,7 +351,8 @@ async def analyze_expert(expert_id: str):
             "expert_id": "...",
             "general_info": "...",
             "training": "...",
-            "offer": "..."
+            "offer": "...",
+            "offer_insights": "..."
         }
     """
     if not LLM_SERVICE_AVAILABLE:
@@ -428,7 +429,7 @@ async def analyze_expert(expert_id: str):
 Отвечай на русском языке, кратко и по делу."""
         
         # User prompt
-        user_prompt = f"""Проанализируй следующие посты эксперта и ответь на 3 вопроса:
+        user_prompt = f"""Проанализируй следующие посты эксперта и ответь на 4 вопроса:
 
 {posts_text}
 
@@ -436,11 +437,13 @@ async def analyze_expert(expert_id: str):
 1. Общая информация: чем занимается этот эксперт? Опиши его деятельность, нишу, специализацию.
 2. Обучение: есть ли у эксперта обучение, курсы, программы? Если да, опиши их. Если нет, напиши "Обучение не найдено".
 3. Оффер: за что можно похвалить этого эксперта при составлении оффера? Перечисли его достижения, сильные стороны, уникальные предложения.
+4. Что будет полезно знать при создании оффера: какие особенности эксперта, его стиль общения, подходы, ценности, боли аудитории или другие важные детали стоит учесть при создании оффера для этого эксперта?
 
 Ответь в формате:
 1. Общая информация: [ответ]
 2. Обучение: [ответ]
-3. Оффер: [ответ]"""
+3. Оффер: [ответ]
+4. Что будет полезно знать при создании оффера: [ответ]"""
         
         # Call LLM
         logger.info(f"Analyzing expert {expert_id} with {len(post_texts)} posts")
@@ -462,6 +465,7 @@ async def analyze_expert(expert_id: str):
         general_info = ""
         training = ""
         offer = ""
+        offer_insights = ""
         
         # Try to parse structured response
         lines = analysis_text.split('\n')
@@ -484,10 +488,15 @@ async def analyze_expert(expert_id: str):
                 if ':' in line:
                     training = line.split(':', 1)[1].strip()
                 continue
-            elif line.startswith('3.') or 'Оффер' in line:
+            elif line.startswith('3.') or ('Оффер' in line and 'полезно знать' not in line):
                 current_section = 'offer'
                 if ':' in line:
                     offer = line.split(':', 1)[1].strip()
+                continue
+            elif line.startswith('4.') or 'Что будет полезно знать при создании оффера' in line or 'полезно знать при создании оффера' in line:
+                current_section = 'offer_insights'
+                if ':' in line:
+                    offer_insights = line.split(':', 1)[1].strip()
                 continue
             
             # Add line to current section
@@ -506,13 +515,23 @@ async def analyze_expert(expert_id: str):
                     offer += ' ' + line
                 else:
                     offer = line
+            elif current_section == 'offer_insights':
+                if offer_insights:
+                    offer_insights += ' ' + line
+                else:
+                    offer_insights = line
         
         # If parsing failed, return raw text
-        if not general_info and not training and not offer:
+        if not general_info and not training and not offer and not offer_insights:
             logger.warning("Failed to parse LLM response, returning raw text")
             # Try to split by numbers
             parts = analysis_text.split('\n\n')
-            if len(parts) >= 3:
+            if len(parts) >= 4:
+                general_info = parts[0].strip()
+                training = parts[1].strip()
+                offer = parts[2].strip()
+                offer_insights = parts[3].strip()
+            elif len(parts) >= 3:
                 general_info = parts[0].strip()
                 training = parts[1].strip()
                 offer = parts[2].strip()
@@ -523,7 +542,8 @@ async def analyze_expert(expert_id: str):
             "expert_id": expert_id,
             "general_info": general_info or "Информация не найдена",
             "training": training or "Информация не найдена",
-            "offer": offer or "Информация не найдена"
+            "offer": offer or "Информация не найдена",
+            "offer_insights": offer_insights or "Информация не найдена"
         }
     
     except HTTPException:

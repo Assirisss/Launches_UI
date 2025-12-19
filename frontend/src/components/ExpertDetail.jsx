@@ -88,14 +88,7 @@ function EditableField({
   };
 
   const handleBlur = (e) => {
-    // Don't save if clicking on action buttons
-    if (e.relatedTarget && (
-      e.relatedTarget.classList.contains('expert-detail-save-btn') ||
-      e.relatedTarget.classList.contains('expert-detail-cancel-btn')
-    )) {
-      return;
-    }
-    // Delay to allow click on save button
+    // Save automatically on blur
     setTimeout(() => {
       if (!isSaving && isEditing) {
         handleSave();
@@ -121,28 +114,9 @@ function EditableField({
               placeholder={placeholder}
               rows={4}
             />
-            <div className="expert-detail-edit-actions">
-              <button 
-                className="expert-detail-save-btn"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleSave();
-                }}
-                disabled={isSaving}
-              >
-                {isSaving ? '...' : '✓'}
-              </button>
-              <button 
-                className="expert-detail-cancel-btn"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleCancel();
-                }}
-                disabled={isSaving}
-              >
-                ✕
-              </button>
-            </div>
+            {isSaving && (
+              <span style={{ marginLeft: '8px', color: '#666', fontSize: '12px' }}>Сохранение...</span>
+            )}
           </div>
         </div>
       );
@@ -229,28 +203,9 @@ function EditableField({
               onBlur={handleBlur}
               placeholder={placeholder}
             />
-            <div className="expert-detail-edit-actions">
-              <button 
-                className="expert-detail-save-btn"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleSave();
-                }}
-                disabled={isSaving}
-              >
-                {isSaving ? '...' : '✓'}
-              </button>
-              <button 
-                className="expert-detail-cancel-btn"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleCancel();
-                }}
-                disabled={isSaving}
-              >
-                ✕
-              </button>
-            </div>
+            {isSaving && (
+              <span style={{ marginLeft: '8px', color: '#666', fontSize: '12px' }}>Сохранение...</span>
+            )}
           </div>
         </div>
       );
@@ -816,6 +771,13 @@ function ExpertDetail() {
                       <h5 className="expert-analysis-card-title">💼 Оффер</h5>
                       <div className="expert-analysis-card-content">
                         {expertAnalysis.offer || 'Информация не найдена'}
+                      </div>
+                    </div>
+                    
+                    <div className="expert-analysis-card">
+                      <h5 className="expert-analysis-card-title">💡 Что будет полезно знать при создании оффера</h5>
+                      <div className="expert-analysis-card-content">
+                        {expertAnalysis.offer_insights || 'Информация не найдена'}
                       </div>
                     </div>
                   </div>

@@ -30,12 +30,7 @@ function Tools() {
         <Routes>
           <Route path="transcribe" element={<AudioTranscriber />} />
           <Route path="grammar" element={<GrammarChecker />} />
-          <Route index element={
-            <div className="tools-welcome">
-              <h3>Добро пожаловать в Инструменты</h3>
-              <p>Выберите инструмент из меню выше</p>
-            </div>
-          } />
+          <Route index element={<AudioTranscriber />} />
         </Routes>
       </div>
     </div>
