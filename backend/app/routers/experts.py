@@ -554,3 +554,193 @@ async def analyze_expert(expert_id: str):
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to analyze expert: {str(e)}"
         )
+
+
+@router.post("/experts/{expert_id}/generate-offer")
+async def generate_offer(expert_id: str, request_data: dict):
+    """
+    Generate an offer text for an expert based on a topic.
+    
+    Args:
+        expert_id: Expert ID
+        request_data: OfferGenerateRequest with "topic" field
+    
+    Returns:
+        Dictionary with generated offer:
+        {
+            "expert_id": "...",
+            "offer": "..."
+        }
+    """
+    if not LLM_SERVICE_AVAILABLE:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="LLM service is not available. Please configure POLZA_AI_API_KEY environment variable."
+        )
+    
+    try:
+        topic = request_data.get("topic", "").strip()
+        if not topic:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Topic is required"
+            )
+        
+        # Получаем кастомный промпт из запроса, если есть
+        custom_system_prompt = request_data.get("system_prompt")
+        
+        # Получаем пользовательский промпт из запроса, если есть
+        custom_user_prompt = request_data.get("user_prompt")
+        
+        # Получаем данные анализа эксперта из запроса, если есть
+        expert_analysis = request_data.get("expert_analysis")
+        
+        # Check if expert exists
+        expert = await get_expert(expert_id)
+        if not expert:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Expert with id {expert_id} not found"
+            )
+        
+        # Get expert information
+        expert_name = expert.get("name", "Эксперт")
+        expert_niche = expert.get("niche", "")
+        expert_description = expert.get("description", "")
+        
+        # Get telegram_posts from expert if available
+        telegram_posts_json = expert.get("telegram_posts")
+        posts_context = ""
+        
+        if telegram_posts_json:
+            try:
+                posts = json.loads(telegram_posts_json)
+                if posts and len(posts) > 0:
+                    # Take last 10 posts for context
+                    post_texts = []
+                    total_length = 0
+                    max_length = 5000
+                    
+                    for post in reversed(posts[-10:]):
+                        post_text = post.get("text", "")
+                        if post_text:
+                            if total_length + len(post_text) > max_length:
+                                remaining = max_length - total_length
+                                if remaining > 100:
+                                    post_texts.append(post_text[:remaining])
+                                break
+                            post_texts.append(post_text)
+                            total_length += len(post_text)
+                    
+                    if post_texts:
+                        posts_context = "\n\n---\n\n".join(post_texts)
+            except json.JSONDecodeError:
+                logger.warning(f"Failed to parse telegram_posts for expert {expert_id}")
+        
+        # Create LLM service instance
+        llm_service = LLMService()
+        
+        # System prompt
+        # System prompt - используем кастомный промпт из запроса, если есть
+        default_system_prompt = """Ты - копирайтер для Telegram. Твоя задача - написать оффер (предложение о сотрудничестве) эксперту от продюсера/агента.
+Оффер должен быть:
+- Убедительным и цепляющим
+- Показывать ценность и выгоды сотрудничества для эксперта
+- Подчеркивать, что продюсер/агент может помочь эксперту в развитии
+- Использовать Telegram форматирование: *жирный* для ключевых слов, эмодзи (2-3 на оффер)
+- Длиной до 1024 символов
+- Состоять из 2-3 абзацев: заголовок с предложением, описание выгод, призыв к действию
+
+Пиши на русском языке. Помни: ты пишешь оффер ЭКСПЕРТУ с предложением работы/сотрудничества."""
+        
+        system_prompt = custom_system_prompt if custom_system_prompt else default_system_prompt
+        
+        # Build context about expert
+        expert_info = f"Эксперт: {expert_name}"
+        if expert_niche:
+            expert_info += f"\nНиша: {expert_niche}"
+        if expert_description:
+            expert_info += f"\nОписание: {expert_description}"
+        
+        # Строим секцию анализа эксперта
+        analysis_section = ""
+        if expert_analysis:
+            analysis_sections = []
+            
+            if expert_analysis.get("general_info"):
+                analysis_sections.append(f"Общая информация об эксперте:\n{expert_analysis['general_info']}")
+            
+            if expert_analysis.get("training"):
+                analysis_sections.append(f"Обучение и программы эксперта:\n{expert_analysis['training']}")
+            
+            if expert_analysis.get("offer"):
+                analysis_sections.append(f"Сильные стороны и достижения эксперта:\n{expert_analysis['offer']}")
+            
+            if expert_analysis.get("offer_insights"):
+                analysis_sections.append(f"Важная информация для создания оффера:\n{expert_analysis['offer_insights']}")
+            
+            if analysis_sections:
+                analysis_section = f"\n\n--- АНАЛИЗ ЭКСПЕРТА ---\n\n"
+                analysis_section += "\n\n---\n\n".join(analysis_sections)
+                analysis_section += "\n\n--- КОНЕЦ АНАЛИЗА ---\n"
+        
+        # Формируем контекст постов
+        posts_context_section = ""
+        if posts_context:
+            posts_context_section = f"\n\nПримеры постов эксперта (для понимания его стиля и подхода):\n{posts_context}"
+        
+        # Используем кастомный пользовательский промпт, если есть, иначе стандартный
+        if custom_user_prompt:
+            # Подставляем переменные в кастомный промпт
+            user_prompt = custom_user_prompt.replace("{topic}", topic)
+            user_prompt = user_prompt.replace("{expert_info}", expert_info)
+            user_prompt = user_prompt.replace("{analysis_section}", analysis_section)
+            user_prompt = user_prompt.replace("{posts_context}", posts_context_section)
+        else:
+            # Стандартный промпт
+            user_prompt = f"""Напиши оффер следующему эксперту с предложением сотрудничества на тему: "{topic}"
+
+{expert_info}"""
+            
+            if analysis_section:
+                user_prompt += analysis_section
+            
+            if posts_context_section:
+                user_prompt += posts_context_section
+            
+            user_prompt += """
+
+Напиши оффер от продюсера/агента эксперту, который покажет выгоды сотрудничества и заинтересует эксперта. Используй информацию из анализа эксперта, чтобы сделать оффер более персонализированным и релевантным. Оффер должен быть обращен к эксперту (используй "ты", "вас" и т.д.)."""
+        
+        # Call LLM
+        logger.info(f"Generating offer for expert {expert_id} on topic: {topic}")
+        try:
+            offer_text = await llm_service.generate_text(
+                prompt=user_prompt,
+                system_prompt=system_prompt,
+                temperature=0.8,
+                max_tokens=1500
+            )
+        except Exception as e:
+            logger.error(f"Error calling LLM service: {e}")
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=f"Failed to generate offer: {str(e)}"
+            )
+        
+        # Clean up the response (remove any extra formatting)
+        offer_text = offer_text.strip()
+        
+        return {
+            "expert_id": expert_id,
+            "offer": offer_text
+        }
+    
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error generating offer: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to generate offer: {str(e)}"
+        )

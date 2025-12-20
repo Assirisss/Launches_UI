@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import TelegramPreview from './TelegramPreview';
+import OfferSettings from './OfferSettings';
 import './ExpertDetail.css';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
@@ -311,9 +313,24 @@ function ExpertDetail() {
   const [analysisResult, setAnalysisResult] = useState(null);
   const [analyzingExpert, setAnalyzingExpert] = useState(false);
   const [expertAnalysis, setExpertAnalysis] = useState(null);
+  const [offerText, setOfferText] = useState('');
+  const [offerMode, setOfferMode] = useState('manual'); // 'manual' or 'ai'
+  const [offerTopic, setOfferTopic] = useState('');
+  const [generatingOffer, setGeneratingOffer] = useState(false);
+  const [offerSettingsOpen, setOfferSettingsOpen] = useState(false);
+  const [offerSettings, setOfferSettings] = useState(null);
 
   useEffect(() => {
     loadExpert();
+    const saved = localStorage.getItem('offerSettings');
+    if (saved) {
+      try {
+        const loadedSettings = JSON.parse(saved);
+        setOfferSettings(loadedSettings);
+      } catch (e) {
+        console.error('Error loading offer settings:', e);
+      }
+    }
   }, [expertId]);
 
   const loadExpert = async () => {
@@ -544,6 +561,90 @@ function ExpertDetail() {
       alert(`Ошибка: ${errorMsg}`);
     } finally {
       setAnalyzingExpert(false);
+    }
+  };
+
+  const handleGenerateOffer = async () => {
+    if (!offerTopic.trim()) {
+      alert('Пожалуйста, введите тему оффера');
+      return;
+    }
+
+    // Предупреждение, если анализ эксперта не выполнен
+    if (!expertAnalysis) {
+      const shouldContinue = window.confirm(
+        '⚠️ Анализ эксперта не выполнен. Оффер будет сгенерирован без учета анализа эксперта (общая информация, обучение, достижения).\n\n' +
+        'Рекомендуется сначала выполнить анализ эксперта для более персонализированного оффера.\n\n' +
+        'Продолжить генерацию без анализа?'
+      );
+      if (!shouldContinue) {
+        return;
+      }
+    }
+
+    setGeneratingOffer(true);
+    try {
+      const requestData = {
+        topic: offerTopic.trim()
+      };
+      
+      // Добавляем кастомный промпт из настроек, если есть
+      if (offerSettings && offerSettings.offerPrompt) {
+        requestData.system_prompt = offerSettings.offerPrompt;
+      }
+      
+      // Добавляем пользовательский промпт из настроек, если есть
+      if (offerSettings && offerSettings.userPrompt) {
+        requestData.user_prompt = offerSettings.userPrompt;
+      }
+      
+      // Добавляем данные анализа эксперта, если они есть
+      if (expertAnalysis) {
+        requestData.expert_analysis = {
+          general_info: expertAnalysis.general_info,
+          training: expertAnalysis.training,
+          offer: expertAnalysis.offer,
+          offer_insights: expertAnalysis.offer_insights
+        };
+      }
+      
+      const response = await axios.post(
+        `${API_BASE_URL}/api/v1/experts/${expertId}/generate-offer`,
+        requestData,
+        {
+          timeout: 120000, // 2 минуты
+        }
+      );
+
+      if (response.data && response.data.offer) {
+        setOfferText(response.data.offer);
+      } else if (response.data && response.data.content) {
+        setOfferText(response.data.content);
+      } else {
+        throw new Error('Неожиданный формат ответа от сервера');
+      }
+    } catch (err) {
+      console.error('Error generating offer:', err);
+      let errorMessage = 'Неизвестная ошибка';
+      
+      if (err.code === 'ERR_NETWORK' || err.message?.includes('Network Error')) {
+        errorMessage = 'Ошибка сети. Проверьте подключение к серверу.';
+      } else if (err.code === 'ECONNREFUSED' || err.message?.includes('CONNECTION_REFUSED')) {
+        errorMessage = 'Сервер недоступен. Убедитесь, что сервер запущен.';
+      } else if (err.response) {
+        if (err.response.status === 404) {
+          // Endpoint еще не реализован - показываем заглушку
+          errorMessage = 'Функция генерации оффера еще не реализована на сервере. Используйте ручной режим.';
+        } else {
+          errorMessage = err.response.data?.detail || err.response.data?.message || `Ошибка сервера: ${err.response.status}`;
+        }
+      } else if (err.message) {
+        errorMessage = err.message;
+      }
+      
+      alert(`Ошибка: ${errorMessage}`);
+    } finally {
+      setGeneratingOffer(false);
     }
   };
 
@@ -823,10 +924,94 @@ function ExpertDetail() {
                   </div>
                 </div>
               )}
+              
+              {/* Интерфейс для написания оффера */}
+              <div className="expert-detail-offer-section">
+                <div className="expert-detail-offer-header">
+                  <h4 className="expert-detail-offer-title">✍️ Написание оффера</h4>
+                  <div className="expert-detail-offer-tabs-wrapper">
+                    <div className="expert-detail-offer-tabs">
+                      <button
+                        className={`expert-detail-offer-tab ${offerMode === 'manual' ? 'active' : ''}`}
+                        onClick={() => setOfferMode('manual')}
+                      >
+                        ✏️ Ручной режим
+                      </button>
+                      <button
+                        className={`expert-detail-offer-tab ${offerMode === 'ai' ? 'active' : ''}`}
+                        onClick={() => setOfferMode('ai')}
+                      >
+                        🤖 Режим ИИ
+                      </button>
+                    </div>
+                    <button
+                      className="expert-detail-offer-settings-btn"
+                      onClick={() => setOfferSettingsOpen(true)}
+                      title="Настройки промпта"
+                    >
+                      ⚙️
+                    </button>
+                  </div>
+                </div>
+                
+                {offerMode === 'ai' && (
+                  <div className="expert-detail-offer-ai-controls">
+                    {!expertAnalysis && (
+                      <div className="expert-detail-offer-warning">
+                        ⚠️ Для более персонализированного оффера рекомендуется сначала выполнить <strong>Анализ эксперта</strong>
+                      </div>
+                    )}
+                    <label htmlFor="offer-topic-input">Тема оффера:</label>
+                    <textarea
+                      id="offer-topic-input"
+                      className="expert-detail-offer-topic-input"
+                      value={offerTopic}
+                      onChange={(e) => setOfferTopic(e.target.value)}
+                      placeholder="Введите тему, на которую должен быть оффер (например: 'Курс по маркетингу для начинающих')"
+                      rows={2}
+                      disabled={generatingOffer}
+                    />
+                    <button
+                      className="expert-detail-offer-generate-btn"
+                      onClick={handleGenerateOffer}
+                      disabled={generatingOffer || !offerTopic.trim()}
+                    >
+                      {generatingOffer ? '⏳ Генерация...' : '🚀 Сгенерировать оффер'}
+                    </button>
+                  </div>
+                )}
+                
+                <div className="expert-detail-offer-wrapper">
+                  <div className="expert-detail-offer-left">
+                    <label htmlFor="offer-textarea">Текст оффера:</label>
+                    <textarea
+                      id="offer-textarea"
+                      className="expert-detail-offer-textarea"
+                      value={offerText}
+                      onChange={(e) => setOfferText(e.target.value)}
+                      placeholder="Введите текст оффера здесь..."
+                      rows={15}
+                      disabled={generatingOffer}
+                    />
+                  </div>
+                  <div className="expert-detail-offer-right">
+                    <label>Предпросмотр Telegram</label>
+                    <TelegramPreview text={offerText} />
+                  </div>
+                </div>
+              </div>
             </div>
           )}
         </div>
       </div>
+
+      <OfferSettings
+        isOpen={offerSettingsOpen}
+        onClose={() => setOfferSettingsOpen(false)}
+        onSave={(settings) => {
+          setOfferSettings(settings);
+        }}
+      />
     </div>
   );
 }
