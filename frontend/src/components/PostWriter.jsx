@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import PostWriterSettings from './PostWriterSettings';
+import TelegramPreview from './TelegramPreview';
 import './PostWriter.css';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
@@ -10,9 +11,9 @@ function PostWriter() {
   const [topic, setTopic] = useState('');
   const [meaning, setMeaning] = useState('');
   const [post, setPost] = useState('');
+  const [feedback, setFeedback] = useState('');
+  const [regenerating, setRegenerating] = useState(false);
   const [model, setModel] = useState('gpt-4o');
-  const [useBooksLibrary, setUseBooksLibrary] = useState(true); // По умолчанию включено
-  const [useKnowledgeGraph, setUseKnowledgeGraph] = useState(true); // По умолчанию включено
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [logs, setLogs] = useState([]);
@@ -26,6 +27,7 @@ function PostWriter() {
     { value: 'claude-opus-4', label: 'Claude Opus 4', cost: '≈ $0.015 за пост' },
     { value: 'deepseek-v3', label: 'DeepSeek V3', cost: '≈ $0.001 за пост' },
   ]);
+  const postTextareaRef = useRef(null);
 
   // Загрузка настроек из localStorage при монтировании
   useEffect(() => {
@@ -65,6 +67,27 @@ function PostWriter() {
       console.log('Настройки не найдены в localStorage, будут использованы значения по умолчанию');
     }
   }, []);
+
+  // Автоматическая подстройка высоты textarea под содержимое
+  useEffect(() => {
+    if (postTextareaRef.current && post) {
+      postTextareaRef.current.style.height = 'auto';
+      postTextareaRef.current.style.height = `${postTextareaRef.current.scrollHeight}px`;
+    }
+  }, [post]);
+
+  // Обработчик изменения текста для автоматической подстройки высоты
+  const handlePostChange = (e) => {
+    const newValue = e.target.value;
+    setPost(newValue);
+    // Подстраиваем высоту после обновления DOM
+    setTimeout(() => {
+      if (postTextareaRef.current) {
+        postTextareaRef.current.style.height = 'auto';
+        postTextareaRef.current.style.height = `${postTextareaRef.current.scrollHeight}px`;
+      }
+    }, 0);
+  };
 
   const addLog = (message, type = 'info') => {
     const timestamp = new Date().toLocaleTimeString('ru-RU');
@@ -108,6 +131,11 @@ function PostWriter() {
     addLog('Начало генерации поста...', 'info');
     addLog(`Тема поста: "${topic}"`, 'info');
     addLog(`Модель: ${model}`, 'info');
+    
+    // Получаем настройки использования библиотеки и графа знаний из settings
+    const useBooksLibrary = settings?.useBooksLibrary !== undefined ? settings.useBooksLibrary : true;
+    const useKnowledgeGraph = settings?.useKnowledgeGraph !== undefined ? settings.useKnowledgeGraph : true;
+    
     addLog(`Использовать библиотеку книг: ${useBooksLibrary ? 'да' : 'нет'}`, 'info');
     addLog(`Использовать граф знаний: ${useKnowledgeGraph ? 'да' : 'нет'}`, 'info');
     if (meaning.trim()) {
@@ -225,13 +253,110 @@ function PostWriter() {
     }
   };
 
+  const regeneratePost = async () => {
+    if (!post.trim()) {
+      setError('Нет поста для перегенерации');
+      return;
+    }
+
+    if (!feedback.trim()) {
+      setError('Пожалуйста, введите пожелания для перегенерации');
+      return;
+    }
+
+    setRegenerating(true);
+    setError(null);
+    const previousPost = post;
+
+    addLog('Начало перегенерации поста...', 'info');
+    addLog(`Пожелания: "${feedback}"`, 'info');
+    addLog(`Модель: ${model}`, 'info');
+
+    try {
+      // Подготовка данных для запроса
+      const requestData = {
+        post: previousPost,
+        feedback: feedback.trim(),
+        model
+      };
+      
+      // Находим выбранную модель в настройках для получения apiModel
+      if (settings && settings.availableModels) {
+        const selectedModelConfig = settings.availableModels.find(m => m.value === model);
+        if (selectedModelConfig && selectedModelConfig.apiModel) {
+          requestData.api_model = selectedModelConfig.apiModel;
+        }
+      }
+      
+      // Добавляем кастомный системный промпт для перегенерации из настроек, если есть
+      if (settings && settings.regeneratePrompt) {
+        requestData.regenerate_prompt = settings.regeneratePrompt;
+        addLog('Используется кастомный промпт для перегенерации из настроек', 'info');
+      } else if (settings && settings.systemPrompt) {
+        // Fallback на обычный системный промпт, если промпт перегенерации не задан
+        requestData.system_prompt = settings.systemPrompt;
+        addLog('Используется системный промпт из настроек', 'info');
+      }
+      
+      // Добавляем кастомный шаблон для перегенерации из настроек, если есть
+      if (settings && settings.regenerateTemplate) {
+        requestData.regenerate_template = settings.regenerateTemplate;
+        addLog('Используется кастомный шаблон для перегенерации из настроек', 'info');
+      }
+      
+      const response = await axios.post(
+        `${API_BASE_URL}/api/v1/posts/regenerate`,
+        requestData,
+        {
+          timeout: 120000, // 2 минуты
+        }
+      );
+
+      addLog('Пост перегенерирован успешно', 'success');
+      setPost(response.data.post);
+      
+      // Добавляем логи из ответа сервера, если есть
+      if (response.data.logs) {
+        response.data.logs.forEach(log => {
+          addLog(log.message, log.type || 'info');
+        });
+      }
+
+    } catch (err) {
+      addLog('Ошибка при перегенерации поста', 'error');
+      
+      let errorMessage = 'Неизвестная ошибка';
+      
+      if (err.code === 'ERR_NETWORK' || err.message?.includes('Network Error')) {
+        errorMessage = 'Ошибка сети. Проверьте подключение к серверу.';
+      } else if (err.code === 'ECONNREFUSED' || err.message?.includes('CONNECTION_REFUSED')) {
+        errorMessage = 'Сервер недоступен. Убедитесь, что сервер запущен.';
+      } else if (err.response) {
+        errorMessage = err.response.data?.detail || err.response.data?.message || `Ошибка сервера: ${err.response.status}`;
+        
+        // Добавляем логи из ошибки, если есть
+        if (err.response.data?.logs) {
+          err.response.data.logs.forEach(log => {
+            addLog(log.message, log.type || 'error');
+          });
+        }
+      } else if (err.message) {
+        errorMessage = err.message;
+      }
+      
+      setError(errorMessage);
+      console.error('Error regenerating post:', err);
+    } finally {
+      setRegenerating(false);
+    }
+  };
+
   const clearAll = () => {
     setTopic('');
     setMeaning('');
     setPost('');
+    setFeedback('');
     setModel('gpt-4o');
-    setUseBooksLibrary(true);
-    setUseKnowledgeGraph(true);
     setError(null);
     setLogs([]);
   };
@@ -257,9 +382,6 @@ function PostWriter() {
 
       <div className="post-writer-content">
         <div className="input-section">
-          <label htmlFor="topic-input">
-            Тема поста:
-          </label>
           <div className="model-row">
             <div className="model-select">
               <label htmlFor="model-select">Модель:</label>
@@ -274,36 +396,10 @@ function PostWriter() {
                 ))}
               </select>
             </div>
-            <div className="model-cost">
-              {availableModels.find(m => m.value === model)?.cost}
-            </div>
-            <div className="checkboxes-container">
-              <div className="checkbox-inline">
-                <label htmlFor="use-books-library" className="checkbox-label">
-                  <input
-                    id="use-books-library"
-                    type="checkbox"
-                    checked={useBooksLibrary}
-                    onChange={(e) => setUseBooksLibrary(e.target.checked)}
-                    disabled={loading}
-                  />
-                  <span>📚 Использовать библиотеку книг по написанию постов</span>
-                </label>
-              </div>
-              <div className="checkbox-inline">
-                <label htmlFor="use-knowledge-graph" className="checkbox-label">
-                  <input
-                    id="use-knowledge-graph"
-                    type="checkbox"
-                    checked={useKnowledgeGraph}
-                    onChange={(e) => setUseKnowledgeGraph(e.target.checked)}
-                    disabled={loading}
-                  />
-                  <span>🕸️ Использовать граф знаний</span>
-                </label>
-              </div>
-            </div>
           </div>
+          <label htmlFor="topic-input">
+            Тема поста:
+          </label>
           <textarea
             id="topic-input"
             className="topic-input"
@@ -364,16 +460,49 @@ function PostWriter() {
                 </span>
               </div>
             </div>
-            <textarea
-              className="post-output"
-              value={post}
-              readOnly
-              rows={10}
-            />
+            <div className="post-output-wrapper">
+              <div className="post-output-left">
+                <label>Текст поста:</label>
+                <textarea
+                  ref={postTextareaRef}
+                  className="post-output"
+                  value={post}
+                  onChange={handlePostChange}
+                />
+              </div>
+              <div className="post-output-right">
+                <label>Предпросмотр Telegram</label>
+                <TelegramPreview text={post} />
+              </div>
+            </div>
           </div>
         )}
 
-        {logs.length > 0 && (
+        {post && (
+          <div className="regenerate-section">
+            <label htmlFor="feedback-input">
+              Пожелания для перегенерации:
+            </label>
+            <textarea
+              id="feedback-input"
+              className="feedback-input"
+              value={feedback}
+              onChange={(e) => setFeedback(e.target.value)}
+              placeholder="Опишите, что нужно изменить в посте (например: 'Сделай более эмоциональным', 'Добавь больше примеров', 'Сократи текст')"
+              disabled={regenerating}
+              rows={3}
+            />
+            <button
+              className="regenerate-btn"
+              onClick={regeneratePost}
+              disabled={regenerating || !feedback.trim() || !post.trim()}
+            >
+              {regenerating ? '⏳ Перегенерация...' : '🔄 Перегенерировать пост'}
+            </button>
+          </div>
+        )}
+
+        {logs.length > 0 && settings && settings.showLogs !== false && (
           <div className="logs-section">
             <div className="logs-header">
               <h3>Логи процесса:</h3>

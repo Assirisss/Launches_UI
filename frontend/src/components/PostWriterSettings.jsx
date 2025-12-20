@@ -22,6 +22,26 @@ const DEFAULT_PROMPT_TEMPLATE = `Тема: {topic}{meaning_part}
 
 Напиши пост для Telegram (до 1024 символов) с эмодзи и *жирным* выделением.`;
 
+const DEFAULT_REGENERATE_PROMPT = `Ты эксперт по написанию постов для Telegram. 
+Твоя задача - переписать пост с учетом пожеланий пользователя, сохраняя суть и улучшая его.
+
+Важные требования:
+- Используй Telegram форматирование: *жирный*, _курсив_, \`код\`, [ссылка](url)
+- Сохраняй структуру и основную идею поста
+- Учитывай все пожелания пользователя
+- Пост должен быть интересным и цепляющим
+- Длина поста должна быть оптимальной для Telegram`;
+
+const DEFAULT_REGENERATE_TEMPLATE = `Перепиши следующий пост с учетом пожеланий пользователя:
+
+ТЕКУЩИЙ ПОСТ:
+{post}
+
+ПОЖЕЛАНИЯ ПОЛЬЗОВАТЕЛЯ:
+{feedback}
+
+Перепиши пост, учитывая все пожелания, но сохраняя основную суть и структуру. Используй Telegram форматирование.`;
+
 const DEFAULT_MODELS = [
   { value: 'gpt-4o', label: 'OpenAI: GPT-4o', cost: '≈ $0.003', visible: true, apiModel: 'openai/gpt-4o', isDefault: true },
   { value: 'gpt-4o-mini', label: 'OpenAI: GPT-4o Mini', cost: '≈ $0.001', visible: true, apiModel: 'openai/gpt-4o-mini', isDefault: true },
@@ -62,10 +82,29 @@ const convertToRubles = (costStr) => {
 function PostWriterSettings({ isOpen, onClose, onSave }) {
   const [systemPrompt, setSystemPrompt] = useState(DEFAULT_SYSTEM_PROMPT);
   const [promptTemplate, setPromptTemplate] = useState(DEFAULT_PROMPT_TEMPLATE);
+  const [regeneratePrompt, setRegeneratePrompt] = useState(DEFAULT_REGENERATE_PROMPT);
+  const [regenerateTemplate, setRegenerateTemplate] = useState(DEFAULT_REGENERATE_TEMPLATE);
+  const [showLogs, setShowLogs] = useState(true);
+  const [useBooksLibrary, setUseBooksLibrary] = useState(true);
+  const [useKnowledgeGraph, setUseKnowledgeGraph] = useState(true);
   const [models, setModels] = useState(DEFAULT_MODELS);
   const [newModel, setNewModel] = useState({ label: '', cost: '', apiModel: '' });
   const [errors, setErrors] = useState({});
   const [showAddModel, setShowAddModel] = useState(false);
+  const [expandedSections, setExpandedSections] = useState({
+    systemPrompt: false,
+    promptTemplate: false,
+    regeneratePrompt: false,
+    regenerateTemplate: false,
+    models: false,
+  });
+
+  const toggleSection = (section) => {
+    setExpandedSections(prev => ({
+      ...prev,
+      [section]: !prev[section]
+    }));
+  };
 
   // Загрузка настроек из localStorage
   useEffect(() => {
@@ -76,6 +115,11 @@ function PostWriterSettings({ isOpen, onClose, onSave }) {
           const settings = JSON.parse(saved);
           if (settings.systemPrompt) setSystemPrompt(settings.systemPrompt);
           if (settings.promptTemplate) setPromptTemplate(settings.promptTemplate);
+          if (settings.regeneratePrompt) setRegeneratePrompt(settings.regeneratePrompt);
+          if (settings.regenerateTemplate) setRegenerateTemplate(settings.regenerateTemplate);
+          if (settings.showLogs !== undefined) setShowLogs(settings.showLogs);
+          if (settings.useBooksLibrary !== undefined) setUseBooksLibrary(settings.useBooksLibrary);
+          if (settings.useKnowledgeGraph !== undefined) setUseKnowledgeGraph(settings.useKnowledgeGraph);
           if (settings.availableModels) {
             // Объединяем дефолтные модели с сохраненными
             const defaultModelsMap = new Map(DEFAULT_MODELS.map(m => [m.value, m]));
@@ -124,6 +168,11 @@ function PostWriterSettings({ isOpen, onClose, onSave }) {
     const settings = {
       systemPrompt,
       promptTemplate,
+      regeneratePrompt,
+      regenerateTemplate,
+      showLogs,
+      useBooksLibrary,
+      useKnowledgeGraph,
       availableModels: models,
     };
 
@@ -135,6 +184,11 @@ function PostWriterSettings({ isOpen, onClose, onSave }) {
   const handleReset = () => {
     setSystemPrompt(DEFAULT_SYSTEM_PROMPT);
     setPromptTemplate(DEFAULT_PROMPT_TEMPLATE);
+    setRegeneratePrompt(DEFAULT_REGENERATE_PROMPT);
+    setRegenerateTemplate(DEFAULT_REGENERATE_TEMPLATE);
+    setShowLogs(true);
+    setUseBooksLibrary(true);
+    setUseKnowledgeGraph(true);
     setModels(DEFAULT_MODELS);
     setErrors({});
   };
@@ -184,6 +238,28 @@ function PostWriterSettings({ isOpen, onClose, onSave }) {
     setModels(models.filter(m => m.value !== value));
   };
 
+  // Блокировка прокрутки фона при открытом модальном окне
+  useEffect(() => {
+    if (isOpen) {
+      // Сохраняем текущую позицию прокрутки
+      const scrollY = window.scrollY;
+      // Блокируем прокрутку body
+      document.body.style.position = 'fixed';
+      document.body.style.top = `-${scrollY}px`;
+      document.body.style.width = '100%';
+      document.body.style.overflow = 'hidden';
+      
+      return () => {
+        // Восстанавливаем прокрутку при закрытии
+        document.body.style.position = '';
+        document.body.style.top = '';
+        document.body.style.width = '';
+        document.body.style.overflow = '';
+        window.scrollTo(0, scrollY);
+      };
+    }
+  }, [isOpen]);
+
   // Обработка Escape - закрытие без сохранения
   useEffect(() => {
     if (!isOpen) return;
@@ -213,140 +289,291 @@ function PostWriterSettings({ isOpen, onClose, onSave }) {
         <div className="settings-modal-content">
           {/* System Prompt */}
           <div className="settings-section">
-            <label htmlFor="system-prompt">
-              Системный промпт:
-            </label>
-            <textarea
-              id="system-prompt"
-              className="settings-textarea"
-              value={systemPrompt}
-              onChange={(e) => {
-                setSystemPrompt(e.target.value);
-                if (errors.systemPrompt) {
-                  setErrors({ ...errors, systemPrompt: '' });
-                }
-              }}
-              rows={25}
-              placeholder="Введите системный промпт для LLM"
-            />
-            {errors.systemPrompt && (
-              <div className="settings-error">{errors.systemPrompt}</div>
+            <button
+              type="button"
+              className="settings-section-toggle"
+              onClick={() => toggleSection('systemPrompt')}
+            >
+              <span className="toggle-icon">{expandedSections.systemPrompt ? '🔽' : '▶️'}</span>
+              <span className="toggle-text">Системный промпт</span>
+            </button>
+            {expandedSections.systemPrompt && (
+              <div className="settings-section-content">
+                <label htmlFor="system-prompt">
+                  Системный промпт:
+                </label>
+                <textarea
+                  id="system-prompt"
+                  className="settings-textarea"
+                  value={systemPrompt}
+                  onChange={(e) => {
+                    setSystemPrompt(e.target.value);
+                    if (errors.systemPrompt) {
+                      setErrors({ ...errors, systemPrompt: '' });
+                    }
+                  }}
+                  rows={25}
+                  placeholder="Введите системный промпт для LLM"
+                />
+                {errors.systemPrompt && (
+                  <div className="settings-error">{errors.systemPrompt}</div>
+                )}
+                <small className="settings-hint">
+                  Этот промпт задает роль и стиль для модели при генерации поста
+                </small>
+              </div>
             )}
-            <small className="settings-hint">
-              Этот промпт задает роль и стиль для модели при генерации поста
-            </small>
           </div>
 
           {/* Prompt Template */}
           <div className="settings-section">
-            <label htmlFor="prompt-template">
-              Шаблон промпта:
-            </label>
-            <textarea
-              id="prompt-template"
-              className="settings-textarea"
-              value={promptTemplate}
-              onChange={(e) => {
-                setPromptTemplate(e.target.value);
-                if (errors.promptTemplate) {
-                  setErrors({ ...errors, promptTemplate: '' });
-                }
-              }}
-              rows={8}
-              placeholder="Шаблон с плейсхолдерами: {topic}, {meaning}, {context}"
-            />
-            {errors.promptTemplate && (
-              <div className="settings-error">{errors.promptTemplate}</div>
+            <button
+              type="button"
+              className="settings-section-toggle"
+              onClick={() => toggleSection('promptTemplate')}
+            >
+              <span className="toggle-icon">{expandedSections.promptTemplate ? '🔽' : '▶️'}</span>
+              <span className="toggle-text">Шаблон промпта</span>
+            </button>
+            {expandedSections.promptTemplate && (
+              <div className="settings-section-content">
+                <label htmlFor="prompt-template">
+                  Шаблон промпта:
+                </label>
+                <textarea
+                  id="prompt-template"
+                  className="settings-textarea"
+                  value={promptTemplate}
+                  onChange={(e) => {
+                    setPromptTemplate(e.target.value);
+                    if (errors.promptTemplate) {
+                      setErrors({ ...errors, promptTemplate: '' });
+                    }
+                  }}
+                  rows={8}
+                  placeholder="Шаблон с плейсхолдерами: {topic}, {meaning}, {context}"
+                />
+                {errors.promptTemplate && (
+                  <div className="settings-error">{errors.promptTemplate}</div>
+                )}
+                <small className="settings-hint">
+                  Используйте плейсхолдеры: {'{topic}'} - тема поста, {'{meaning}'} - смысл (если указан), {'{context}'} - информация из LightRAG
+                </small>
+              </div>
             )}
-            <small className="settings-hint">
-              Используйте плейсхолдеры: {'{topic}'} - тема поста, {'{meaning}'} - смысл (если указан), {'{context}'} - информация из LightRAG
-            </small>
+          </div>
+
+          {/* Regenerate Prompt */}
+          <div className="settings-section">
+            <button
+              type="button"
+              className="settings-section-toggle"
+              onClick={() => toggleSection('regeneratePrompt')}
+            >
+              <span className="toggle-icon">{expandedSections.regeneratePrompt ? '🔽' : '▶️'}</span>
+              <span className="toggle-text">Системный промпт для перегенерации</span>
+            </button>
+            {expandedSections.regeneratePrompt && (
+              <div className="settings-section-content">
+                <label htmlFor="regenerate-prompt">
+                  Системный промпт для перегенерации:
+                </label>
+                <textarea
+                  id="regenerate-prompt"
+                  className="settings-textarea"
+                  value={regeneratePrompt}
+                  onChange={(e) => {
+                    setRegeneratePrompt(e.target.value);
+                    if (errors.regeneratePrompt) {
+                      setErrors({ ...errors, regeneratePrompt: '' });
+                    }
+                  }}
+                  rows={15}
+                  placeholder="Введите системный промпт для перегенерации поста"
+                />
+                {errors.regeneratePrompt && (
+                  <div className="settings-error">{errors.regeneratePrompt}</div>
+                )}
+                <small className="settings-hint">
+                  Этот промпт используется при перегенерации поста с учетом пожеланий пользователя
+                </small>
+              </div>
+            )}
+          </div>
+
+          {/* Regenerate Template */}
+          <div className="settings-section">
+            <button
+              type="button"
+              className="settings-section-toggle"
+              onClick={() => toggleSection('regenerateTemplate')}
+            >
+              <span className="toggle-icon">{expandedSections.regenerateTemplate ? '🔽' : '▶️'}</span>
+              <span className="toggle-text">Шаблон промпта для перегенерации</span>
+            </button>
+            {expandedSections.regenerateTemplate && (
+              <div className="settings-section-content">
+                <label htmlFor="regenerate-template">
+                  Шаблон промпта для перегенерации:
+                </label>
+                <textarea
+                  id="regenerate-template"
+                  className="settings-textarea"
+                  value={regenerateTemplate}
+                  onChange={(e) => {
+                    setRegenerateTemplate(e.target.value);
+                    if (errors.regenerateTemplate) {
+                      setErrors({ ...errors, regenerateTemplate: '' });
+                    }
+                  }}
+                  rows={10}
+                  placeholder="Шаблон с плейсхолдерами: {post}, {feedback}"
+                />
+                {errors.regenerateTemplate && (
+                  <div className="settings-error">{errors.regenerateTemplate}</div>
+                )}
+                <small className="settings-hint">
+                  Используйте плейсхолдеры: {'{post}'} - текущий пост, {'{feedback}'} - пожелания пользователя. Этот шаблон определяет, как передать пост и пожелания модели.
+                </small>
+              </div>
+            )}
+          </div>
+
+          {/* Show Logs Toggle */}
+          <div className="settings-section">
+            <label htmlFor="show-logs" className="checkbox-label" style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
+              <input
+                id="show-logs"
+                type="checkbox"
+                checked={showLogs}
+                onChange={(e) => setShowLogs(e.target.checked)}
+              />
+              <span>Показывать логи процесса генерации</span>
+            </label>
+          </div>
+
+          {/* Use Books Library Toggle */}
+          <div className="settings-section">
+            <label htmlFor="use-books-library" className="checkbox-label" style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
+              <input
+                id="use-books-library"
+                type="checkbox"
+                checked={useBooksLibrary}
+                onChange={(e) => setUseBooksLibrary(e.target.checked)}
+              />
+              <span>📚 Использовать библиотеку книг по написанию постов</span>
+            </label>
+          </div>
+
+          {/* Use Knowledge Graph Toggle */}
+          <div className="settings-section">
+            <label htmlFor="use-knowledge-graph" className="checkbox-label" style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
+              <input
+                id="use-knowledge-graph"
+                type="checkbox"
+                checked={useKnowledgeGraph}
+                onChange={(e) => setUseKnowledgeGraph(e.target.checked)}
+              />
+              <span>🕸️ Использовать граф знаний</span>
+            </label>
           </div>
 
           {/* Models Management */}
           <div className="settings-section">
-            <label>Управление моделями:</label>
-            
-            {/* Список моделей */}
-            <div className="models-list">
-              {models.map(model => (
-                <div key={model.value} className="model-item">
-                  <div className="model-item-main">
-                    <input
-                      type="checkbox"
-                      id={`model-${model.value}`}
-                      checked={model.visible}
-                      onChange={() => toggleModelVisibility(model.value)}
-                      disabled={!model.visible && models.filter(m => m.visible).length === 1}
-                    />
-                    <label htmlFor={`model-${model.value}`} className="model-label">
-                      <strong>{model.label}</strong>
-                      <span className="model-details">
-                        {model.cost} ({convertToRubles(model.cost)}) • {model.apiModel}
-                      </span>
-                    </label>
-                  </div>
-                  {!model.isDefault && (
-                    <button
-                      className="model-remove-btn"
-                      onClick={() => removeCustomModel(model.value)}
-                      title="Удалить модель"
-                    >
-                      🗑️
-                    </button>
-                  )}
+            <button
+              type="button"
+              className="settings-section-toggle"
+              onClick={() => toggleSection('models')}
+            >
+              <span className="toggle-icon">{expandedSections.models ? '🔽' : '▶️'}</span>
+              <span className="toggle-text">Управление моделями</span>
+            </button>
+            {expandedSections.models && (
+              <div className="settings-section-content">
+                <label>Управление моделями:</label>
+                
+                {/* Список моделей */}
+                <div className="models-list">
+                  {models.map(model => (
+                    <div key={model.value} className="model-item">
+                      <div className="model-item-main">
+                        <input
+                          type="checkbox"
+                          id={`model-${model.value}`}
+                          checked={model.visible}
+                          onChange={() => toggleModelVisibility(model.value)}
+                          disabled={!model.visible && models.filter(m => m.visible).length === 1}
+                        />
+                        <label htmlFor={`model-${model.value}`} className="model-label">
+                          <strong>{model.label}</strong>
+                          <span className="model-details">
+                            {model.cost} ({convertToRubles(model.cost)}) • {model.apiModel}
+                          </span>
+                        </label>
+                      </div>
+                      {!model.isDefault && (
+                        <button
+                          className="model-remove-btn"
+                          onClick={() => removeCustomModel(model.value)}
+                          title="Удалить модель"
+                        >
+                          🗑️
+                        </button>
+                      )}
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
 
-            {/* Добавление новой модели */}
-            <div className="add-model-toggle-section">
-              <button
-                type="button"
-                className="toggle-add-model-btn"
-                onClick={() => setShowAddModel(!showAddModel)}
-              >
-                <span className="toggle-icon">{showAddModel ? '🔽' : '▶️'}</span>
-                <span className="toggle-text">
-                  {showAddModel ? 'Скрыть' : 'Показать'} добавление кастомных моделей
-                </span>
-              </button>
-            </div>
-            
-            {showAddModel && (
-              <div className="add-model-section">
-                <h4>Добавить кастомную модель:</h4>
-                <div className="add-model-form">
-                  <input
-                    type="text"
-                    placeholder="Название (например: GPT-4 Turbo)"
-                    value={newModel.label}
-                    onChange={(e) => setNewModel({ ...newModel, label: e.target.value })}
-                    className="add-model-input"
-                  />
-                  <input
-                    type="text"
-                    placeholder="API Model Name (например: gpt-4-turbo)"
-                    value={newModel.apiModel}
-                    onChange={(e) => setNewModel({ ...newModel, apiModel: e.target.value })}
-                    className="add-model-input"
-                  />
-                  <input
-                    type="text"
-                    placeholder="Стоимость (например: ≈ $0.0015)"
-                    value={newModel.cost}
-                    onChange={(e) => setNewModel({ ...newModel, cost: e.target.value })}
-                    className="add-model-input"
-                  />
+                {/* Добавление новой модели */}
+                <div className="add-model-toggle-section">
                   <button
-                    className="add-model-btn"
-                    onClick={addCustomModel}
+                    type="button"
+                    className="toggle-add-model-btn"
+                    onClick={() => setShowAddModel(!showAddModel)}
                   >
-                    ➕ Добавить
+                    <span className="toggle-icon">{showAddModel ? '🔽' : '▶️'}</span>
+                    <span className="toggle-text">
+                      {showAddModel ? 'Скрыть' : 'Показать'} добавление кастомных моделей
+                    </span>
                   </button>
                 </div>
-                {errors.newModel && (
-                  <div className="settings-error">{errors.newModel}</div>
+                
+                {showAddModel && (
+                  <div className="add-model-section">
+                    <h4>Добавить кастомную модель:</h4>
+                    <div className="add-model-form">
+                      <input
+                        type="text"
+                        placeholder="Название (например: GPT-4 Turbo)"
+                        value={newModel.label}
+                        onChange={(e) => setNewModel({ ...newModel, label: e.target.value })}
+                        className="add-model-input"
+                      />
+                      <input
+                        type="text"
+                        placeholder="API Model Name (например: gpt-4-turbo)"
+                        value={newModel.apiModel}
+                        onChange={(e) => setNewModel({ ...newModel, apiModel: e.target.value })}
+                        className="add-model-input"
+                      />
+                      <input
+                        type="text"
+                        placeholder="Стоимость (например: ≈ $0.0015)"
+                        value={newModel.cost}
+                        onChange={(e) => setNewModel({ ...newModel, cost: e.target.value })}
+                        className="add-model-input"
+                      />
+                      <button
+                        className="add-model-btn"
+                        onClick={addCustomModel}
+                      >
+                        ➕ Добавить
+                      </button>
+                    </div>
+                    {errors.newModel && (
+                      <div className="settings-error">{errors.newModel}</div>
+                    )}
+                  </div>
                 )}
               </div>
             )}

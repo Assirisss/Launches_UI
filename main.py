@@ -878,6 +878,17 @@ class PostGenerateResponse(BaseModel):
     logs: List[Dict[str, str]] = Field(default_factory=list, description="Process logs")
 
 
+class PostRegenerateRequest(BaseModel):
+    """Request model for post regeneration"""
+    post: str = Field(..., min_length=1, description="Current post text to regenerate")
+    feedback: str = Field(..., min_length=1, description="Feedback/requirements for regeneration")
+    model: Optional[str] = Field("gpt-5", description="Model key from UI dropdown")
+    api_model: Optional[str] = Field(None, description="API model name (for custom models)")
+    system_prompt: Optional[str] = Field(None, description="Custom system prompt (fallback)")
+    regenerate_prompt: Optional[str] = Field(None, description="Custom system prompt for regeneration")
+    regenerate_template: Optional[str] = Field(None, description="Custom user prompt template for regeneration")
+
+
 @app.post("/api/v1/posts/generate", response_model=PostGenerateResponse)
 async def generate_post(request: PostGenerateRequest):
     """
@@ -1267,6 +1278,112 @@ async def generate_post(request: PostGenerateRequest):
     except Exception as e:
         add_log(f"Критическая ошибка: {str(e)}", "error")
         raise HTTPException(status_code=500, detail=f"Error generating post: {str(e)}")
+
+
+@app.post("/api/v1/posts/regenerate", response_model=PostGenerateResponse)
+async def regenerate_post(request: PostRegenerateRequest):
+    """
+    Regenerate a Telegram post based on feedback without using knowledge bases
+    
+    Process:
+    1. Send post and feedback to LLM
+    2. Get regenerated post
+    3. Return updated post
+    """
+    logs = []
+    
+    def add_log(message: str, log_type: str = "info"):
+        """Add log entry"""
+        timestamp = datetime.now().strftime("%H:%M:%S")
+        log_entry = {
+            "timestamp": timestamp,
+            "message": message,
+            "type": log_type
+        }
+        logs.append(log_entry)
+        logging.info(f"[{timestamp}] [{log_type.upper()}] {message}")
+    
+    try:
+        add_log("Начало перегенерации поста", "info")
+        add_log(f"Длина текущего поста: {len(request.post)} символов", "info")
+        add_log(f"Пожелания: '{request.feedback}'", "info")
+        if request.model:
+            add_log(f"Выбранная модель: {request.model}", "info")
+        
+        # Get LLM service
+        llm = get_llm_service()
+        
+        # Determine model to use
+        llm_model = request.api_model if request.api_model else request.model
+        
+        # Prepare system prompt - prioritize regenerate_prompt over system_prompt
+        if request.regenerate_prompt:
+            system_prompt = request.regenerate_prompt
+            add_log("Используется кастомный промпт для перегенерации из настроек", "info")
+        elif request.system_prompt:
+            system_prompt = request.system_prompt
+            add_log("Используется кастомный системный промпт из настроек (fallback)", "info")
+        else:
+            system_prompt = """Ты эксперт по написанию постов для Telegram. 
+Твоя задача - переписать пост с учетом пожеланий пользователя, сохраняя суть и улучшая его.
+
+Важные требования:
+- Используй Telegram форматирование: *жирный*, _курсив_, `код`, [ссылка](url)
+- Сохраняй структуру и основную идею поста
+- Учитывай все пожелания пользователя
+- Пост должен быть интересным и цепляющим
+- Длина поста должна быть оптимальной для Telegram"""
+            add_log("Используется стандартный системный промпт для перегенерации", "info")
+        
+        # Prepare user prompt - use custom template if provided
+        if request.regenerate_template:
+            # Replace placeholders in template
+            user_prompt = request.regenerate_template.replace('{post}', request.post).replace('{feedback}', request.feedback)
+            add_log("Используется кастомный шаблон для перегенерации из настроек", "info")
+        else:
+            # Default template
+            user_prompt = f"""Перепиши следующий пост с учетом пожеланий пользователя:
+
+ТЕКУЩИЙ ПОСТ:
+{request.post}
+
+ПОЖЕЛАНИЯ ПОЛЬЗОВАТЕЛЯ:
+{request.feedback}
+
+Перепиши пост, учитывая все пожелания, но сохраняя основную суть и структуру. Используй Telegram форматирование."""
+            add_log("Используется стандартный шаблон для перегенерации", "info")
+        
+        add_log("Отправка запроса к LLM для перегенерации...", "info")
+        
+        # Generate regenerated post
+        generated_text = await llm.generate_text(
+            prompt=user_prompt,
+            system_prompt=system_prompt,
+            max_tokens=500,
+            temperature=0.7,
+            override_model=llm_model,
+        )
+        
+        if not generated_text or not generated_text.strip():
+            add_log("ОШИБКА: LLM вернул пустой ответ!", "error")
+            raise ValueError("Empty response from LLM")
+        
+        add_log(f"Получен ответ от LLM (длина: {len(generated_text)} символов)", "info")
+        add_log("Пост перегенерирован успешно", "success")
+        
+        # Clean up the post
+        post = generated_text.strip()
+        
+        add_log(f"Пост готов, длина: {len(post)} символов", "success")
+        add_log("Перегенерация завершена успешно", "success")
+        
+        return PostGenerateResponse(post=post, logs=logs)
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        add_log(f"Критическая ошибка: {str(e)}", "error")
+        raise HTTPException(status_code=500, detail=f"Error regenerating post: {str(e)}")
 
 
 # Audio Transcription API endpoints
