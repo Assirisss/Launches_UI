@@ -7,3 +7,5 @@ router = APIRouter(tags=["Posts"])
 # This is a placeholder router for post generation endpoints
 
 
+
+

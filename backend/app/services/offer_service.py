@@ -181,3 +181,5 @@ async def delete_offer(offer_id: str) -> bool:
     except Exception as e:
         logger.error(f"Error deleting offer: {e}")
         raise
+
+

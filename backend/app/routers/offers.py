@@ -132,3 +132,5 @@ async def delete_offer_by_id(offer_id: str):
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to delete offer: {str(e)}"
         )
+
+
