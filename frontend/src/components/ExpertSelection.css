@@ -36,6 +36,29 @@
   background: #357ABD;
 }
 
+.expert-offers-library-button {
+  padding: 10px 20px;
+  background: #4a2a2a;
+  color: #ffffff;
+  border: none;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+
+.expert-offers-library-button:hover {
+  background: #6a3a3a;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 8px rgba(255, 107, 107, 0.3);
+}
+
+.expert-offers-library-button:active {
+  transform: translateY(0);
+}
+
 .expert-selection-content {
   background: #1a1a1a;
   padding: 0;

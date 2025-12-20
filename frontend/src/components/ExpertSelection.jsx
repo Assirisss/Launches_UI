@@ -153,12 +153,21 @@ function ExpertSelection() {
     <div className="expert-selection-container">
       <div className="expert-selection-header">
         <h2>👤 Подбор Эксперта</h2>
-        <button 
-          className="expert-add-button"
-          onClick={handleAddExpert}
-        >
-          + Добавить эксперта
-        </button>
+        <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+          <button 
+            className="expert-offers-library-button"
+            onClick={() => navigate('/library/offers')}
+            title="Библиотека книг по офферам"
+          >
+            📚 Библиотека книг по офферам
+          </button>
+          <button 
+            className="expert-add-button"
+            onClick={handleAddExpert}
+          >
+            + Добавить эксперта
+          </button>
+        </div>
       </div>
 
       <div className="expert-selection-content">

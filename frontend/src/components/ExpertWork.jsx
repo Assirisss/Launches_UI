@@ -1,9 +1,8 @@
 import React from 'react';
 import { Routes, Route, Link, useLocation } from 'react-router-dom';
-import BookUploader from './BookUploader';
-import KnowledgeGraph from './KnowledgeGraph';
 import PostWriter from './PostWriter';
 import ContentPlan from './ContentPlan';
+import KnowledgeGraph from './KnowledgeGraph';
 import './ExpertWork.css';
 
 function ExpertWork() {
@@ -14,12 +13,6 @@ function ExpertWork() {
       <div className="expert-work-header">
         <h2>💼 Работа с экспертом</h2>
         <nav className="expert-work-nav">
-          <Link 
-            to="/expert-work/library" 
-            className={location.pathname === '/expert-work/library' ? 'active' : ''}
-          >
-            📚 Библиотека для написания постов
-          </Link>
           <Link 
             to="/expert-work/graph" 
             className={location.pathname === '/expert-work/graph' ? 'active' : ''}
@@ -42,9 +35,8 @@ function ExpertWork() {
       </div>
       <div className="expert-work-content">
         <Routes>
-          <Route path="library" element={<BookUploader />} />
-          <Route path="post" element={<PostWriter />} />
           <Route path="graph" element={<KnowledgeGraph />} />
+          <Route path="post" element={<PostWriter />} />
           <Route path="content-plan" element={<ContentPlan />} />
           <Route index element={
             <div className="expert-work-welcome">
@@ -59,6 +51,7 @@ function ExpertWork() {
 }
 
 export default ExpertWork;
+
 
 
 

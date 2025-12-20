@@ -663,6 +663,168 @@ async def delete_book(book_id: str, collection_name: Optional[str] = None):
         raise HTTPException(status_code=500, detail=f"Error deleting book: {str(e)}")
 
 
+# Offers Books API endpoints (библиотека книг для офферов)
+
+@app.post("/offers/upload-file")
+async def upload_offer_book_file(
+    file: UploadFile = File(...),
+    title: Optional[str] = Form(None),
+    metadata: Optional[str] = Form(None),
+):
+    """
+    Upload a book for offers to Qdrant collection 'books_offers'
+    
+    Supports:
+    - PDF files (.pdf)
+    - Text files (.txt, .md, .text)
+    - Other text-based formats (will attempt UTF-8 decoding)
+    """
+    try:
+        # Read file content
+        content = await file.read()
+        
+        # Extract text based on file type
+        text_content = extract_text_from_file(content, file.filename or "")
+        
+        if not text_content or not text_content.strip():
+            raise HTTPException(status_code=400, detail="File appears to be empty or contains no extractable text")
+        
+        # Use filename as title if not provided
+        book_title = title or (file.filename.rsplit('.', 1)[0] if file.filename else "Untitled")
+        
+        # Parse metadata if provided
+        import json
+        book_metadata = {}
+        if metadata:
+            try:
+                book_metadata = json.loads(metadata)
+            except json.JSONDecodeError:
+                pass
+        
+        # Add file metadata
+        book_metadata["original_filename"] = file.filename
+        book_metadata["file_type"] = file.filename.rsplit('.', 1)[-1].lower() if file.filename else "unknown"
+        
+        # Generate book ID
+        book_id = str(uuid.uuid4())
+        
+        # Get services
+        chunking = get_chunking_service()
+        embedding = get_embedding_service()
+        qdrant = get_qdrant_service()
+        
+        # Split into chunks
+        chunks = chunking.chunk_text(
+            text=text_content,
+            book_id=book_id,
+            book_title=book_title,
+            metadata=book_metadata,
+        )
+        
+        if not chunks:
+            raise HTTPException(status_code=400, detail="No chunks generated from text")
+        
+        # Generate embeddings for all chunks
+        texts = [chunk.text for chunk in chunks]
+        embeddings = await embedding.get_embeddings(texts)
+        
+        if len(embeddings) != len(chunks):
+            raise HTTPException(status_code=500, detail="Embedding generation failed")
+        
+        # Insert into Qdrant with collection name 'books_offers'
+        inserted_ids = qdrant.insert_chunks(chunks, embeddings, collection_name="books_offers")
+        
+        return {
+            "book_id": book_id,
+            "title": book_title,
+            "chunks_count": len(chunks),
+            "inserted_count": len(inserted_ids),
+            "message": "Offer book uploaded successfully"
+        }
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error processing file: {str(e)}")
+
+
+@app.get("/offers/list")
+async def list_offer_books(collection_name: Optional[str] = None):
+    """
+    Get list of all offer books in Qdrant collection 'books_offers'
+    
+    Returns list of books with:
+    - book_id: Unique book identifier
+    - book_title: Book title
+    - chunks_count: Number of chunks for this book
+    """
+    import logging
+    import asyncio
+    logger = logging.getLogger(__name__)
+    
+    try:
+        logger.info(f"[list_offer_books] Request received, collection_name: {collection_name or 'books_offers'}")
+        qdrant = get_qdrant_service()
+        logger.info(f"[list_offer_books] Qdrant service obtained, calling get_books...")
+        
+        # Use 'books_offers' collection by default
+        collection = collection_name or "books_offers"
+        
+        # Run in executor to prevent blocking
+        import concurrent.futures
+        loop = asyncio.get_event_loop()
+        with concurrent.futures.ThreadPoolExecutor() as executor:
+            books = await loop.run_in_executor(executor, qdrant.get_books, collection)
+        
+        logger.info(f"[list_offer_books] get_books completed, returning {len(books)} books")
+        return {"books": books}
+    except Exception as e:
+        logger.error(f"[list_offer_books] Error getting books list: {str(e)}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"Error getting offer books list: {str(e)}")
+
+
+@app.delete("/offers/{book_id}")
+async def delete_offer_book(book_id: str, collection_name: Optional[str] = None):
+    """
+    Delete an offer book and all its chunks from Qdrant collection 'books_offers'
+    
+    Args:
+        book_id: Book ID to delete
+        collection_name: Optional collection name (default: books_offers)
+    
+    Returns:
+        Success message with number of deleted chunks
+    """
+    import logging
+    logger = logging.getLogger(__name__)
+    
+    try:
+        collection = collection_name or "books_offers"
+        logger.info(f"[delete_offer_book] Request received, book_id: {book_id}, collection_name: {collection}")
+        qdrant = get_qdrant_service()
+        
+        # Run in executor to prevent blocking
+        import concurrent.futures
+        import asyncio
+        loop = asyncio.get_event_loop()
+        with concurrent.futures.ThreadPoolExecutor() as executor:
+            deleted_count = await loop.run_in_executor(
+                executor, 
+                qdrant.delete_book_by_id, 
+                book_id, 
+                collection
+            )
+        
+        logger.info(f"[delete_offer_book] Book {book_id} deleted, chunks removed: {deleted_count}")
+        return {
+            "message": f"Offer book {book_id} deleted successfully",
+            "book_id": book_id,
+            "deleted_chunks": deleted_count
+        }
+    except Exception as e:
+        logger.error(f"[delete_offer_book] Error deleting offer book {book_id}: {str(e)}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"Error deleting offer book: {str(e)}")
+
+
 # LightRAG proxy endpoints - через /api/v1/lightrag для совместимости с новой структурой
 @app.get("/api/v1/lightrag/{path:path}")
 @app.post("/api/v1/lightrag/{path:path}")

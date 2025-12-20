@@ -410,7 +410,8 @@
 
 .expert-detail-parse-button,
 .expert-detail-view-posts-button,
-.expert-detail-analyze-button {
+.expert-detail-analyze-button,
+.expert-detail-analyze-expert-button {
   padding: 12px 24px;
   background: #4A90E2;
   color: #ffffff;

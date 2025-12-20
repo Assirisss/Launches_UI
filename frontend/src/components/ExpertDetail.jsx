@@ -705,7 +705,27 @@ function ExpertDetail() {
               )}
               {analysisResult && (
                 <div className="expert-detail-analysis-result">
-                  <h4>📊 Аналитика</h4>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', paddingBottom: '12px', borderBottom: '2px solid #3a3a3a' }}>
+                    <h4 style={{ margin: 0 }}>📊 Аналитика</h4>
+                    <button
+                      onClick={() => setAnalysisResult(null)}
+                      style={{
+                        background: 'transparent',
+                        border: 'none',
+                        color: '#a0a0a0',
+                        fontSize: '24px',
+                        cursor: 'pointer',
+                        padding: '0 8px',
+                        lineHeight: '1',
+                        transition: 'color 0.2s'
+                      }}
+                      onMouseEnter={(e) => e.target.style.color = '#ffffff'}
+                      onMouseLeave={(e) => e.target.style.color = '#a0a0a0'}
+                      title="Закрыть анализ постов"
+                    >
+                      ×
+                    </button>
+                  </div>
                   
                   <div className="analysis-section">
                     <h5 className="analysis-section-title">📝 Информация о посте</h5>
@@ -750,7 +770,27 @@ function ExpertDetail() {
               )}
               {expertAnalysis && (
                 <div className="expert-detail-expert-analysis">
-                  <h4>📋 Общая информация о эксперте</h4>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', paddingBottom: '12px', borderBottom: '2px solid #3a3a3a' }}>
+                    <h4 style={{ margin: 0 }}>📋 Общая информация о эксперте</h4>
+                    <button
+                      onClick={() => setExpertAnalysis(null)}
+                      style={{
+                        background: 'transparent',
+                        border: 'none',
+                        color: '#a0a0a0',
+                        fontSize: '24px',
+                        cursor: 'pointer',
+                        padding: '0 8px',
+                        lineHeight: '1',
+                        transition: 'color 0.2s'
+                      }}
+                      onMouseEnter={(e) => e.target.style.color = '#ffffff'}
+                      onMouseLeave={(e) => e.target.style.color = '#a0a0a0'}
+                      title="Закрыть анализ эксперта"
+                    >
+                      ×
+                    </button>
+                  </div>
                   
                   <div className="expert-analysis-cards">
                     <div className="expert-analysis-card">

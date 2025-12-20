@@ -9,6 +9,7 @@ import ExpertSelection from './components/ExpertSelection'
 import ExpertWork from './components/ExpertWork'
 import ExpertDetail from './components/ExpertDetail'
 import OfferCollection from './components/OfferCollection'
+import Library from './components/Library'
 import './App.css'
 
 function Sidebar() {
@@ -18,7 +19,7 @@ function Sidebar() {
     <aside className="sidebar">
       <div className="sidebar-header">
         <div className="logo">
-          <div className="logo-icon">📚</div>
+          <div className="logo-icon"></div>
           <span className="logo-text">Launches UI</span>
         </div>
       </div>
@@ -37,6 +38,13 @@ function Sidebar() {
         >
           <span className="nav-icon">💼</span>
           <span className="nav-text">Оффера</span>
+        </Link>
+        <Link 
+          to="/library" 
+          className={`nav-item ${location.pathname.startsWith('/library') ? 'active' : ''}`}
+        >
+          <span className="nav-icon">📚</span>
+          <span className="nav-text">Библиотека</span>
         </Link>
         <Link 
           to="/expert-work" 
@@ -72,6 +80,7 @@ function App() {
             <Routes>
               <Route path="/expert-selection" element={<ExpertSelection />} />
               <Route path="/expert-selection/:expertId" element={<ExpertDetail />} />
+              <Route path="/library/*" element={<Library />} />
               <Route path="/expert-work/*" element={<ExpertWork />} />
               <Route path="/tools/*" element={<Tools />} />
               <Route path="/offers" element={<OfferCollection />} />
