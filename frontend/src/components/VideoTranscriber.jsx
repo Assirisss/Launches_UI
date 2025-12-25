@@ -23,9 +23,31 @@ function VideoTranscriber() {
   const [confirmCallback, setConfirmCallback] = useState(null);
   const [confirmMessage, setConfirmMessage] = useState('');
   const [dontShowAgain, setDontShowAgain] = useState(false);
+  const [chunksProgress, setChunksProgress] = useState({ current: 0, total: 0 });
+  const [showViewDialog, setShowViewDialog] = useState(false);
+  const [viewingTranscription, setViewingTranscription] = useState(null);
   const fileInputRef = useRef(null);
+  const textareaRef = useRef(null);
 
   const DONT_SHOW_WARNING_KEY = 'videoTranscriber_dontShowTabSwitchWarning';
+
+  // Блокировка прокрутки body при открытом модальном окне
+  useEffect(() => {
+    if (showViewDialog) {
+      document.body.style.overflow = 'hidden';
+      // Прокручиваем textarea в начало при открытии
+      if (textareaRef.current) {
+        setTimeout(() => {
+          textareaRef.current?.scrollTo(0, 0);
+        }, 100);
+      }
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [showViewDialog]);
 
   const addLog = (message, type = 'info') => {
     const timestamp = new Date().toLocaleTimeString('ru-RU');
@@ -428,14 +450,27 @@ function VideoTranscriber() {
       // Симулируем прогресс для извлечения аудио и транскрибации
       setProgress(50);
       setProgressText('Извлечение аудио...');
+      setChunksProgress({ current: 0, total: 0 });
       
       // После получения ответа, прогресс уже должен быть на 100%
       if (response.data && response.data.transcription) {
         setTranscription(response.data.transcription);
         setProgress(100);
-        setProgressText('Готово!');
-        addLog('Аудио успешно извлечено из видео', 'success');
-        addLog(`Транскрибация завершена (${response.data.transcription.length} символов)`, 'success');
+        
+        // Если файл был разбит на части, показываем информацию
+        if (response.data.auto_split && response.data.chunks_count) {
+          setChunksProgress({ 
+            current: response.data.chunks_count, 
+            total: response.data.chunks_count 
+          });
+          setProgressText(`Готово! Обработано ${response.data.chunks_count} из ${response.data.chunks_count} частей`);
+          addLog('Аудио успешно извлечено из видео', 'success');
+          addLog(`Транскрибация завершена: ${response.data.chunks_count} частей по ${response.data.chunk_duration_minutes} минут (${response.data.transcription.length} символов)`, 'success');
+        } else {
+          setProgressText('Готово!');
+          addLog('Аудио успешно извлечено из видео', 'success');
+          addLog(`Транскрибация завершена (${response.data.transcription.length} символов)`, 'success');
+        }
         
         // Автоматически сохраняем транскрибацию
         try {
@@ -520,6 +555,7 @@ function VideoTranscriber() {
     setEstimatedTime(null);
     setElapsedTime(0);
     setStartTime(null);
+    setChunksProgress({ current: 0, total: 0 });
     sessionStorage.removeItem(STORAGE_KEY);
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
@@ -537,6 +573,7 @@ function VideoTranscriber() {
     setEstimatedTime(null);
     setElapsedTime(0);
     setStartTime(null);
+    setChunksProgress({ current: 0, total: 0 });
     sessionStorage.removeItem(STORAGE_KEY);
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
@@ -546,7 +583,6 @@ function VideoTranscriber() {
 
   return (
     <div className="audio-transcriber">
-      <h2>🎬 Транскрибация видео</h2>
       <p className="subtitle">Извлеките аудио из видео и преобразуйте в текст с помощью AI</p>
 
       {/* Зона загрузки файла */}
@@ -604,6 +640,19 @@ function VideoTranscriber() {
             <span className="progress-text">{progressText}</span>
             <span className="progress-percent">{progress}%</span>
           </div>
+          {chunksProgress.total > 0 && (
+            <div className="chunks-progress">
+              <span className="chunks-progress-text">
+                Части: {chunksProgress.current} / {chunksProgress.total}
+              </span>
+              <div className="chunks-progress-bar">
+                <div 
+                  className="chunks-progress-fill" 
+                  style={{ width: `${(chunksProgress.current / chunksProgress.total) * 100}%` }}
+                ></div>
+              </div>
+            </div>
+          )}
           <div className="time-info">
             <span className="elapsed-time">Прошло: {formatTime(elapsedTime)}</span>
             {estimatedTime && (
@@ -720,9 +769,14 @@ function VideoTranscriber() {
                     <button
                       className="btn-view"
                       onClick={() => {
-                        setTranscription(item.text);
-                        setFile({ name: item.filename, size: item.file_size });
-                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                        setViewingTranscription({
+                          text: item.text,
+                          filename: item.filename,
+                          file_size: item.file_size,
+                          created_at: item.created_at,
+                          text_length: item.text_length
+                        });
+                        setShowViewDialog(true);
                       }}
                       title="Просмотреть"
                     >
@@ -829,6 +883,78 @@ function VideoTranscriber() {
                 onClick={() => handleConfirm(true)}
               >
                 OK
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Модальное окно просмотра транскрибации */}
+      {showViewDialog && viewingTranscription && (
+        <div className="confirm-modal-overlay" onClick={() => setShowViewDialog(false)}>
+          <div className="view-transcription-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="view-transcription-header">
+              <h3>📄 {viewingTranscription.filename}</h3>
+              <button 
+                className="close-view-modal"
+                onClick={() => setShowViewDialog(false)}
+                title="Закрыть"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="view-transcription-meta">
+              <span>Размер: {(viewingTranscription.file_size / 1024 / 1024).toFixed(2)} MB</span>
+              <span>Символов: {viewingTranscription.text_length}</span>
+              {viewingTranscription.created_at && (
+                <span>Дата: {new Date(viewingTranscription.created_at).toLocaleString('ru-RU')}</span>
+              )}
+            </div>
+            <div className="view-transcription-content">
+              <textarea
+                ref={textareaRef}
+                className="view-transcription-text"
+                value={viewingTranscription.text}
+                readOnly
+                style={{ 
+                  minHeight: '400px',
+                  maxHeight: '60vh'
+                }}
+              />
+            </div>
+            <div className="view-transcription-actions">
+              <button
+                className="btn-secondary"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(viewingTranscription.text);
+                    addLog('Транскрибация скопирована', 'success');
+                  } catch (err) {
+                    addLog('Ошибка при копировании', 'error');
+                  }
+                }}
+              >
+                📋 Копировать
+              </button>
+              <button
+                className="btn-secondary"
+                onClick={() => {
+                  setTranscription(viewingTranscription.text);
+                  setFile({ 
+                    name: viewingTranscription.filename, 
+                    size: viewingTranscription.file_size 
+                  });
+                  setShowViewDialog(false);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+              >
+                📝 Загрузить в редактор
+              </button>
+              <button
+                className="btn-primary"
+                onClick={() => setShowViewDialog(false)}
+              >
+                Закрыть
               </button>
             </div>
           </div>

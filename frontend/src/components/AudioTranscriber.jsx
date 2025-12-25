@@ -608,7 +608,6 @@ function AudioTranscriber() {
 
   return (
     <div className="audio-transcriber">
-      <h2>🎙️ Транскрибация аудио</h2>
       <p className="subtitle">Преобразуйте аудио в текст с помощью AI</p>
 
       {/* Зона загрузки файла */}

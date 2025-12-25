@@ -98,3 +98,8 @@ frontend/dist/
 
 # Books/PDF files (usually large binary files)
 books/*.pdf
+/files_for_test/output000.mp3
+/files_for_test/tg_channel_video.mp4
+/files_for_test/output001.mp3
+/files_for_test/output002.mp3
+/files_for_test/tg_channel_audio.mp3
