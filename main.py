@@ -2315,7 +2315,8 @@ async def transcribe_video(file: UploadFile = File(...)):
     Transcribe video file by extracting audio first, then transcribing using Whisper API via Polza.AI
     
     Supported video formats: MP4, WEBM, AVI, MOV, MKV
-    No limit on video file size - size check is performed on extracted audio (max 9MB)
+    No limit on video file size - extracted audio is automatically split into chunks if > 9MB
+    Chunk durations: 30, 20, 15, 10, 5, or 3 minutes (adaptive based on size)
     """
     import tempfile
     import os as os_module
@@ -2412,12 +2413,30 @@ async def transcribe_video(file: UploadFile = File(...)):
         audio_size_mb = len(audio_content) / 1024 / 1024
         logger.info(f"Audio extracted successfully: {audio_size_mb:.2f} MB")
         
-        # Check if extracted audio is too large
-        if len(audio_content) > 9 * 1024 * 1024:  # 9MB limit for transcription
-            raise HTTPException(
-                status_code=400,
-                detail=f"Извлеченное аудио слишком большое ({audio_size_mb:.1f} MB). Максимум: 9MB. Попробуйте сжать видео или использовать более короткое видео."
+        # Check if extracted audio is too large - if so, split it automatically
+        max_size_bytes = 9 * 1024 * 1024  # 9MB limit
+        if len(audio_content) > max_size_bytes:
+            logger.info(f"Extracted audio is too large ({audio_size_mb:.2f} MB), will split into chunks automatically")
+            # Save extracted audio to a temporary file and use it for splitting
+            extracted_audio_file = os_module.path.join(temp_dir, "extracted_audio_for_split.mp3")
+            with open(extracted_audio_file, 'wb') as f:
+                f.write(audio_content)
+            
+            # Create a temporary UploadFile-like object for the extracted audio
+            from io import BytesIO
+            audio_file_obj = BytesIO(audio_content)
+            # Reset file pointer
+            audio_file_obj.seek(0)
+            audio_upload_file = UploadFile(
+                filename=f"extracted_audio_{file.filename or 'video'}.mp3",
+                file=audio_file_obj
             )
+            # Use the auto-split function to transcribe the extracted audio
+            result = await transcribe_large_audio_auto_split(audio_upload_file, audio_content, '.mp3')
+            # Add video-specific information to the result
+            result["video_filename"] = file.filename
+            result["audio_extracted"] = True
+            return result
         
         # Now transcribe the extracted audio using the existing transcription logic
         # Get API key

@@ -15,6 +15,7 @@ function AudioTranscriber() {
   const [estimatedTime, setEstimatedTime] = useState(null);
   const [elapsedTime, setElapsedTime] = useState(0);
   const [startTime, setStartTime] = useState(null);
+  const [chunksProgress, setChunksProgress] = useState({ current: 0, total: 0 });
   const [error, setError] = useState(null);
   const [logs, setLogs] = useState([]);
   const [savedTranscriptions, setSavedTranscriptions] = useState([]);
@@ -26,6 +27,25 @@ function AudioTranscriber() {
   const [showViewDialog, setShowViewDialog] = useState(false);
   const [viewingTranscription, setViewingTranscription] = useState(null);
   const fileInputRef = useRef(null);
+  const textareaRef = useRef(null);
+
+  // Блокировка прокрутки body при открытом модальном окне
+  useEffect(() => {
+    if (showViewDialog) {
+      document.body.style.overflow = 'hidden';
+      // Прокручиваем textarea в начало при открытии
+      if (textareaRef.current) {
+        setTimeout(() => {
+          textareaRef.current?.scrollTo(0, 0);
+        }, 100);
+      }
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [showViewDialog]);
 
   const DONT_SHOW_WARNING_KEY = 'audioTranscriber_dontShowTabSwitchWarning';
 
@@ -428,7 +448,8 @@ function AudioTranscriber() {
       formData.append('file', file);
 
       setProgress(30);
-      setProgressText('Транскрибация...');
+      setProgressText('Проверка размера файла...');
+      setChunksProgress({ current: 0, total: 0 });
 
       const response = await axios.post(
         `${API_BASE_URL}/api/v1/transcribe`,
@@ -437,13 +458,16 @@ function AudioTranscriber() {
           headers: {
             'Content-Type': 'multipart/form-data',
           },
-          timeout: 300000, // 5 минут таймаут
+          timeout: 600000, // 10 минут таймаут для больших файлов
           onUploadProgress: (progressEvent) => {
             if (progressEvent.total) {
               const uploadProgress = Math.round((progressEvent.loaded * 100) / progressEvent.total);
-              const newProgress = 30 + Math.round(uploadProgress * 0.5); // 30-80% для загрузки и обработки
+              const newProgress = 30 + Math.round(uploadProgress * 0.3); // 30-60% для загрузки
               setProgress(newProgress);
-              setProgressText(`Загрузка: ${uploadProgress}%`);
+              setProgressText(`Загрузка файла: ${uploadProgress}%`);
+            } else {
+              // Если размер неизвестен, показываем общий прогресс
+              setProgressText('Загрузка файла...');
             }
           },
         }
@@ -452,8 +476,19 @@ function AudioTranscriber() {
       if (response.data && response.data.transcription) {
         setTranscription(response.data.transcription);
         setProgress(100);
-        setProgressText('Готово!');
-        addLog(`Транскрибация завершена (${response.data.transcription.length} символов)`, 'success');
+        
+        // Если файл был разбит на части, показываем информацию
+        if (response.data.auto_split && response.data.chunks_count) {
+          setChunksProgress({ 
+            current: response.data.chunks_count, 
+            total: response.data.chunks_count 
+          });
+          setProgressText(`Готово! Обработано ${response.data.chunks_count} из ${response.data.chunks_count} частей`);
+          addLog(`Транскрибация завершена: ${response.data.chunks_count} частей по ${response.data.chunk_duration_minutes} минут (${response.data.transcription.length} символов)`, 'success');
+        } else {
+          setProgressText('Готово!');
+          addLog(`Транскрибация завершена (${response.data.transcription.length} символов)`, 'success');
+        }
         
         // Автоматически сохраняем транскрибацию
         try {
@@ -542,6 +577,7 @@ function AudioTranscriber() {
     setEstimatedTime(null);
     setElapsedTime(0);
     setStartTime(null);
+    setChunksProgress({ current: 0, total: 0 });
     // Очищаем сохраненное состояние
     sessionStorage.removeItem(STORAGE_KEY);
     if (fileInputRef.current) {
@@ -561,6 +597,7 @@ function AudioTranscriber() {
     setEstimatedTime(null);
     setElapsedTime(0);
     setStartTime(null);
+    setChunksProgress({ current: 0, total: 0 });
     // Очищаем сохраненное состояние
     sessionStorage.removeItem(STORAGE_KEY);
     if (fileInputRef.current) {
@@ -629,6 +666,19 @@ function AudioTranscriber() {
             <span className="progress-text">{progressText}</span>
             <span className="progress-percent">{progress}%</span>
           </div>
+          {chunksProgress.total > 0 && (
+            <div className="chunks-progress">
+              <span className="chunks-progress-text">
+                Части: {chunksProgress.current} / {chunksProgress.total}
+              </span>
+              <div className="chunks-progress-bar">
+                <div 
+                  className="chunks-progress-fill" 
+                  style={{ width: `${(chunksProgress.current / chunksProgress.total) * 100}%` }}
+                ></div>
+              </div>
+            </div>
+          )}
           <div className="time-info">
             <span className="elapsed-time">Прошло: {formatTime(elapsedTime)}</span>
             {estimatedTime && (
@@ -877,10 +927,14 @@ function AudioTranscriber() {
             </div>
             <div className="view-transcription-content">
               <textarea
+                ref={textareaRef}
                 className="view-transcription-text"
                 value={viewingTranscription.text}
                 readOnly
-                rows={20}
+                style={{ 
+                  minHeight: '400px',
+                  maxHeight: '60vh'
+                }}
               />
             </div>
             <div className="view-transcription-actions">
