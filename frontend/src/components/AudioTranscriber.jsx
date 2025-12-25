@@ -23,6 +23,8 @@ function AudioTranscriber() {
   const [confirmCallback, setConfirmCallback] = useState(null);
   const [confirmMessage, setConfirmMessage] = useState('');
   const [dontShowAgain, setDontShowAgain] = useState(false);
+  const [showViewDialog, setShowViewDialog] = useState(false);
+  const [viewingTranscription, setViewingTranscription] = useState(null);
   const fileInputRef = useRef(null);
 
   const DONT_SHOW_WARNING_KEY = 'audioTranscriber_dontShowTabSwitchWarning';
@@ -360,12 +362,8 @@ function AudioTranscriber() {
         return;
       }
 
-      // Проверяем размер файла
+      // Нет ограничения на размер - сервер автоматически разобьет большие файлы
       const fileSizeMB = selectedFile.size / (1024 * 1024);
-      if (fileSizeMB > MAX_FILE_SIZE_MB) {
-        setError(`Файл слишком большой (${fileSizeMB.toFixed(2)} MB). Максимальный размер: ${MAX_FILE_SIZE_MB} MB`);
-        return;
-      }
 
       setFile(selectedFile);
       setError(null);
@@ -404,11 +402,8 @@ function AudioTranscriber() {
       return;
     }
 
+    // Нет ограничения на размер - сервер автоматически разобьет большие файлы
     const fileSizeMB = file.size / (1024 * 1024);
-    if (fileSizeMB > MAX_FILE_SIZE_MB) {
-      setError(`Файл слишком большой (${fileSizeMB.toFixed(2)} MB). Максимальный размер: ${MAX_FILE_SIZE_MB} MB`);
-      return;
-    }
 
     setLoading(true);
     setError(null);
@@ -619,7 +614,7 @@ function AudioTranscriber() {
           <div className="upload-placeholder">
             <span className="upload-icon">📁</span>
             <p>Перетащите аудио файл сюда или нажмите для выбора</p>
-            <span className="upload-hint">Поддерживаются: MP3, WAV, OGG, M4A, MP4 (максимальный размер: {MAX_FILE_SIZE_MB}MB)</span>
+            <span className="upload-hint">Поддерживаются: MP3, WAV, OGG, M4A, MP4 (большие файлы автоматически разбиваются на части)</span>
           </div>
         )}
       </div>
@@ -736,9 +731,14 @@ function AudioTranscriber() {
                     <button
                       className="btn-view"
                       onClick={() => {
-                        setTranscription(item.text);
-                        setFile({ name: item.filename, size: item.file_size });
-                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                        setViewingTranscription({
+                          text: item.text,
+                          filename: item.filename,
+                          file_size: item.file_size,
+                          created_at: item.created_at,
+                          text_length: item.text_length
+                        });
+                        setShowViewDialog(true);
                       }}
                       title="Просмотреть"
                     >
@@ -848,6 +848,74 @@ function AudioTranscriber() {
                 onClick={() => handleConfirm(true)}
               >
                 OK
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Модальное окно просмотра транскрибации */}
+      {showViewDialog && viewingTranscription && (
+        <div className="confirm-modal-overlay" onClick={() => setShowViewDialog(false)}>
+          <div className="view-transcription-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="view-transcription-header">
+              <h3>📄 {viewingTranscription.filename}</h3>
+              <button 
+                className="close-view-modal"
+                onClick={() => setShowViewDialog(false)}
+                title="Закрыть"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="view-transcription-meta">
+              <span>Размер: {(viewingTranscription.file_size / 1024 / 1024).toFixed(2)} MB</span>
+              <span>Символов: {viewingTranscription.text_length}</span>
+              {viewingTranscription.created_at && (
+                <span>Дата: {new Date(viewingTranscription.created_at).toLocaleString('ru-RU')}</span>
+              )}
+            </div>
+            <div className="view-transcription-content">
+              <textarea
+                className="view-transcription-text"
+                value={viewingTranscription.text}
+                readOnly
+                rows={20}
+              />
+            </div>
+            <div className="view-transcription-actions">
+              <button
+                className="btn-secondary"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(viewingTranscription.text);
+                    addLog('Транскрибация скопирована', 'success');
+                  } catch (err) {
+                    addLog('Ошибка при копировании', 'error');
+                  }
+                }}
+              >
+                📋 Копировать
+              </button>
+              <button
+                className="btn-secondary"
+                onClick={() => {
+                  setTranscription(viewingTranscription.text);
+                  setFile({ 
+                    name: viewingTranscription.filename, 
+                    size: viewingTranscription.file_size 
+                  });
+                  setShowViewDialog(false);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+              >
+                📝 Загрузить в редактор
+              </button>
+              <button
+                className="btn-primary"
+                onClick={() => setShowViewDialog(false)}
+              >
+                Закрыть
               </button>
             </div>
           </div>

@@ -1731,16 +1731,318 @@ async def split_audio_file(file: UploadFile = File(...), chunk_duration: int = 1
             shutil.rmtree(temp_dir, ignore_errors=True)
 
 
+async def transcribe_large_audio_auto_split(file: UploadFile, content: bytes, file_ext: str):
+    """
+    Automatically split large audio file and transcribe each chunk, then combine results.
+    
+    Tries different chunk durations: 30 min, 20 min, 15 min, 10 min
+    Checks that each chunk is <= 9MB before transcribing.
+    """
+    import tempfile
+    import os as os_module
+    import subprocess
+    import shutil
+    import base64
+    import logging
+    import httpx
+    
+    logger = logging.getLogger(__name__)
+    
+    # Create temporary directory for processing
+    temp_dir = tempfile.mkdtemp()
+    input_file = os_module.path.join(temp_dir, f"input{file_ext}")
+    
+    try:
+        # Save uploaded file
+        with open(input_file, 'wb') as f:
+            f.write(content)
+        logger.info(f"Input file saved to: {temp_dir}")
+        
+        # Try different chunk durations: 30 min, 20 min, 15 min, 10 min, 5 min, 3 min
+        durations_to_try = [1800, 1200, 900, 600, 300, 180]  # 30, 20, 15, 10, 5, 3 minutes in seconds
+        max_chunk_size_bytes = 9 * 1024 * 1024  # 9MB limit
+        
+        final_chunks = []
+        final_duration = None
+        
+        for duration in durations_to_try:
+            logger.info(f"Trying to split with duration: {duration} seconds ({duration // 60} minutes)")
+            
+            # Clean up previous chunks if any
+            for old_chunk in os_module.listdir(temp_dir):
+                if old_chunk.startswith('chunk_') and old_chunk.endswith(file_ext):
+                    os_module.remove(os_module.path.join(temp_dir, old_chunk))
+            
+            output_pattern = os_module.path.join(temp_dir, f"chunk_%03d{file_ext}")
+            
+            # Use ffmpeg to split the file
+            cmd = [
+                'ffmpeg',
+                '-i', input_file,
+                '-f', 'segment',
+                '-segment_time', str(duration),
+                '-c', 'copy',
+                '-reset_timestamps', '1',
+                '-avoid_negative_ts', 'make_zero',
+                output_pattern
+            ]
+            
+            result = subprocess.run(
+                cmd,
+                capture_output=True,
+                text=True,
+                timeout=300
+            )
+            
+            if result.returncode != 0:
+                logger.error(f"FFmpeg stderr: {result.stderr}")
+                logger.error(f"FFmpeg stdout: {result.stdout}")
+                raise HTTPException(
+                    status_code=500,
+                    detail=f"FFmpeg error: {result.stderr[:500]}"
+                )
+            
+            # Find all created chunks
+            chunk_files = []
+            chunk_index = 0
+            while True:
+                chunk_file = os_module.path.join(temp_dir, f"chunk_{chunk_index:03d}{file_ext}")
+                if os_module.path.exists(chunk_file):
+                    chunk_files.append(chunk_file)
+                    chunk_index += 1
+                else:
+                    break
+            
+            if not chunk_files:
+                raise HTTPException(
+                    status_code=500,
+                    detail="No chunks were created"
+                )
+            
+            # Check sizes of all chunks
+            chunks_data = []
+            has_oversized_chunks = False
+            
+            for idx, chunk_file in enumerate(chunk_files):
+                with open(chunk_file, 'rb') as f:
+                    chunk_content = f.read()
+                    chunk_size_mb = len(chunk_content) / 1024 / 1024
+                    
+                    # Check if chunk exceeds 9MB limit
+                    if len(chunk_content) > max_chunk_size_bytes:
+                        has_oversized_chunks = True
+                        logger.warning(f"Chunk {idx + 1} exceeds 9MB limit: {chunk_size_mb:.2f} MB")
+                        # Don't break - continue checking other chunks, but mark that we have oversized chunks
+                        # We'll only add chunks that are <= 9MB
+                        continue
+                    
+                    chunks_data.append({
+                        "index": idx + 1,
+                        "file_path": chunk_file,
+                        "size": len(chunk_content),
+                        "size_mb": chunk_size_mb
+                    })
+            
+            # If no oversized chunks, use this result
+            if not has_oversized_chunks and chunks_data:
+                logger.info(f"All chunks are under 9MB with duration {duration}s ({duration // 60} min). Using this split.")
+                final_chunks = chunks_data
+                final_duration = duration
+                break
+            elif chunks_data:
+                # We have some valid chunks, but some are oversized
+                # If this is the last duration, use what we have
+                if duration == durations_to_try[-1]:
+                    logger.warning(f"Even with smallest duration ({duration // 60} min), some chunks exceed 9MB. Using {len(chunks_data)} valid chunks.")
+                    final_chunks = chunks_data
+                    final_duration = duration
+                    break
+                else:
+                    # Try next smaller duration
+                    logger.info(f"Some chunks exceed 9MB with duration {duration}s ({duration // 60} min). Trying smaller duration...")
+            else:
+                # No valid chunks at all with this duration
+                if duration == durations_to_try[-1]:
+                    # Last duration and no valid chunks - this is a problem
+                    logger.error(f"Even with smallest duration ({duration // 60} min), no chunks are under 9MB.")
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"Не удалось разбить файл на части размером менее 9MB. Даже при длительности {duration // 60} минут части слишком большие. Попробуйте сжать аудио файл или использовать более короткую запись."
+                    )
+                else:
+                    logger.info(f"No valid chunks with duration {duration}s ({duration // 60} min). Trying smaller duration...")
+        
+        if not final_chunks:
+            raise HTTPException(
+                status_code=500,
+                detail="Не удалось создать валидные части файла. Возможно, файл слишком большой или имеет очень высокий битрейт. Попробуйте сжать аудио файл."
+            )
+        
+        logger.info(f"Split file into {len(final_chunks)} chunks with duration {final_duration // 60} minutes")
+        
+        # Now transcribe each chunk
+        api_key = os_module.getenv("POLZA_AI_API_KEY", "")
+        if not api_key:
+            raise HTTPException(status_code=500, detail="Polza.AI API key not configured")
+        
+        # Determine MIME type
+        mime_types = {
+            '.mp3': 'audio/mpeg',
+            '.wav': 'audio/wav',
+            '.ogg': 'audio/ogg',
+            '.m4a': 'audio/m4a',
+            '.webm': 'audio/webm',
+            '.mp4': 'video/mp4',
+            '.mpeg': 'audio/mpeg',
+            '.mpga': 'audio/mpeg',
+        }
+        mime_type = mime_types.get(file_ext, 'audio/mpeg')
+        
+        all_transcriptions = []
+        all_segments = []
+        total_duration = 0
+        
+        timeout = httpx.Timeout(300.0, connect=30.0, read=300.0, write=300.0, pool=30.0)
+        async with httpx.AsyncClient(timeout=timeout, limits=httpx.Limits(max_keepalive_connections=5, max_connections=10)) as client:
+            for chunk_info in final_chunks:
+                chunk_index = chunk_info["index"]
+                chunk_file = chunk_info["file_path"]
+                logger.info(f"Transcribing chunk {chunk_index}/{len(final_chunks)} ({chunk_info['size_mb']:.2f} MB)...")
+                
+                # Read chunk content
+                with open(chunk_file, 'rb') as f:
+                    chunk_content = f.read()
+                
+                # Prepare for transcription
+                base64_chunk = base64.b64encode(chunk_content).decode('utf-8')
+                chunk_data_uri = f"data:{mime_type};base64,{base64_chunk}"
+                
+                payload = {
+                    "model": "whisper-1",
+                    "file": chunk_data_uri,
+                    "language": "ru",
+                }
+                
+                # Transcribe chunk
+                max_retries = 3
+                retry_delay = 2.0
+                response = None
+                
+                for attempt in range(max_retries):
+                    try:
+                        response = await client.post(
+                            "https://api.polza.ai/api/v1/audio/transcriptions",
+                            headers={
+                                "Authorization": f"Bearer {api_key}",
+                                "Content-Type": "application/json",
+                            },
+                            json=payload,
+                        )
+                        break
+                    except (httpx.ReadError, httpx.ConnectError, httpx.NetworkError) as e:
+                        if attempt < max_retries - 1:
+                            logger.warning(f"Network error on chunk {chunk_index}, attempt {attempt + 1}: {str(e)}. Retrying...")
+                            import asyncio
+                            await asyncio.sleep(retry_delay)
+                            retry_delay *= 2
+                        else:
+                            raise HTTPException(
+                                status_code=503,
+                                detail=f"Не удалось транскрибировать часть {chunk_index} после {max_retries} попыток"
+                            )
+                    except httpx.TimeoutException:
+                        raise HTTPException(
+                            status_code=504,
+                            detail=f"Таймаут при транскрибации части {chunk_index}"
+                        )
+                    except httpx.HTTPStatusError as e:
+                        logger.error(f"HTTP error for chunk {chunk_index}: {e.response.status_code}, {e.response.text}")
+                        try:
+                            error_json = e.response.json()
+                            error_message = error_json.get("error", {}).get("message", e.response.text)
+                            raise HTTPException(
+                                status_code=e.response.status_code,
+                                detail=f"Ошибка при транскрибации части {chunk_index}: {error_message}"
+                            )
+                        except:
+                            raise HTTPException(
+                                status_code=e.response.status_code,
+                                detail=f"Ошибка при транскрибации части {chunk_index}: {e.response.text}"
+                            )
+                
+                if response is None or response.status_code not in (200, 201):
+                    raise HTTPException(
+                        status_code=500,
+                        detail=f"Не удалось транскрибировать часть {chunk_index}"
+                    )
+                
+                result = response.json()
+                chunk_text = result.get("text", "")
+                
+                if chunk_text:
+                    all_transcriptions.append(chunk_text)
+                    # Adjust segment timestamps if available
+                    segments = result.get("segments", [])
+                    if segments:
+                        # Adjust timestamps based on chunk position
+                        chunk_offset = (chunk_index - 1) * final_duration
+                        for segment in segments:
+                            if "start" in segment:
+                                segment["start"] += chunk_offset
+                            if "end" in segment:
+                                segment["end"] += chunk_offset
+                        all_segments.extend(segments)
+                    
+                    if result.get("duration"):
+                        total_duration += result.get("duration", 0)
+                    
+                    logger.info(f"Chunk {chunk_index}/{len(final_chunks)} transcribed successfully ({len(chunk_text)} chars)")
+                else:
+                    logger.warning(f"Chunk {chunk_index} returned empty transcription")
+        
+        # Combine all transcriptions
+        combined_text = "\n\n".join(all_transcriptions)
+        logger.info(f"All chunks transcribed. Total length: {len(combined_text)} characters, {len(final_chunks)} chunks")
+        
+        return {
+            "transcription": combined_text,
+            "language": "ru",
+            "duration": total_duration if total_duration > 0 else None,
+            "segments": all_segments if all_segments else [],
+            "chunks_count": len(final_chunks),
+            "chunk_duration_minutes": final_duration // 60,
+            "auto_split": True
+        }
+    
+    except subprocess.TimeoutExpired:
+        logger.error("FFmpeg operation timed out")
+        raise HTTPException(status_code=504, detail="Операция разбиения файла превысила время ожидания")
+    except HTTPException:
+        raise
+    except Exception as e:
+        import traceback
+        error_trace = traceback.format_exc()
+        logger.error(f"Error in auto-split transcription: {str(e)}\n{error_trace}")
+        raise HTTPException(status_code=500, detail=f"Ошибка при автоматическом разбиении и транскрибации: {str(e)}")
+    finally:
+        # Cleanup
+        if os_module.path.exists(temp_dir):
+            shutil.rmtree(temp_dir, ignore_errors=True)
+
+
 @app.post("/api/v1/transcribe")
 async def transcribe_audio(file: UploadFile = File(...)):
     """
     Transcribe audio file using Whisper API via Polza.AI
     
     Supported formats: MP3, WAV, OGG, M4A, WEBM, MP4
-    Maximum file size: 9MB for whole files, 8MB per chunk
+    Files larger than 9MB are automatically split into chunks (30, 20, 15, or 10 minutes)
     """
     import base64
     import os as os_module
+    import logging
+    
+    logger = logging.getLogger(__name__)
     
     # Validate file type
     allowed_extensions = {'.mp3', '.wav', '.ogg', '.m4a', '.webm', '.mp4', '.mpeg', '.mpga'}
@@ -1787,27 +2089,36 @@ async def transcribe_audio(file: UploadFile = File(...)):
             detail="Файл пустой или не может быть прочитан"
         )
     
+    # Initialize logger
+    import logging
+    logger = logging.getLogger(__name__)
+    
     # Check file size 
     # Polza.AI имеет ограничение на размер файлов
-    # Для целых файлов: до 15MB (с учетом base64 ~20MB data URI)
+    # Для целых файлов: до 9MB (с учетом base64 ~12MB data URI)
     # Для частей (chunks): до 8MB (с учетом base64 ~11MB data URI)
     file_size_mb = len(content) / 1024 / 1024
     
     # Check if this is a chunk (filename contains "chunk" or "part")
     is_chunk = file.filename and ('chunk' in file.filename.lower() or 'part' in file.filename.lower())
-    # Устанавливаем лимит: 9MB для целых файлов, 8MB для частей
-    max_size_mb = 8 if is_chunk else 9
     
-    if len(content) > max_size_mb * 1024 * 1024:
+    # Если файл больше 9MB и это не часть, автоматически разбиваем на части
+    max_size_mb = 9
+    max_size_bytes = max_size_mb * 1024 * 1024
+    
+    if len(content) > max_size_bytes and not is_chunk:
+        # Автоматическое разбиение на части
+        logger.info(f"File is too large ({file_size_mb:.2f} MB), will split into chunks automatically")
+        return await transcribe_large_audio_auto_split(file, content, file_ext)
+    
+    # Если это часть и она слишком большая
+    if is_chunk and len(content) > max_size_bytes:
         raise HTTPException(
             status_code=400, 
-            detail=f"Файл слишком большой ({file_size_mb:.1f} MB). Максимум: {max_size_mb}MB. {'Попробуйте уменьшить длительность части при разделении.' if is_chunk else 'Попробуйте сжать аудио или использовать разбиение на части.'}"
+            detail=f"Часть файла слишком большая ({file_size_mb:.1f} MB). Максимум: {max_size_mb}MB. Попробуйте уменьшить длительность части при разделении."
         )
     
     try:
-        import logging
-        logger = logging.getLogger(__name__)
-        
         # Log file info for debugging
         logger.info(f"Transcribe request - filename: {file.filename}, size: {len(content)} bytes, extension: {file_ext}")
         
@@ -1995,7 +2306,261 @@ async def transcribe_audio(file: UploadFile = File(...)):
         import traceback
         error_trace = traceback.format_exc()
         logger.error(f"Transcription error: {str(e)}\n{error_trace}")
-        raise HTTPException(status_code=500, detail=f"Transcription error: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Error transcribing audio: {str(e)}")
+
+
+@app.post("/api/v1/transcribe/video")
+async def transcribe_video(file: UploadFile = File(...)):
+    """
+    Transcribe video file by extracting audio first, then transcribing using Whisper API via Polza.AI
+    
+    Supported video formats: MP4, WEBM, AVI, MOV, MKV
+    No limit on video file size - size check is performed on extracted audio (max 9MB)
+    """
+    import tempfile
+    import os as os_module
+    import subprocess
+    import shutil
+    import base64
+    
+    # Validate file type - only video formats
+    video_extensions = {'.mp4', '.webm', '.avi', '.mov', '.mkv', '.m4v', '.flv', '.wmv'}
+    file_ext = os_module.path.splitext(file.filename)[1].lower() if file.filename else ''
+    
+    # If no extension in filename, try to detect from content type
+    if not file_ext and hasattr(file, 'content_type') and file.content_type:
+        content_type_map = {
+            'video/mp4': '.mp4',
+            'video/webm': '.webm',
+            'video/quicktime': '.mov',
+            'video/x-msvideo': '.avi',
+            'video/x-matroska': '.mkv',
+        }
+        file_ext = content_type_map.get(file.content_type, '')
+    
+    if file_ext not in video_extensions:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported video format: {file_ext or 'unknown'}. Allowed: {', '.join(video_extensions)}. Filename: {file.filename}"
+        )
+    
+    # Read file content
+    content = await file.read()
+    
+    if not content or len(content) == 0:
+        raise HTTPException(
+            status_code=400,
+            detail="Файл пустой или не может быть прочитан"
+        )
+    
+    # No size limit on video file - we'll check extracted audio size instead
+    file_size_mb = len(content) / 1024 / 1024
+    logger.info(f"Video file size: {file_size_mb:.2f} MB (no limit on video, will check extracted audio)")
+    
+    # Create temporary directory for processing
+    temp_dir = tempfile.mkdtemp()
+    input_video = os_module.path.join(temp_dir, f"input{file_ext}")
+    output_audio = os_module.path.join(temp_dir, "extracted_audio.mp3")
+    
+    try:
+        logger.info(f"Video transcription request - filename: {file.filename}, size: {len(content)} bytes, extension: {file_ext}")
+        
+        # Save uploaded video file
+        with open(input_video, 'wb') as f:
+            f.write(content)
+        logger.info(f"Video file saved to: {input_video}")
+        
+        # Extract audio from video using ffmpeg
+        logger.info("Extracting audio from video...")
+        cmd = [
+            'ffmpeg',
+            '-i', input_video,
+            '-vn',  # No video
+            '-acodec', 'libmp3lame',  # MP3 codec
+            '-ar', '44100',  # Sample rate
+            '-ac', '2',  # Stereo
+            '-b:a', '192k',  # Audio bitrate
+            '-y',  # Overwrite output file
+            output_audio
+        ]
+        
+        result = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            timeout=300  # 5 minutes timeout
+        )
+        
+        if result.returncode != 0:
+            logger.error(f"FFmpeg stderr: {result.stderr}")
+            logger.error(f"FFmpeg stdout: {result.stdout}")
+            raise HTTPException(
+                status_code=500,
+                detail=f"Ошибка при извлечении аудио из видео: {result.stderr[:500]}"
+            )
+        
+        if not os_module.path.exists(output_audio):
+            raise HTTPException(
+                status_code=500,
+                detail="Не удалось извлечь аудио из видео"
+            )
+        
+        # Read extracted audio
+        with open(output_audio, 'rb') as f:
+            audio_content = f.read()
+        
+        audio_size_mb = len(audio_content) / 1024 / 1024
+        logger.info(f"Audio extracted successfully: {audio_size_mb:.2f} MB")
+        
+        # Check if extracted audio is too large
+        if len(audio_content) > 9 * 1024 * 1024:  # 9MB limit for transcription
+            raise HTTPException(
+                status_code=400,
+                detail=f"Извлеченное аудио слишком большое ({audio_size_mb:.1f} MB). Максимум: 9MB. Попробуйте сжать видео или использовать более короткое видео."
+            )
+        
+        # Now transcribe the extracted audio using the existing transcription logic
+        # Get API key
+        api_key = os_module.getenv("POLZA_AI_API_KEY", "")
+        
+        if not api_key:
+            logger.error("POLZA_AI_API_KEY not configured")
+            raise HTTPException(status_code=500, detail="Polza.AI API key not configured")
+        
+        # Prepare audio for transcription
+        base64_audio = base64.b64encode(audio_content).decode('utf-8')
+        audio_data_uri = f"data:audio/mpeg;base64,{base64_audio}"
+        
+        data_uri_size_mb = len(audio_data_uri) / 1024 / 1024
+        logger.info(f"Audio data URI size: {data_uri_size_mb:.2f} MB")
+        
+        if len(audio_data_uri) > 20 * 1024 * 1024:  # 20MB limit for data URI
+            raise HTTPException(
+                status_code=400,
+                detail=f"Извлеченное аудио слишком большое для отправки ({data_uri_size_mb:.2f} MB). Максимум: 20MB."
+            )
+        
+        # Prepare request payload
+        payload = {
+            "model": "whisper-1",
+            "file": audio_data_uri,
+            "language": "ru",
+        }
+        
+        logger.info("Sending audio to transcription API...")
+        
+        # Call Whisper API
+        timeout = httpx.Timeout(300.0, connect=30.0, read=300.0, write=300.0, pool=30.0)
+        async with httpx.AsyncClient(timeout=timeout, limits=httpx.Limits(max_keepalive_connections=5, max_connections=10)) as client:
+            max_retries = 3
+            retry_delay = 2.0
+            
+            response = None
+            for attempt in range(max_retries):
+                try:
+                    logger.info(f"Transcription API request (attempt {attempt + 1}/{max_retries})")
+                    
+                    response = await client.post(
+                        "https://api.polza.ai/api/v1/audio/transcriptions",
+                        headers={
+                            "Authorization": f"Bearer {api_key}",
+                            "Content-Type": "application/json",
+                        },
+                        json=payload,
+                    )
+                    logger.info(f"Transcription API response status: {response.status_code}")
+                    break
+                except (httpx.ReadError, httpx.ConnectError, httpx.NetworkError) as e:
+                    if attempt < max_retries - 1:
+                        logger.warning(f"Network error on attempt {attempt + 1}: {str(e)}. Retrying in {retry_delay}s...")
+                        import asyncio
+                        await asyncio.sleep(retry_delay)
+                        retry_delay *= 2
+                    else:
+                        logger.error(f"Network error after {max_retries} attempts: {str(e)}")
+                        raise HTTPException(
+                            status_code=503,
+                            detail=f"Не удалось подключиться к API транскрипции после {max_retries} попыток."
+                        )
+                except httpx.TimeoutException as e:
+                    logger.error(f"Timeout error: {str(e)}")
+                    raise HTTPException(
+                        status_code=504,
+                        detail=f"Таймаут при запросе к API транскрипции. Видео может быть слишком большим."
+                    )
+                except httpx.HTTPStatusError as e:
+                    logger.error(f"HTTP error: {e.response.status_code}, {e.response.text}")
+                    try:
+                        error_json = e.response.json()
+                        error_message = error_json.get("error", {}).get("message", e.response.text)
+                        raise HTTPException(
+                            status_code=e.response.status_code,
+                            detail=f"Transcription API error: {error_message}"
+                        )
+                    except:
+                        raise HTTPException(
+                            status_code=e.response.status_code,
+                            detail=f"Transcription API HTTP error: {e.response.text}"
+                        )
+            
+            if response is None:
+                raise HTTPException(
+                    status_code=500,
+                    detail="Не удалось получить ответ от API транскрипции"
+                )
+            
+            if response.status_code not in (200, 201):
+                error_detail = response.text
+                logger.error(f"API error response: {error_detail}")
+                try:
+                    error_json = response.json()
+                    error_message = error_json.get("error", {}).get("message", error_detail)
+                    raise HTTPException(
+                        status_code=response.status_code,
+                        detail=f"Transcription API error: {error_message}"
+                    )
+                except:
+                    raise HTTPException(
+                        status_code=response.status_code,
+                        detail=f"Transcription API error: {error_detail}"
+                    )
+            
+            result = response.json()
+            transcription_text = result.get("text", "")
+            
+            if not transcription_text:
+                logger.warning(f"Empty transcription text in response: {result}")
+                raise HTTPException(
+                    status_code=500,
+                    detail="Transcription API returned empty text"
+                )
+            
+            logger.info(f"Video transcription completed successfully: {len(transcription_text)} characters")
+            
+            return {
+                "transcription": transcription_text,
+                "language": result.get("language", "ru"),
+                "duration": result.get("duration"),
+                "segments": result.get("segments", []),
+                "usage": result.get("usage", {}),
+                "video_filename": file.filename,
+                "audio_extracted": True,
+            }
+    
+    except subprocess.TimeoutExpired:
+        logger.error("FFmpeg operation timed out")
+        raise HTTPException(status_code=504, detail="Операция извлечения аудио превысила время ожидания")
+    except HTTPException:
+        raise
+    except Exception as e:
+        import traceback
+        error_trace = traceback.format_exc()
+        logger.error(f"Error transcribing video: {str(e)}\n{error_trace}")
+        raise HTTPException(status_code=500, detail=f"Ошибка при транскрибации видео: {str(e)}")
+    finally:
+        # Cleanup temporary files
+        if os_module.path.exists(temp_dir):
+            shutil.rmtree(temp_dir, ignore_errors=True)
 
 
 # Transcription storage endpoints
