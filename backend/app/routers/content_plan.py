@@ -77,13 +77,13 @@ async def update_content_plan_post_by_id(post_id: str, post_data: ContentPlanPos
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Content plan post with id {post_id} not found"
             )
-        
+
         # Always update parent_post_id if it's in the request (can be None to remove connection)
         # Check if parent_post_id was provided in the request body
         request_data = post_data.model_dump(exclude_unset=True) if hasattr(post_data, 'model_dump') else post_data.dict(exclude_unset=True)
         update_parent = 'parent_post_id' in request_data
         parent_post_id_value = post_data.parent_post_id if update_parent else None
-        
+
         post = await update_content_plan_post(
             post_id=post_id,
             title=post_data.title,
@@ -156,5 +156,3 @@ async def create_expert_content_plan_post(expert_id: str, post_data: ContentPlan
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to create content plan post: {str(e)}"
         )
-
-

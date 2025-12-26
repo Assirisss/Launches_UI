@@ -51,10 +51,10 @@ try:
     # Add project root to path
     if str(backend_path) not in sys.path:
         sys.path.insert(0, str(backend_path))
-    
+
     # Check if asyncpg is available first
     import asyncpg
-    
+
     # Import using backend.app path
     from backend.app.routers.experts import router as experts_router
     from backend.app.services.expert_service import init_database, close_pool
@@ -73,10 +73,10 @@ try:
     # Import offers router and service
     if str(backend_path) not in sys.path:
         sys.path.insert(0, str(backend_path))
-    
+
     # Check if asyncpg is available (already checked above, but for clarity)
     import asyncpg
-    
+
     from backend.app.routers.offers import router as offers_router
     from backend.app.services.offer_service import init_offers_table
     OFFERS_AVAILABLE = True
@@ -94,10 +94,10 @@ try:
     # Import content plan router and service
     if str(backend_path) not in sys.path:
         sys.path.insert(0, str(backend_path))
-    
+
     # Check if asyncpg is available (already checked above, but for clarity)
     import asyncpg
-    
+
     from backend.app.routers.content_plan import router as content_plan_router
     from backend.app.services.content_plan_service import init_content_plan_table
     CONTENT_PLAN_AVAILABLE = True
@@ -195,7 +195,7 @@ if CONTENT_PLAN_AVAILABLE and init_content_plan_table:
 try:
     if str(backend_path) not in sys.path:
         sys.path.insert(0, str(backend_path))
-    
+
     from backend.app.routers.grammar import router as grammar_router
     GRAMMAR_AVAILABLE = True
     logger.info("Grammar router loaded successfully")
@@ -214,6 +214,32 @@ if GRAMMAR_AVAILABLE and grammar_router:
     # Include grammar router
     app.include_router(grammar_router, prefix="/api/v1")
     logger.info("Grammar router registered at /api/v1/grammar")
+
+# Import transcription router with WebSocket support
+TRANSCRIPTION_AVAILABLE = False
+transcription_router = None
+try:
+    if str(backend_path) not in sys.path:
+        sys.path.insert(0, str(backend_path))
+
+    from backend.app.routers.transcription import router as transcription_router
+    TRANSCRIPTION_AVAILABLE = True
+    logger.info("Transcription router loaded successfully")
+except ImportError as e:
+    logger.warning(f"Transcription router not available (ImportError): {e}")
+    TRANSCRIPTION_AVAILABLE = False
+    transcription_router = None
+except Exception as e:
+    logger.error(f"Error loading transcription router: {e}")
+    import traceback
+    traceback.print_exc()
+    TRANSCRIPTION_AVAILABLE = False
+    transcription_router = None
+
+if TRANSCRIPTION_AVAILABLE and transcription_router:
+    # Include transcription router with WebSocket support
+    app.include_router(transcription_router, prefix="/api/v1")
+    logger.info("Transcription router registered at /api/v1/transcription")
 
 # URL LightRAG сервиса (из переменной окружения или по умолчанию)
 LIGHTRAG_URL = os.getenv("LIGHTRAG_URL", "http://lightrag:9621")
@@ -260,23 +286,23 @@ def get_llm_service() -> LLMService:
 def extract_text_from_pdf(file_content: bytes) -> str:
     """
     Extract text from PDF file
-    
+
     Args:
         file_content: PDF file content as bytes
-        
+
     Returns:
         Extracted text from PDF
     """
     try:
         pdf_file = io.BytesIO(file_content)
         reader = PdfReader(pdf_file)
-        
+
         text_parts = []
         for page in reader.pages:
             text = page.extract_text()
             if text:
                 text_parts.append(text)
-        
+
         return "\n\n".join(text_parts)
     except Exception as e:
         raise ValueError(f"Failed to extract text from PDF: {str(e)}")
@@ -285,16 +311,16 @@ def extract_text_from_pdf(file_content: bytes) -> str:
 def extract_text_from_file(file_content: bytes, filename: str) -> str:
     """
     Extract text from file based on file extension
-    
+
     Args:
         file_content: File content as bytes
         filename: Original filename
-        
+
     Returns:
         Extracted text
     """
     filename_lower = filename.lower()
-    
+
     if filename_lower.endswith('.pdf'):
         return extract_text_from_pdf(file_content)
     elif filename_lower.endswith(('.txt', '.md', '.text')):
@@ -336,7 +362,7 @@ async def health():
             lightrag_status = "healthy" if response.status_code == 200 else "unhealthy"
     except Exception as e:
         lightrag_status = f"error: {str(e)}"
-    
+
     # Check PostgreSQL connection if experts module is available
     postgres_status = "not_configured"
     if EXPERTS_AVAILABLE:
@@ -348,7 +374,7 @@ async def health():
             postgres_status = "connected"
         except Exception as e:
             postgres_status = f"error: {str(e)}"
-    
+
     return {
         "status": "healthy",
         "lightrag": lightrag_status,
@@ -394,7 +420,7 @@ class BookSearchRequest(BaseModel):
 async def upload_book(request: BookUploadRequest):
     """
     Upload a book to Qdrant
-    
+
     Processes the book by:
     1. Splitting into chunks (1024 tokens, 50 overlap)
     2. Generating embeddings via Polza.AI
@@ -403,12 +429,12 @@ async def upload_book(request: BookUploadRequest):
     try:
         # Generate book ID
         book_id = str(uuid.uuid4())
-        
+
         # Get services
         chunking = get_chunking_service()
         embedding = get_embedding_service()
         qdrant = get_qdrant_service()
-        
+
         # Split into chunks
         chunks = chunking.chunk_text(
             text=request.content,
@@ -416,20 +442,20 @@ async def upload_book(request: BookUploadRequest):
             book_title=request.title,
             metadata=request.metadata,
         )
-        
+
         if not chunks:
             raise HTTPException(status_code=400, detail="No chunks generated from text")
-        
+
         # Generate embeddings for all chunks
         texts = [chunk.text for chunk in chunks]
         embeddings = await embedding.get_embeddings(texts)
-        
+
         if len(embeddings) != len(chunks):
             raise HTTPException(status_code=500, detail="Embedding generation failed")
-        
+
         # Insert into Qdrant
         inserted_ids = qdrant.insert_chunks(chunks, embeddings)
-        
+
         return {
             "book_id": book_id,
             "title": request.title,
@@ -451,7 +477,7 @@ async def upload_book_file(
 ):
     """
     Upload a book from file to Qdrant
-    
+
     Supports:
     - PDF files (.pdf)
     - Text files (.txt, .md, .text)
@@ -460,16 +486,16 @@ async def upload_book_file(
     try:
         # Read file content
         content = await file.read()
-        
+
         # Extract text based on file type
         text_content = extract_text_from_file(content, file.filename or "")
-        
+
         if not text_content or not text_content.strip():
             raise HTTPException(status_code=400, detail="File appears to be empty or contains no extractable text")
-        
+
         # Use filename as title if not provided
         book_title = title or (file.filename.rsplit('.', 1)[0] if file.filename else "Untitled")
-        
+
         # Parse metadata if provided
         import json
         book_metadata = {}
@@ -478,18 +504,18 @@ async def upload_book_file(
                 book_metadata = json.loads(metadata)
             except json.JSONDecodeError:
                 pass
-        
+
         # Add file metadata
         book_metadata["original_filename"] = file.filename
         book_metadata["file_type"] = file.filename.rsplit('.', 1)[-1].lower() if file.filename else "unknown"
-        
+
         # Create upload request
         request = BookUploadRequest(
             title=book_title,
             content=text_content,
             metadata=book_metadata,
         )
-        
+
         return await upload_book(request)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
@@ -501,27 +527,27 @@ async def upload_book_file(
 async def search_books(request: BookSearchRequest):
     """
     Search for similar content in books
-    
+
     Uses vector similarity search in Qdrant
     """
     try:
         # Get services
         embedding = get_embedding_service()
         qdrant = get_qdrant_service()
-        
+
         # Generate embedding for query
         query_embedding = await embedding.get_embedding(request.query)
-        
+
         if not query_embedding:
             raise HTTPException(status_code=500, detail="Failed to generate query embedding")
-        
+
         # Search in Qdrant
         results = qdrant.search(
             query_vector=query_embedding,
             limit=request.limit,
             book_id=request.book_id,
         )
-        
+
         return results
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error searching books: {str(e)}")
@@ -562,7 +588,7 @@ async def qdrant_status():
     """Check Qdrant connection status"""
     import logging
     logger = logging.getLogger(__name__)
-    
+
     try:
         logger.info("Checking Qdrant connection status...")
         qdrant = get_qdrant_service()
@@ -579,7 +605,7 @@ async def qdrant_status():
 async def list_books(collection_name: Optional[str] = None):
     """
     Get list of all books in Qdrant
-    
+
     Returns list of books with:
     - book_id: Unique book identifier
     - book_title: Book title
@@ -588,18 +614,18 @@ async def list_books(collection_name: Optional[str] = None):
     import logging
     import asyncio
     logger = logging.getLogger(__name__)
-    
+
     try:
         logger.info(f"[list_books] Request received, collection_name: {collection_name}")
         qdrant = get_qdrant_service()
         logger.info(f"[list_books] Qdrant service obtained, calling get_books...")
-        
+
         # Run in executor to prevent blocking
         import concurrent.futures
         loop = asyncio.get_event_loop()
         with concurrent.futures.ThreadPoolExecutor() as executor:
             books = await loop.run_in_executor(executor, qdrant.get_books, collection_name)
-        
+
         logger.info(f"[list_books] get_books completed, returning {len(books)} books")
         return {"books": books}
     except Exception as e:
@@ -625,33 +651,33 @@ async def delete_collection(collection_name: str):
 async def delete_book(book_id: str, collection_name: Optional[str] = None):
     """
     Delete a book and all its chunks from Qdrant
-    
+
     Args:
         book_id: Book ID to delete
         collection_name: Optional collection name (default: books_posts)
-    
+
     Returns:
         Success message with number of deleted chunks
     """
     import logging
     logger = logging.getLogger(__name__)
-    
+
     try:
         logger.info(f"[delete_book] Request received, book_id: {book_id}, collection_name: {collection_name}")
         qdrant = get_qdrant_service()
-        
+
         # Run in executor to prevent blocking
         import concurrent.futures
         import asyncio
         loop = asyncio.get_event_loop()
         with concurrent.futures.ThreadPoolExecutor() as executor:
             deleted_count = await loop.run_in_executor(
-                executor, 
-                qdrant.delete_book_by_id, 
-                book_id, 
+                executor,
+                qdrant.delete_book_by_id,
+                book_id,
                 collection_name
             )
-        
+
         logger.info(f"[delete_book] Book {book_id} deleted, chunks removed: {deleted_count}")
         return {
             "message": f"Book {book_id} deleted successfully",
@@ -676,7 +702,7 @@ async def proxy_lightrag_api_v1(request: Request, path: str):
     # Если path пустой, это корневой запрос - перенаправляем на /webui
     if not path or path == "":
         path = "webui/"
-    
+
     async with httpx.AsyncClient(timeout=120.0, follow_redirects=True) as client:
         try:
             target_url = f"{LIGHTRAG_URL}/{path}"
@@ -689,16 +715,16 @@ async def proxy_lightrag_api_v1(request: Request, path: str):
                 content=body,
                 headers={k: v for k, v in request.headers.items() if k.lower() not in ["host", "content-length", "connection"]},
             )
-            
+
             # Prepare response headers
             response_headers = dict(response.headers)
             response_headers.pop("content-encoding", None)
             response_headers.pop("transfer-encoding", None)
             response_headers.pop("connection", None)
-            
+
             # Получаем правильный Content-Type из ответа LightRAG
             content_type = response.headers.get("content-type", "application/octet-stream")
-            
+
             # Убеждаемся, что для .js файлов Content-Type правильный
             if path.endswith('.js') or path.endswith('.mjs'):
                 content_type = "application/javascript"
@@ -706,10 +732,10 @@ async def proxy_lightrag_api_v1(request: Request, path: str):
                 content_type = "text/css"
             elif path.endswith('.json'):
                 content_type = "application/json"
-            
+
             # Устанавливаем Content-Type в заголовках явно
             response_headers["content-type"] = content_type
-            
+
             return StreamingResponse(
                 iter([response.content]),
                 status_code=response.status_code,
@@ -735,23 +761,23 @@ async def proxy_webui(request: Request, path: str = ""):
                 target_url = f"{LIGHTRAG_URL}/webui/"
             else:
                 target_url = f"{LIGHTRAG_URL}/webui/{path}"
-            
+
             response = await client.request(
                 method=request.method,
                 url=target_url,
                 params=dict(request.query_params),
                 headers={k: v for k, v in request.headers.items() if k.lower() not in ["host", "content-length", "connection"]},
             )
-            
+
             # Prepare response headers - сохраняем оригинальный Content-Type
             response_headers = dict(response.headers)
             response_headers.pop("content-encoding", None)
             response_headers.pop("transfer-encoding", None)
             response_headers.pop("connection", None)
-            
+
             # Получаем правильный Content-Type из ответа LightRAG
             content_type = response.headers.get("content-type", "application/octet-stream")
-            
+
             # Убеждаемся, что для .js файлов Content-Type правильный
             if path.endswith('.js'):
                 content_type = "application/javascript"
@@ -761,10 +787,10 @@ async def proxy_webui(request: Request, path: str = ""):
                 content_type = "text/css"
             elif path.endswith('.json'):
                 content_type = "application/json"
-            
+
             # Устанавливаем Content-Type в заголовках явно
             response_headers["content-type"] = content_type
-            
+
             return StreamingResponse(
                 iter([response.content]),
                 status_code=response.status_code,
@@ -893,14 +919,14 @@ class PostRegenerateRequest(BaseModel):
 async def generate_post(request: PostGenerateRequest):
     """
     Generate a Telegram post based on topic using LightRAG and LLM
-    
+
     Process:
     1. Search for expert information in LightRAG
     2. Generate post using LLM with retrieved context
     3. Format and limit to 1024 characters
     """
     logs = []
-    
+
     def add_log(message: str, log_type: str = "info"):
         """Add log entry"""
         timestamp = datetime.now().strftime("%H:%M:%S")
@@ -911,24 +937,24 @@ async def generate_post(request: PostGenerateRequest):
         }
         logs.append(log_entry)
         logging.info(f"[{timestamp}] [{log_type.upper()}] {message}")
-    
+
     try:
         add_log(f"Начало генерации поста для темы: '{request.topic}'", "info")
         if request.meaning:
             add_log(f"Смысл поста: '{request.meaning}'", "info")
         if request.model:
             add_log(f"Выбранная модель: {request.model}", "info")
-        
+
         # Step 1: Search for writing techniques in books library (if enabled)
         books_context_parts = []
         use_books = request.use_books_library if request.use_books_library is not None else True
-        
+
         if use_books:
             add_log("Поиск техник написания постов в библиотеке книг...", "info")
             try:
                 embedding = get_embedding_service()
                 qdrant = get_qdrant_service()
-                
+
                 # Check if collection exists
                 try:
                     collections = qdrant.get_collections()
@@ -956,18 +982,18 @@ async def generate_post(request: PostGenerateRequest):
                 except Exception as e:
                     add_log(f"Ошибка при проверке коллекций: {str(e)}", "error")
                     collection_name = "books_posts"  # Try default anyway
-                
+
                 if collection_name:
                     # Create search query - combine topic and meaning if available
                     search_query = request.topic
                     if request.meaning and request.meaning.strip():
                         search_query = f"{request.topic}. {request.meaning}"
-                    
+
                     add_log(f"Поисковый запрос: '{search_query}'", "info")
-                    
+
                     # Generate embedding for query
                     query_embedding = await embedding.get_embedding(search_query)
-                    
+
                     if query_embedding:
                         add_log(f"Вектор запроса создан, размер: {len(query_embedding)}", "info")
                         # Search in books library
@@ -976,9 +1002,9 @@ async def generate_post(request: PostGenerateRequest):
                             limit=5,  # Get top 5 most relevant chunks
                             collection_name=collection_name
                         )
-                        
+
                         add_log(f"Поиск выполнен, получено результатов: {len(book_results) if book_results else 0}", "info")
-                        
+
                         if book_results:
                             add_log(f"Найдено {len(book_results)} релевантных фрагментов из книг по написанию постов", "success")
                             for i, result in enumerate(book_results[:5], 1):  # Limit to top 5
@@ -1003,22 +1029,22 @@ async def generate_post(request: PostGenerateRequest):
                 # Continue without books context if search fails
         else:
             add_log("Использование библиотеки книг отключено", "info")
-        
+
         # Step 2: Search for information in LightRAG (only if enabled)
         use_graph = request.use_knowledge_graph if request.use_knowledge_graph is not None else True
-        
+
         context_parts = []
-        
+
         # Add books context first (writing techniques and theory)
         if books_context_parts:
             context_parts.append("=== ТЕХНИКИ И ТЕОРИЯ НАПИСАНИЯ ПОСТОВ ===")
             context_parts.extend(books_context_parts)
             context_parts.append("")  # Empty line separator
-        
+
         if use_graph:
             add_log("Поиск информации об эксперте в LightRAG...", "info")
             add_log("Используется режим 'mix' с графом знаний", "info")
-            
+
             async with httpx.AsyncClient(timeout=60.0) as client:
                 # Query LightRAG for information
                 lightrag_query = {
@@ -1030,7 +1056,7 @@ async def generate_post(request: PostGenerateRequest):
                     "include_chunk_content": True,
                     "only_need_context": False,  # We need the response too
                 }
-                
+
                 try:
                     lightrag_response = await client.post(
                         f"{LIGHTRAG_URL}/query",
@@ -1039,18 +1065,18 @@ async def generate_post(request: PostGenerateRequest):
                     )
                     lightrag_response.raise_for_status()
                     lightrag_data = lightrag_response.json()
-                    
+
                     # Extract information from LightRAG response
                     response_text = lightrag_data.get("response", "")
                     references = lightrag_data.get("references", [])
-                    
+
                     add_log(f"Найдено {len(references)} источников информации", "success")
-                    
+
                     # Add LightRAG information
                     if response_text:
                         context_parts.append("=== ИНФОРМАЦИЯ ПО ТЕМЕ ===")
                         context_parts.append(f"Основная информация: {response_text}")
-                    
+
                     # Add chunk content from references
                     for ref in references[:5]:  # Limit to 5 references
                         content = ref.get("content", [])
@@ -1060,12 +1086,12 @@ async def generate_post(request: PostGenerateRequest):
                                     context_parts.append(chunk.strip())
                         elif isinstance(content, str) and content.strip():
                             context_parts.append(content.strip())
-                    
+
                     total_parts = len(context_parts)
                     books_parts = len(books_context_parts)
                     lightrag_parts = total_parts - books_parts
                     add_log(f"Собрано {total_parts} фрагментов контекста ({books_parts} из книг, {lightrag_parts} из LightRAG)", "info")
-                    
+
                 except httpx.ConnectError:
                     add_log("Ошибка: LightRAG недоступен", "error")
                     if not context_parts:
@@ -1078,17 +1104,17 @@ async def generate_post(request: PostGenerateRequest):
             add_log("Использование LightRAG отключено", "info")
             if not context_parts:
                 context_parts.append(f"Тема: {request.topic}")
-        
+
         # Build final context
         context = "\n\n".join(context_parts[:15])  # Limit total chunks (increased for books)
-        
+
         if not context:
             add_log("Предупреждение: не найдено достаточно информации", "error")
             context = f"Тема: {request.topic}"
-        
+
         # Step 2: Generate post using LLM
         add_log("Генерация поста с помощью LLM...", "info")
-        
+
         llm = get_llm_service()
 
         # Map UI model to API model name
@@ -1108,13 +1134,13 @@ async def generate_post(request: PostGenerateRequest):
             }
             model_value = (request.model or "gpt-4o").lower()
             llm_model = model_map.get(model_value, "openai/gpt-4o")
-        
+
         # Use custom system prompt if provided, otherwise use default
         add_log(f"DEBUG: request.system_prompt присутствует: {request.system_prompt is not None}", "info")
         if request.system_prompt:
             add_log(f"DEBUG: request.system_prompt не пустой: {bool(request.system_prompt.strip())}", "info")
             add_log(f"DEBUG: Длина request.system_prompt: {len(request.system_prompt)}", "info")
-        
+
         if request.system_prompt and request.system_prompt.strip():
             system_prompt = request.system_prompt
             add_log("Используется кастомный системный промпт", "info")
@@ -1144,23 +1170,23 @@ async def generate_post(request: PostGenerateRequest):
             # Use custom template with placeholder replacement
             add_log("Используется кастомный шаблон промпта", "info")
             user_prompt = request.prompt_template
-            
+
             # Validate required placeholders
             if "{topic}" not in user_prompt:
                 add_log("Предупреждение: шаблон не содержит плейсхолдер {topic}", "error")
             if "{context}" not in user_prompt:
                 add_log("Предупреждение: шаблон не содержит плейсхолдер {context}", "error")
-            
+
             # Replace placeholders (use replace() for all occurrences)
             user_prompt = user_prompt.replace("{topic}", request.topic)
-            
+
             # Handle meaning placeholder
             if "{meaning}" in user_prompt:
                 if request.meaning and request.meaning.strip():
                     user_prompt = user_prompt.replace("{meaning}", request.meaning)
                 else:
                     user_prompt = user_prompt.replace("{meaning}", "")
-            
+
             # Handle meaning_part placeholder (formatted meaning)
             if "{meaning_part}" in user_prompt:
                 if request.meaning and request.meaning.strip():
@@ -1168,7 +1194,7 @@ async def generate_post(request: PostGenerateRequest):
                     user_prompt = user_prompt.replace("{meaning_part}", meaning_part)
                 else:
                     user_prompt = user_prompt.replace("{meaning_part}", "")
-            
+
             # Ограничиваем контекст для кастомного шаблона тоже
             context_limited = context[:1500] if len(context) > 1500 else context
             user_prompt = user_prompt.replace("{context}", context_limited)
@@ -1177,10 +1203,10 @@ async def generate_post(request: PostGenerateRequest):
             meaning_part = ""
             if request.meaning and request.meaning.strip():
                 meaning_part = f"\n\nВажно: В посте обязательно нужно раскрыть следующий смысл: \"{request.meaning}\". Убедись, что этот смысл четко отражен в тексте."
-            
+
             # Ограничиваем контекст
             context_limited = context[:1500] if len(context) > 1500 else context
-            
+
             user_prompt = f"""Тема: {request.topic}{meaning_part}
 
 Информация:
@@ -1195,29 +1221,29 @@ async def generate_post(request: PostGenerateRequest):
             add_log(f"Отправка запроса в LLM с моделью: {llm_model}", "info")
             add_log(f"Системный промпт: {system_prompt[:100]}..." if len(system_prompt) > 100 else f"Системный промпт: {system_prompt}", "info")
             add_log(f"User промпт (первые 200 символов): {user_prompt[:200]}...", "info")
-            
+
             # Убеждаемся, что системный промпт действительно передается
             if not system_prompt or not system_prompt.strip():
                 add_log("ОШИБКА: Системный промпт пустой!", "error")
                 raise ValueError("System prompt is required")
-            
+
             # Проверяем, что системный промпт содержит инструкции по форматированию
             if "ФОРМАТИРОВАНИЯ" not in system_prompt and "форматирование" not in system_prompt.lower():
                 add_log("ПРЕДУПРЕЖДЕНИЕ: Системный промпт не содержит инструкций по форматированию!", "error")
-            
+
             add_log(f"Системный промпт содержит {len(system_prompt)} символов", "info")
             add_log(f"User промпт содержит {len(user_prompt)} символов", "info")
-            
+
             # КРИТИЧЕСКАЯ ПРОВЕРКА перед вызовом LLM
             add_log(f"DEBUG: Перед вызовом llm.generate_text:", "info")
             add_log(f"DEBUG: - system_prompt is None: {system_prompt is None}", "info")
             add_log(f"DEBUG: - system_prompt пустой: {not system_prompt or not system_prompt.strip()}", "info")
             add_log(f"DEBUG: - system_prompt длина: {len(system_prompt) if system_prompt else 0}", "info")
-            
+
             if not system_prompt or not system_prompt.strip():
                 add_log("КРИТИЧЕСКАЯ ОШИБКА: system_prompt пустой перед вызовом LLM!", "error")
                 raise ValueError("System prompt is empty before LLM call")
-            
+
             generated_text = await llm.generate_text(
                 prompt=user_prompt,
                 system_prompt=system_prompt,  # ПЕРЕДАЕМ system_prompt
@@ -1225,7 +1251,7 @@ async def generate_post(request: PostGenerateRequest):
                 temperature=0.7,  # Немного снижаем для более точного следования инструкциям
                 override_model=llm_model,
             )
-            
+
             # Логируем ответ модели в консоль в чистом виде
             print("=" * 80)
             print("ОТВЕТ МОДЕЛИ (ЧИСТЫЙ ВИД):")
@@ -1237,42 +1263,42 @@ async def generate_post(request: PostGenerateRequest):
             logging.info("=" * 80)
             logging.info(generated_text)
             logging.info("=" * 80)
-            
+
             # Проверяем, что ответ получен
             if not generated_text or not generated_text.strip():
                 add_log("ОШИБКА: LLM вернул пустой ответ!", "error")
                 raise ValueError("Empty response from LLM")
-            
+
             # Проверяем наличие форматирования в ответе
             has_bold = "**" in generated_text or "*" in generated_text
             has_spoiler = "||" in generated_text
             has_code = "`" in generated_text
-            
+
             if not (has_bold or has_spoiler or has_code):
                 add_log("ПРЕДУПРЕЖДЕНИЕ: Сгенерированный пост не содержит форматирования Telegram!", "error")
                 add_log("Возможно, модель не следует инструкциям из системного промпта", "error")
             else:
                 add_log(f"Пост содержит форматирование: жирный={has_bold}, спойлер={has_spoiler}, код={has_code}", "success")
-            
+
             add_log(f"Получен ответ от LLM (длина: {len(generated_text)} символов)", "info")
-            
+
             add_log("Пост сгенерирован успешно", "success")
-            
+
         except Exception as e:
             add_log(f"Ошибка при генерации поста: {str(e)}", "error")
             raise HTTPException(status_code=500, detail=f"Failed to generate post: {str(e)}")
-        
+
         # Step 3: Return post as-is from LLM
         add_log("Подготовка поста...", "info")
-        
+
         # Only remove leading/trailing whitespace, keep everything else as-is
         post = generated_text.strip()
-        
+
         add_log(f"Пост готов, длина: {len(post)} символов", "success")
         add_log("Генерация завершена успешно", "success")
-        
+
         return PostGenerateResponse(post=post, logs=logs)
-        
+
     except HTTPException:
         raise
     except Exception as e:
@@ -1284,14 +1310,14 @@ async def generate_post(request: PostGenerateRequest):
 async def regenerate_post(request: PostRegenerateRequest):
     """
     Regenerate a Telegram post based on feedback without using knowledge bases
-    
+
     Process:
     1. Send post and feedback to LLM
     2. Get regenerated post
     3. Return updated post
     """
     logs = []
-    
+
     def add_log(message: str, log_type: str = "info"):
         """Add log entry"""
         timestamp = datetime.now().strftime("%H:%M:%S")
@@ -1302,20 +1328,20 @@ async def regenerate_post(request: PostRegenerateRequest):
         }
         logs.append(log_entry)
         logging.info(f"[{timestamp}] [{log_type.upper()}] {message}")
-    
+
     try:
         add_log("Начало перегенерации поста", "info")
         add_log(f"Длина текущего поста: {len(request.post)} символов", "info")
         add_log(f"Пожелания: '{request.feedback}'", "info")
         if request.model:
             add_log(f"Выбранная модель: {request.model}", "info")
-        
+
         # Get LLM service
         llm = get_llm_service()
-        
+
         # Determine model to use
         llm_model = request.api_model if request.api_model else request.model
-        
+
         # Prepare system prompt - prioritize regenerate_prompt over system_prompt
         if request.regenerate_prompt:
             system_prompt = request.regenerate_prompt
@@ -1324,7 +1350,7 @@ async def regenerate_post(request: PostRegenerateRequest):
             system_prompt = request.system_prompt
             add_log("Используется кастомный системный промпт из настроек (fallback)", "info")
         else:
-            system_prompt = """Ты эксперт по написанию постов для Telegram. 
+            system_prompt = """Ты эксперт по написанию постов для Telegram.
 Твоя задача - переписать пост с учетом пожеланий пользователя, сохраняя суть и улучшая его.
 
 Важные требования:
@@ -1334,7 +1360,7 @@ async def regenerate_post(request: PostRegenerateRequest):
 - Пост должен быть интересным и цепляющим
 - Длина поста должна быть оптимальной для Telegram"""
             add_log("Используется стандартный системный промпт для перегенерации", "info")
-        
+
         # Prepare user prompt - use custom template if provided
         if request.regenerate_template:
             # Replace placeholders in template
@@ -1352,9 +1378,9 @@ async def regenerate_post(request: PostRegenerateRequest):
 
 Перепиши пост, учитывая все пожелания, но сохраняя основную суть и структуру. Используй Telegram форматирование."""
             add_log("Используется стандартный шаблон для перегенерации", "info")
-        
+
         add_log("Отправка запроса к LLM для перегенерации...", "info")
-        
+
         # Generate regenerated post
         generated_text = await llm.generate_text(
             prompt=user_prompt,
@@ -1363,22 +1389,22 @@ async def regenerate_post(request: PostRegenerateRequest):
             temperature=0.7,
             override_model=llm_model,
         )
-        
+
         if not generated_text or not generated_text.strip():
             add_log("ОШИБКА: LLM вернул пустой ответ!", "error")
             raise ValueError("Empty response from LLM")
-        
+
         add_log(f"Получен ответ от LLM (длина: {len(generated_text)} символов)", "info")
         add_log("Пост перегенерирован успешно", "success")
-        
+
         # Clean up the post
         post = generated_text.strip()
-        
+
         add_log(f"Пост готов, длина: {len(post)} символов", "success")
         add_log("Перегенерация завершена успешно", "success")
-        
+
         return PostGenerateResponse(post=post, logs=logs)
-        
+
     except HTTPException:
         raise
     except Exception as e:
@@ -1392,11 +1418,11 @@ async def regenerate_post(request: PostRegenerateRequest):
 async def split_audio_file(file: UploadFile = File(...), chunk_duration: int = 1200):
     """
     Split audio file into chunks using ffmpeg
-    
+
     Args:
         file: Audio file to split
         chunk_duration: Duration of each chunk in seconds (default: 1200 = 20 minutes)
-    
+
     Returns:
         List of chunk file paths
     """
@@ -1404,53 +1430,53 @@ async def split_audio_file(file: UploadFile = File(...), chunk_duration: int = 1
     import os as os_module
     import subprocess
     import shutil
-    
+
     # Validate file type
     allowed_extensions = {'.mp3', '.wav', '.ogg', '.m4a', '.webm', '.mp4', '.mpeg', '.mpga'}
     file_ext = os_module.path.splitext(file.filename)[1].lower() if file.filename else ''
-    
+
     if file_ext not in allowed_extensions:
         raise HTTPException(
             status_code=400,
             detail=f"Unsupported file format: {file_ext}. Allowed: {', '.join(allowed_extensions)}"
         )
-    
+
     # Create temporary directory for chunks
     temp_dir = tempfile.mkdtemp()
     input_file = os_module.path.join(temp_dir, f"input{file_ext}")
-    
+
     try:
         import logging
         logger = logging.getLogger(__name__)
         logger.info(f"Splitting file: {file.filename}, size: {file.size if hasattr(file, 'size') else 'unknown'}")
-        
+
         # Save uploaded file
         content = await file.read()
         logger.info(f"File content read: {len(content)} bytes")
         with open(input_file, 'wb') as f:
             f.write(content)
         logger.info(f"Input file saved to: {input_file}")
-        
+
         # Adaptive splitting: try different durations
         # Threshold for checking chunk size (8MB)
         size_threshold_mb = 8
         size_threshold_bytes = size_threshold_mb * 1024 * 1024
-        
+
         # Try durations in order: 30 min, 20 min, 15 min
         durations_to_try = [1800, 1200, 900] if chunk_duration is None else [chunk_duration]
         final_chunks_data = []
         final_duration = None
-        
+
         for duration in durations_to_try:
             logger.info(f"Trying to split with duration: {duration} seconds ({duration // 60} minutes)")
-            
+
             # Clean up previous chunks if any
             for old_chunk in os_module.listdir(temp_dir):
                 if old_chunk.startswith('chunk_') and old_chunk.endswith(file_ext):
                     os_module.remove(os_module.path.join(temp_dir, old_chunk))
-            
+
             output_pattern = os_module.path.join(temp_dir, f"chunk_%03d{file_ext}")
-            
+
             # Use ffmpeg to split the file
             cmd = [
                 'ffmpeg',
@@ -1462,14 +1488,14 @@ async def split_audio_file(file: UploadFile = File(...), chunk_duration: int = 1
                 '-avoid_negative_ts', 'make_zero',
                 output_pattern
             ]
-            
+
             result = subprocess.run(
                 cmd,
                 capture_output=True,
                 text=True,
                 timeout=300
             )
-            
+
             if result.returncode != 0:
                 logger.error(f"FFmpeg stderr: {result.stderr}")
                 logger.error(f"FFmpeg stdout: {result.stdout}")
@@ -1477,7 +1503,7 @@ async def split_audio_file(file: UploadFile = File(...), chunk_duration: int = 1
                     status_code=500,
                     detail=f"FFmpeg error: {result.stderr[:500]}"
                 )
-            
+
             # Find all created chunks
             chunk_files = []
             chunk_index = 0
@@ -1488,35 +1514,35 @@ async def split_audio_file(file: UploadFile = File(...), chunk_duration: int = 1
                     chunk_index += 1
                 else:
                     break
-            
+
             if not chunk_files:
                 raise HTTPException(
                     status_code=500,
                     detail="No chunks were created"
                 )
-            
+
             # Check sizes of all chunks
             chunks_data = []
             has_oversized_chunks = False
             max_chunk_size_mb = 8  # Final limit for Polza.AI: 8MB
             max_chunk_size_bytes = max_chunk_size_mb * 1024 * 1024
-            
+
             for idx, chunk_file in enumerate(chunk_files):
                 with open(chunk_file, 'rb') as f:
                     chunk_content = f.read()
                     chunk_size_mb = len(chunk_content) / 1024 / 1024
-                    
+
                     # Check if chunk exceeds threshold (8MB) for adaptive splitting
                     if len(chunk_content) > size_threshold_bytes:
                         has_oversized_chunks = True
                         logger.warning(f"Chunk {idx + 1} exceeds threshold: {chunk_size_mb:.2f} MB (threshold: {size_threshold_mb} MB)")
-                    
+
                     # Check final limit (8MB)
                     if len(chunk_content) > max_chunk_size_bytes:
                         logger.error(f"Chunk {idx + 1} is too large: {chunk_size_mb:.2f} MB (max: {max_chunk_size_mb} MB)")
                         logger.warning(f"Skipping chunk {idx + 1} as it exceeds the maximum size")
                         continue
-                    
+
                     import base64
                     chunks_data.append({
                         "index": idx + 1,
@@ -1524,7 +1550,7 @@ async def split_audio_file(file: UploadFile = File(...), chunk_duration: int = 1
                         "data": base64.b64encode(chunk_content).decode('utf-8'),
                         "extension": file_ext
                     })
-            
+
             # If no oversized chunks, use this result
             if not has_oversized_chunks:
                 logger.info(f"All chunks are under {size_threshold_mb}MB with duration {duration}s. Using this split.")
@@ -1540,19 +1566,19 @@ async def split_audio_file(file: UploadFile = File(...), chunk_duration: int = 1
                     final_chunks_data = chunks_data
                     final_duration = duration
                     break
-        
+
         if not final_chunks_data:
             raise HTTPException(
                 status_code=500,
                 detail="Failed to create valid chunks"
             )
-        
+
         return {
             "chunks": final_chunks_data,
             "total_chunks": len(final_chunks_data),
             "chunk_duration": final_duration
         }
-    
+
     except subprocess.TimeoutExpired:
         logger.error("FFmpeg operation timed out")
         raise HTTPException(status_code=504, detail="FFmpeg operation timed out")
@@ -1573,17 +1599,17 @@ async def split_audio_file(file: UploadFile = File(...), chunk_duration: int = 1
 async def transcribe_audio(file: UploadFile = File(...)):
     """
     Transcribe audio file using Whisper API via Polza.AI
-    
+
     Supported formats: MP3, WAV, OGG, M4A, WEBM, MP4
     Maximum file size: 9MB for whole files, 8MB per chunk
     """
     import base64
     import os as os_module
-    
+
     # Validate file type
     allowed_extensions = {'.mp3', '.wav', '.ogg', '.m4a', '.webm', '.mp4', '.mpeg', '.mpga'}
     file_ext = os_module.path.splitext(file.filename)[1].lower() if file.filename else ''
-    
+
     # If no extension in filename, try to detect from content type
     if not file_ext and hasattr(file, 'content_type') and file.content_type:
         # Map content types to extensions
@@ -1600,7 +1626,7 @@ async def transcribe_audio(file: UploadFile = File(...)):
             'audio/mp4': '.mp4',
         }
         file_ext = content_type_map.get(file.content_type, '')
-    
+
     # If still no extension, default to .mp3 for chunks
     if not file_ext:
         is_chunk = file.filename and ('chunk' in file.filename.lower() or 'part' in file.filename.lower())
@@ -1609,53 +1635,53 @@ async def transcribe_audio(file: UploadFile = File(...)):
             import logging
             logger = logging.getLogger(__name__)
             logger.warning(f"No file extension found, defaulting to .mp3 for chunk: {file.filename}")
-    
+
     if file_ext not in allowed_extensions:
         raise HTTPException(
-            status_code=400, 
+            status_code=400,
             detail=f"Unsupported file format: {file_ext or 'unknown'}. Allowed: {', '.join(allowed_extensions)}. Filename: {file.filename}"
         )
-    
+
     # Read file content
     content = await file.read()
-    
+
     if not content or len(content) == 0:
         raise HTTPException(
             status_code=400,
             detail="Файл пустой или не может быть прочитан"
         )
-    
-    # Check file size 
+
+    # Check file size
     # Polza.AI имеет ограничение на размер файлов
     # Для целых файлов: до 15MB (с учетом base64 ~20MB data URI)
     # Для частей (chunks): до 8MB (с учетом base64 ~11MB data URI)
     file_size_mb = len(content) / 1024 / 1024
-    
+
     # Check if this is a chunk (filename contains "chunk" or "part")
     is_chunk = file.filename and ('chunk' in file.filename.lower() or 'part' in file.filename.lower())
     # Устанавливаем лимит: 9MB для целых файлов, 8MB для частей
     max_size_mb = 8 if is_chunk else 9
-    
+
     if len(content) > max_size_mb * 1024 * 1024:
         raise HTTPException(
-            status_code=400, 
+            status_code=400,
             detail=f"Файл слишком большой ({file_size_mb:.1f} MB). Максимум: {max_size_mb}MB. {'Попробуйте уменьшить длительность части при разделении.' if is_chunk else 'Попробуйте сжать аудио или использовать разбиение на части.'}"
         )
-    
+
     try:
         import logging
         logger = logging.getLogger(__name__)
-        
+
         # Log file info for debugging
         logger.info(f"Transcribe request - filename: {file.filename}, size: {len(content)} bytes, extension: {file_ext}")
-        
+
         # Get API key
         api_key = os_module.getenv("POLZA_AI_API_KEY", "")
-        
+
         if not api_key:
             logger.error("POLZA_AI_API_KEY not configured")
             raise HTTPException(status_code=500, detail="Polza.AI API key not configured")
-        
+
         # Determine MIME type
         mime_types = {
             '.mp3': 'audio/mpeg',
@@ -1668,17 +1694,17 @@ async def transcribe_audio(file: UploadFile = File(...)):
             '.mpga': 'audio/mpeg',
         }
         mime_type = mime_types.get(file_ext, 'audio/mpeg')
-        
+
         # Log request details for debugging
         logger.info(f"Transcription request: file_size={len(content)}, mime_type={mime_type}, model=whisper-1, is_chunk={is_chunk}")
-        
+
         # Try base64 format first (as per API docs)
         base64_content = base64.b64encode(content).decode('utf-8')
         file_data_uri = f"data:{mime_type};base64,{base64_content}"
-        
+
         data_uri_size_mb = len(file_data_uri) / 1024 / 1024
         logger.info(f"Base64 length: {len(base64_content)}, data URI length: {len(file_data_uri)} ({data_uri_size_mb:.2f} MB)")
-        
+
         # Проверяем размер data URI
         # Base64 увеличивает размер на ~33%
         # Для целых файлов: 15MB * 1.33 ≈ 20MB data URI
@@ -1691,7 +1717,7 @@ async def transcribe_audio(file: UploadFile = File(...)):
                 detail=f"Файл слишком большой для отправки через data URI ({data_uri_size_mb:.2f} MB, максимум: {max_data_uri_mb} MB). "
                        f"Попробуйте уменьшить размер части до 8MB или меньше при разделении файла."
             )
-        
+
         # Prepare request payload according to Polza.AI API docs
         # Try whisper-1 first (more stable), fallback to gpt-4o-mini-transcribe if needed
         payload = {
@@ -1699,16 +1725,16 @@ async def transcribe_audio(file: UploadFile = File(...)):
             "file": file_data_uri,
             "language": "ru",  # Russian by default
         }
-        
+
         logger.info(f"Payload size: {len(str(payload)) / 1024 / 1024:.2f} MB (JSON serialized)")
-        
+
         # Call Whisper API (correct URL: /api/v1/audio/transcriptions)
         # Увеличиваем таймаут для больших файлов и добавляем retry
         timeout = httpx.Timeout(300.0, connect=30.0, read=300.0, write=300.0, pool=30.0)
         async with httpx.AsyncClient(timeout=timeout, limits=httpx.Limits(max_keepalive_connections=5, max_connections=10)) as client:
             max_retries = 3
             retry_delay = 2.0
-            
+
             response = None
             for attempt in range(max_retries):
                 try:
@@ -1717,7 +1743,7 @@ async def transcribe_audio(file: UploadFile = File(...)):
                     logger.info(f"Payload model: {payload['model']}, language: {payload['language']}")
                     logger.info(f"File data URI length: {len(payload['file'])} chars ({len(payload['file']) / 1024 / 1024:.2f} MB)")
                     logger.info(f"API key: {api_key[:10]}... (truncated for security)")
-                    
+
                     response = await client.post(
                         "https://api.polza.ai/api/v1/audio/transcriptions",
                         headers={
@@ -1761,19 +1787,19 @@ async def transcribe_audio(file: UploadFile = File(...)):
                             status_code=e.response.status_code,
                             detail=f"Transcription API HTTP error: {e.response.text}"
                         )
-            
+
             if response is None:
                 raise HTTPException(
                     status_code=500,
                     detail="Не удалось получить ответ от API транскрипции"
                 )
-            
+
             logger.info(f"API response status: {response.status_code}")
-            
+
             if response.status_code not in (200, 201):
                 error_detail = response.text
                 logger.error(f"API error response: {error_detail}")
-                
+
                 # Try to parse error for better message
                 try:
                     error_json = response.json()
@@ -1787,14 +1813,14 @@ async def transcribe_audio(file: UploadFile = File(...)):
                         status_code=response.status_code,
                         detail=f"Transcription API error: {error_detail}"
                     )
-            
+
             result = response.json()
-            
+
             # Log response for debugging
             import logging
             logger = logging.getLogger(__name__)
             logger.info(f"Transcription API response: status={response.status_code}, has_text={'text' in result}")
-            
+
             # Return full response with all metadata
             transcription_text = result.get("text", "")
             if not transcription_text:
@@ -1803,7 +1829,7 @@ async def transcribe_audio(file: UploadFile = File(...)):
                     status_code=500,
                     detail="Transcription API returned empty text"
                 )
-            
+
             return {
                 "transcription": transcription_text,
                 "language": result.get("language", "ru"),
@@ -1811,7 +1837,7 @@ async def transcribe_audio(file: UploadFile = File(...)):
                 "segments": result.get("segments", []),
                 "usage": result.get("usage", {}),
             }
-    
+
     except httpx.TimeoutException:
         logger.error("Transcription request timed out")
         raise HTTPException(status_code=504, detail="Transcription request timed out")
@@ -1847,24 +1873,24 @@ class SaveTranscriptionRequest(BaseModel):
 async def save_transcription(request: SaveTranscriptionRequest):
     """
     Save transcription to Qdrant
-    
+
     Args:
         request: Transcription data
-        
+
     Returns:
         Transcription ID and success message
     """
     try:
         transcription_id = str(uuid.uuid4())
         qdrant = get_qdrant_service()
-        
+
         qdrant.save_transcription(
             transcription_id=transcription_id,
             text=request.text,
             filename=request.filename,
             file_size=request.file_size,
         )
-        
+
         return {
             "transcription_id": transcription_id,
             "message": "Transcription saved successfully"
@@ -1878,18 +1904,18 @@ async def save_transcription(request: SaveTranscriptionRequest):
 async def get_transcriptions(limit: int = 50, offset: int = 0):
     """
     Get list of transcriptions from Qdrant
-    
+
     Args:
         limit: Maximum number of results (default: 50)
         offset: Offset for pagination (default: 0)
-        
+
     Returns:
         List of transcriptions
     """
     try:
         qdrant = get_qdrant_service()
         transcriptions = qdrant.get_transcriptions(limit=limit, offset=offset)
-        
+
         return {
             "transcriptions": transcriptions,
             "count": len(transcriptions)
@@ -1903,17 +1929,17 @@ async def get_transcriptions(limit: int = 50, offset: int = 0):
 async def delete_transcription(transcription_id: str):
     """
     Delete transcription from Qdrant
-    
+
     Args:
         transcription_id: Transcription ID to delete
-        
+
     Returns:
         Success message
     """
     try:
         qdrant = get_qdrant_service()
         deleted = qdrant.delete_transcription(transcription_id=transcription_id)
-        
+
         if deleted:
             return {"message": "Transcription deleted successfully"}
         else:
@@ -1935,7 +1961,7 @@ async def serve_spa(full_path: str):
     # Don't serve index.html for API routes or static files
     if full_path.startswith(("api/", "books/", "health", "lightrag/", "documents/", "graphs", "graph/", "static/", "docs", "openapi.json", "post", "tools", "transcribe", "transcriptions")):
         raise HTTPException(status_code=404, detail="Not found")
-    
+
     index_path = static_dir / "index.html"
     if index_path.exists():
         return FileResponse(index_path)
@@ -1945,4 +1971,3 @@ async def serve_spa(full_path: str):
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(app, host="0.0.0.0", port=8000)
-

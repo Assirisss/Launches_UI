@@ -5,6 +5,8 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from backend.app.core.config import settings
 from backend.app.routers import data_router, posts_router, health_router, lightrag_router, experts_router, content_plan_router
+from backend.app.routers.transcription import router as transcription_router
+from backend.app.routers.offers import router as offers_router
 
 # Try to import grammar router
 try:
@@ -57,6 +59,7 @@ app.include_router(data_router, prefix=settings.api_v1_prefix)
 app.include_router(posts_router, prefix=settings.api_v1_prefix)
 app.include_router(experts_router, prefix=settings.api_v1_prefix)
 app.include_router(content_plan_router, prefix=settings.api_v1_prefix)
+app.include_router(offers_router, prefix=settings.api_v1_prefix)
 # Debug: print registered routes
 if settings.debug:
     print("Registered content plan routes:")
@@ -67,6 +70,8 @@ if GRAMMAR_AVAILABLE and grammar_router:
     app.include_router(grammar_router, prefix=settings.api_v1_prefix)
 # LightRAG router - already has /lightrag prefix, add /api/v1
 app.include_router(lightrag_router, prefix=settings.api_v1_prefix)
+# Transcription router with WebSocket support
+app.include_router(transcription_router, prefix=settings.api_v1_prefix)
 
 
 if __name__ == "__main__":
@@ -77,4 +82,3 @@ if __name__ == "__main__":
         port=8000,
         reload=settings.debug,
     )
-

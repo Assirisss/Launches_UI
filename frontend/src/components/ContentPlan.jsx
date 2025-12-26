@@ -15,7 +15,7 @@ function ContentPlan() {
   const [error, setError] = useState(null);
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingPost, setEditingPost] = useState(null);
-  
+
   // Get today's date in YYYY-MM-DD format
   const getTodayDate = () => {
     const today = new Date();
@@ -62,7 +62,7 @@ function ContentPlan() {
 
   const loadPosts = async () => {
     if (!expertId) return;
-    
+
     setLoading(true);
     setError(null);
     try {
@@ -71,9 +71,9 @@ function ContentPlan() {
     } catch (err) {
       console.error('Error loading posts:', err);
       const errorDetail = err.response?.data?.detail;
-      const errorMessage = typeof errorDetail === 'string' 
-        ? errorDetail 
-        : (Array.isArray(errorDetail) 
+      const errorMessage = typeof errorDetail === 'string'
+        ? errorDetail
+        : (Array.isArray(errorDetail)
           ? errorDetail.map(e => e.msg || JSON.stringify(e)).join(', ')
           : (errorDetail?.msg || JSON.stringify(errorDetail) || err.message || 'Ошибка загрузки постов'));
       setError(errorMessage);
@@ -88,7 +88,7 @@ function ContentPlan() {
       setError('Эксперт не загружен');
       return;
     }
-    
+
     if (!formData.title.trim() || !formData.text.trim() || !formData.publish_date) {
       setError('Заполните все поля');
       return;
@@ -103,18 +103,18 @@ function ContentPlan() {
       if (formData.parent_post_id) {
         postData.parent_post_id = formData.parent_post_id;
       }
-      
+
       await axios.post(`${API_BASE_URL}/api/v1/content-plan/experts/${expertId}/posts`, postData);
-      
+
       setShowAddModal(false);
       setFormData({ title: '', text: '', publish_date: getTodayDate(), parent_post_id: '' });
       await loadPosts();
     } catch (err) {
       console.error('Error adding post:', err);
       const errorDetail = err.response?.data?.detail;
-      const errorMessage = typeof errorDetail === 'string' 
-        ? errorDetail 
-        : (Array.isArray(errorDetail) 
+      const errorMessage = typeof errorDetail === 'string'
+        ? errorDetail
+        : (Array.isArray(errorDetail)
           ? errorDetail.map(e => e.msg || JSON.stringify(e)).join(', ')
           : (errorDetail?.msg || JSON.stringify(errorDetail) || err.message || 'Ошибка создания поста'));
       setError(errorMessage);
@@ -136,9 +136,9 @@ function ContentPlan() {
       } catch (err) {
         console.error('Error updating post:', err);
         const errorDetail = err.response?.data?.detail;
-        const errorMessage = typeof errorDetail === 'string' 
-          ? errorDetail 
-          : (Array.isArray(errorDetail) 
+        const errorMessage = typeof errorDetail === 'string'
+          ? errorDetail
+          : (Array.isArray(errorDetail)
             ? errorDetail.map(e => e.msg || JSON.stringify(e)).join(', ')
             : (errorDetail?.msg || JSON.stringify(errorDetail) || err.message || 'Ошибка обновления поста'));
         setError(errorMessage);
@@ -159,18 +159,18 @@ function ContentPlan() {
         publish_date: formData.publish_date,
         parent_post_id: formData.parent_post_id || null // Explicitly send null if empty
       };
-      
+
       await axios.put(`${API_BASE_URL}/api/v1/content-plan/posts/${postId}`, postData);
-      
+
       setEditingPost(null);
       setFormData({ title: '', text: '', publish_date: getTodayDate(), parent_post_id: '' });
       await loadPosts();
     } catch (err) {
       console.error('Error updating post:', err);
       const errorDetail = err.response?.data?.detail;
-      const errorMessage = typeof errorDetail === 'string' 
-        ? errorDetail 
-        : (Array.isArray(errorDetail) 
+      const errorMessage = typeof errorDetail === 'string'
+        ? errorDetail
+        : (Array.isArray(errorDetail)
           ? errorDetail.map(e => e.msg || JSON.stringify(e)).join(', ')
           : (errorDetail?.msg || JSON.stringify(errorDetail) || err.message || 'Ошибка обновления поста'));
       setError(errorMessage);
@@ -188,9 +188,9 @@ function ContentPlan() {
     } catch (err) {
       console.error('Error deleting post:', err);
       const errorDetail = err.response?.data?.detail;
-      const errorMessage = typeof errorDetail === 'string' 
-        ? errorDetail 
-        : (Array.isArray(errorDetail) 
+      const errorMessage = typeof errorDetail === 'string'
+        ? errorDetail
+        : (Array.isArray(errorDetail)
           ? errorDetail.map(e => e.msg || JSON.stringify(e)).join(', ')
           : (errorDetail?.msg || JSON.stringify(errorDetail) || err.message || 'Ошибка удаления поста'));
       setError(errorMessage);
@@ -335,5 +335,3 @@ function ContentPlan() {
 }
 
 export default ContentPlan;
-
-

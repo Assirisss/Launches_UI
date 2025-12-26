@@ -85,7 +85,7 @@ function ContentPlanBlocks({ posts, onEdit, onDelete, onUpdatePost }) {
     }));
 
     const edges = [];
-    
+
     // Create edges based on parent_post_id relationships only
     posts.forEach((post) => {
       if (post.parent_post_id) {
@@ -123,7 +123,7 @@ function ContentPlanBlocks({ posts, onEdit, onDelete, onUpdatePost }) {
   const handleEdgesChange = useCallback(
     (changes) => {
       onEdgesChange(changes);
-      
+
       // Check if any edges were removed
       changes.forEach((change) => {
         if (change.type === 'remove' && change.id) {
@@ -172,7 +172,7 @@ function ContentPlanBlocks({ posts, onEdit, onDelete, onUpdatePost }) {
         label: 'продолжение',
         style: { stroke: '#6a6a6a', strokeWidth: 2 },
       }, eds));
-      
+
       // Update the target post's parent_post_id via API
       if (onUpdatePost && params.target) {
         const targetPost = posts.find(p => p.id === params.target);
@@ -213,7 +213,7 @@ function ContentPlanBlocks({ posts, onEdit, onDelete, onUpdatePost }) {
       // Try to preserve existing position if node exists
       const existingNode = nodesRef.current.find(n => n.id === post.id);
       const position = existingNode?.position || { x: 100, y: index * VERTICAL_SPACING + 50 };
-      
+
       return {
         id: post.id,
         type: 'post',
@@ -230,7 +230,7 @@ function ContentPlanBlocks({ posts, onEdit, onDelete, onUpdatePost }) {
     });
 
     const newEdges = [];
-    
+
     // Create edges based on parent_post_id relationships only
     posts.forEach((post) => {
       if (post.parent_post_id) {
@@ -284,5 +284,3 @@ function ContentPlanBlocks({ posts, onEdit, onDelete, onUpdatePost }) {
 }
 
 export default ContentPlanBlocks;
-
-

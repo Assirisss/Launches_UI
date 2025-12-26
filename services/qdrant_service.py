@@ -25,7 +25,18 @@ class QdrantService:
             collection_name: Default collection name (default: books_posts)
             vector_size: Vector dimension size (default: 3072)
         """
-        self.url = url or os.getenv("QDRANT_URL", "http://qdrant:6333")
+        # Auto-detect Qdrant URL: use localhost if running locally, qdrant hostname if in Docker
+        # Check if we can resolve 'qdrant' hostname (only works in Docker network)
+        import socket
+        try:
+            socket.gethostbyname('qdrant')
+            # If we can resolve 'qdrant', we're likely in Docker network
+            default_url = "http://qdrant:6333"
+        except socket.gaierror:
+            # Can't resolve 'qdrant', likely running locally
+            default_url = "http://localhost:6333"
+        
+        self.url = url or os.getenv("QDRANT_URL", default_url)
         self.collection_name = collection_name
         self.vector_size = vector_size
         self._client = None  # Ленивая инициализация

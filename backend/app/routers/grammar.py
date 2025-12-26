@@ -42,17 +42,17 @@ async def check_grammar(request: GrammarCheckRequest):
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="LLMService is not available. Please configure POLZA_AI_API_KEY."
         )
-    
+
     if not request.text or not request.text.strip():
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Text is required"
         )
-    
+
     try:
         # Initialize LLMService
         llm_service = LLMService()
-        
+
         # System prompt for grammar checking
         system_prompt = """Ты — редактор текстов, специализирующийся на проверке орфографии и грамматики русского языка.
 
@@ -66,14 +66,14 @@ async def check_grammar(request: GrammarCheckRequest):
 [здесь полный исправленный текст]
 
 СПИСОК ИЗМЕНЕНИЙ:
-1. До - после 
+1. До - после
 2.
 
 Если ошибок НЕТ — напиши: Ошибок не обнаружено."""
-        
+
         # User prompt with the text to check
         user_prompt = f"Проверь и исправь следующий текст:\n\n{request.text}"
-        
+
         # Call LLM with gpt-4o-mini model
         response = await llm_service.generate_text(
             prompt=user_prompt,
@@ -81,12 +81,12 @@ async def check_grammar(request: GrammarCheckRequest):
             override_model="gpt-4o-mini",
             temperature=0.3
         )
-        
+
         # Parse response
         corrected_text = ""
         changes = []
         has_errors = True
-        
+
         # Check if no errors found
         if "Ошибок не обнаружено" in response or "ошибок не обнаружено" in response.lower():
             corrected_text = request.text
@@ -104,7 +104,7 @@ async def check_grammar(request: GrammarCheckRequest):
             else:
                 # If format is different, try to extract text
                 corrected_text = response.strip()
-            
+
             # Extract changes list
             if "СПИСОК ИЗМЕНЕНИЙ:" in response:
                 changes_section = response.split("СПИСОК ИЗМЕНЕНИЙ:", 1)[1].strip()
@@ -116,18 +116,16 @@ async def check_grammar(request: GrammarCheckRequest):
                         clean_line = line.lstrip('0123456789.-) ').strip()
                         if clean_line:
                             changes.append(clean_line)
-        
+
         return GrammarCheckResponse(
             corrected_text=corrected_text or request.text,
             changes=changes,
             has_errors=has_errors
         )
-        
+
     except Exception as e:
         logger.error(f"Error checking grammar: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to check grammar: {str(e)}"
         )
-
-

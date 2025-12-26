@@ -22,12 +22,8 @@ async def health():
             lightrag_status = "healthy" if response.status_code == 200 else "unhealthy"
     except Exception as e:
         lightrag_status = f"error: {str(e)}"
-    
+
     return {
         "status": "healthy",
         "lightrag": lightrag_status
     }
-
-
-
-

@@ -23,21 +23,21 @@ function ContentPlanCalendar({ posts, onEdit, onDelete, onUpdatePost, onCreatePo
   const calendarDays = useMemo(() => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    
+
     // Start from 7 days ago (previous week)
     const startDate = new Date(today);
     startDate.setDate(today.getDate() - 7);
-    
+
     // Get the day of week for the start date (0 = Sunday, 6 = Saturday)
     const startDayOfWeek = startDate.getDay();
-    
+
     // Adjust start date to the beginning of the week (Sunday)
     const weekStart = new Date(startDate);
     weekStart.setDate(startDate.getDate() - startDayOfWeek);
-    
+
     const days = [];
     const currentDate = new Date(weekStart);
-    
+
     // Generate 5 weeks (35 days)
     for (let i = 0; i < 35; i++) {
       const dateKey = currentDate.toISOString().split('T')[0];
@@ -49,7 +49,7 @@ function ContentPlanCalendar({ posts, onEdit, onDelete, onUpdatePost, onCreatePo
       });
       currentDate.setDate(currentDate.getDate() + 1);
     }
-    
+
     return days;
   }, [postsByDate, currentDate]);
 
@@ -58,12 +58,12 @@ function ContentPlanCalendar({ posts, onEdit, onDelete, onUpdatePost, onCreatePo
   };
 
   const weekDays = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
-  
+
   // Get display month/year from today
   const today = new Date();
   const displayMonth = today.getMonth();
   const displayYear = today.getFullYear();
-  
+
   const monthNames = [
     'Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь',
     'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'
@@ -221,5 +221,3 @@ function ContentPlanCalendar({ posts, onEdit, onDelete, onUpdatePost, onCreatePo
 }
 
 export default ContentPlanCalendar;
-
-

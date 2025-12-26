@@ -9,21 +9,21 @@ function DatePicker({ value, onChange, onBlur }) {
   const calendarDays = useMemo(() => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    
+
     // Start from 7 days ago (previous week)
     const startDate = new Date(today);
     startDate.setDate(today.getDate() - 7);
-    
+
     // Get the day of week for the start date (0 = Sunday, 6 = Saturday)
     const startDayOfWeek = startDate.getDay();
-    
+
     // Adjust start date to the beginning of the week (Sunday)
     const weekStart = new Date(startDate);
     weekStart.setDate(startDate.getDate() - startDayOfWeek);
-    
+
     const days = [];
     const currentDate = new Date(weekStart);
-    
+
     // Generate 5 weeks (35 days)
     for (let i = 0; i < 35; i++) {
       const dateKey = currentDate.toISOString().split('T')[0];
@@ -36,7 +36,7 @@ function DatePicker({ value, onChange, onBlur }) {
       });
       currentDate.setDate(currentDate.getDate() + 1);
     }
-    
+
     return days;
   }, []);
 
@@ -150,5 +150,3 @@ function DatePicker({ value, onChange, onBlur }) {
 }
 
 export default DatePicker;
-
-

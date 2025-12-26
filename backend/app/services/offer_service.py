@@ -45,7 +45,7 @@ async def create_offer(title: str, content: str) -> dict:
     """Create a new offer."""
     offer_id = str(uuid.uuid4())
     now = datetime.utcnow()
-    
+
     try:
         pool = await get_pool()
         async with pool.acquire() as conn:
@@ -56,7 +56,7 @@ async def create_offer(title: str, content: str) -> dict:
                 """,
                 offer_id, title, content, now, now
             )
-            
+
             # Fetch the created offer
             row = await conn.fetchrow(
                 "SELECT id, title, content, created_at, updated_at FROM offers WHERE id = $1",
@@ -123,45 +123,45 @@ async def list_offers() -> List[dict]:
 
 
 async def update_offer(
-    offer_id: str, 
-    title: Optional[str] = None, 
+    offer_id: str,
+    title: Optional[str] = None,
     content: Optional[str] = None
 ) -> Optional[dict]:
     """Update an offer."""
     now = datetime.utcnow()
-    
+
     # Build update query dynamically
     updates = []
     params = []
     param_num = 1
-    
+
     if title is not None:
         updates.append(f"title = ${param_num}")
         params.append(title)
         param_num += 1
-    
+
     if content is not None:
         updates.append(f"content = ${param_num}")
         params.append(content)
         param_num += 1
-    
+
     if not updates:
         # No updates to make, just return the current offer
         return await get_offer(offer_id)
-    
+
     updates.append(f"updated_at = ${param_num}")
     params.append(now)
     param_num += 1
-    
+
     # Add offer_id as last parameter
     params.append(offer_id)
-    
+
     try:
         pool = await get_pool()
         async with pool.acquire() as conn:
             query = f"UPDATE offers SET {', '.join(updates)} WHERE id = ${param_num}"
             await conn.execute(query, *params)
-            
+
             # Return updated offer
             return await get_offer(offer_id)
     except Exception as e:
@@ -181,5 +181,3 @@ async def delete_offer(offer_id: str) -> bool:
     except Exception as e:
         logger.error(f"Error deleting offer: {e}")
         raise
-
-

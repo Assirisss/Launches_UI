@@ -11,8 +11,8 @@ function OfferCollection() {
   const [error, setError] = useState(null);
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingOffer, setEditingOffer] = useState(null);
-  const [formData, setFormData] = useState({ 
-    title: '', 
+  const [formData, setFormData] = useState({
+    title: '',
     content: ''
   });
 
@@ -37,8 +37,8 @@ function OfferCollection() {
   };
 
   const handleAddOffer = () => {
-    setFormData({ 
-      title: '', 
+    setFormData({
+      title: '',
       content: ''
     });
     setEditingOffer(null);
@@ -46,8 +46,8 @@ function OfferCollection() {
   };
 
   const handleEditOffer = (offer) => {
-    setFormData({ 
-      title: offer.title || '', 
+    setFormData({
+      title: offer.title || '',
       content: offer.content || ''
     });
     setEditingOffer(offer);
@@ -72,7 +72,7 @@ function OfferCollection() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    
+
     if (!formData.title.trim()) {
       setError('Название оффера обязательно');
       return;
@@ -96,10 +96,10 @@ function OfferCollection() {
         // Create new offer
         await axios.post(`${API_BASE_URL}/api/v1/offers`, offerData);
       }
-      
+
       setShowAddModal(false);
-      setFormData({ 
-        title: '', 
+      setFormData({
+        title: '',
         content: ''
       });
       setEditingOffer(null);
@@ -114,8 +114,8 @@ function OfferCollection() {
 
   const handleCancel = () => {
     setShowAddModal(false);
-    setFormData({ 
-      title: '', 
+    setFormData({
+      title: '',
       content: ''
     });
     setEditingOffer(null);
@@ -137,7 +137,7 @@ function OfferCollection() {
     <div className="offer-collection-container">
       <div className="offer-collection-header">
         <h2>💼 Коллекция офферов</h2>
-        <button 
+        <button
           className="offer-add-button"
           onClick={handleAddOffer}
         >
@@ -174,8 +174,8 @@ function OfferCollection() {
               </thead>
               <tbody>
                 {offers.map((offer) => (
-                  <tr 
-                    key={offer.id} 
+                  <tr
+                    key={offer.id}
                     className="offer-table-row"
                     onClick={() => handleEditOffer(offer)}
                   >
@@ -183,8 +183,8 @@ function OfferCollection() {
                       {offer.title}
                     </td>
                     <td className="offer-table-cell offer-table-content">
-                      {offer.content.length > 100 
-                        ? offer.content.substring(0, 100) + '...' 
+                      {offer.content.length > 100
+                        ? offer.content.substring(0, 100) + '...'
                         : offer.content}
                     </td>
                     <td className="offer-table-cell offer-table-date">
@@ -215,14 +215,14 @@ function OfferCollection() {
               <h3>{editingOffer ? 'Редактировать оффер' : 'Добавить оффер'}</h3>
               <button className="offer-modal-close" onClick={handleCancel}>×</button>
             </div>
-            
+
             <form onSubmit={handleSubmit} className="offer-modal-form">
               {error && (
                 <div className="offer-error-message">
                   {error}
                 </div>
               )}
-              
+
               <div className="offer-form-group">
                 <label htmlFor="offer-title">Название *</label>
                 <input
@@ -274,5 +274,3 @@ _курсив_ или __курсив__
 }
 
 export default OfferCollection;
-
-

@@ -62,7 +62,7 @@ function OfferBookUploader() {
       setResult(null)
       setStage(UPLOAD_STAGES.IDLE)
       setProgress(0)
-      
+
       // Auto-fill title from filename if empty
       if (!title && selectedFile.name) {
         const nameWithoutExt = selectedFile.name.replace(/\.[^/.]+$/, '')
@@ -97,7 +97,7 @@ function OfferBookUploader() {
       // Сразу обновляем UI, чтобы показать, что загрузка началась
       setStage(UPLOAD_STAGES.PREPARING)
       setProgress(5)
-      
+
       // Даем браузеру время обновить UI перед началом запроса
       await new Promise(resolve => setTimeout(resolve, 50))
 
@@ -106,7 +106,7 @@ function OfferBookUploader() {
       setProgress(10)
 
       const response = await axios.post(
-        `${API_BASE_URL}/offers/upload-file`,
+        `${API_BASE_URL}/api/v1/offers/upload-file`,
         formData,
         {
           headers: {
@@ -119,7 +119,7 @@ function OfferBookUploader() {
                 (progressEvent.loaded * 80) / progressEvent.total
               )
               setProgress(10 + uploadProgress)
-              
+
               // Обновляем этап в зависимости от прогресса
               if (uploadProgress < 30) {
                 setStage(UPLOAD_STAGES.CHUNKING)
@@ -140,10 +140,10 @@ function OfferBookUploader() {
       // Финальный этап - обработка завершена
       setProgress(95)
       setStage(UPLOAD_STAGES.UPLOADING)
-      
+
       // Небольшая задержка для визуального эффекта завершения
       await new Promise(resolve => setTimeout(resolve, 200))
-      
+
       setProgress(100)
       setStage(UPLOAD_STAGES.SUCCESS)
       setResult(response.data)
@@ -152,10 +152,10 @@ function OfferBookUploader() {
     } catch (err) {
       setStage(UPLOAD_STAGES.ERROR)
       setProgress(0)
-      
+
       // Более детальная обработка ошибок
       let errorMessage = 'Неизвестная ошибка'
-      
+
       if (err.code === 'ERR_NETWORK' || err.message?.includes('Network Error')) {
         errorMessage = 'Ошибка сети. Проверьте подключение к серверу.'
       } else if (err.code === 'ECONNREFUSED' || err.message?.includes('CONNECTION_REFUSED')) {
@@ -166,7 +166,7 @@ function OfferBookUploader() {
       } else if (err.message) {
         errorMessage = err.message
       }
-      
+
       setError(errorMessage)
       console.error('Upload error:', err)
       console.error('Error details:', {
@@ -201,7 +201,7 @@ function OfferBookUploader() {
     try {
       console.log('[loadOfferBooks] Making request to:', `${API_BASE_URL}/offers/list`)
       const startTime = Date.now()
-      const response = await axios.get(`${API_BASE_URL}/offers/list`, {
+      const response = await axios.get(`${API_BASE_URL}/api/v1/offers/list`, {
         timeout: 30000 // 30 секунд таймаут
       })
       const duration = Date.now() - startTime
@@ -210,7 +210,7 @@ function OfferBookUploader() {
       console.log('[loadOfferBooks] Response data:', response.data)
       console.log('[loadOfferBooks] Books array:', response.data?.books)
       console.log('[loadOfferBooks] Books count:', response.data?.books?.length || 0)
-      
+
       const booksArray = response.data?.books || []
       console.log('[loadOfferBooks] Setting books state with', booksArray.length, 'books')
       setBooks(booksArray)
@@ -248,14 +248,14 @@ function OfferBookUploader() {
     }
 
     console.log('Deleting offer book:', bookId)
-    
+
     try {
-      const response = await axios.delete(`${API_BASE_URL}/offers/${bookId}`)
+      const response = await axios.delete(`${API_BASE_URL}/api/v1/offers/books/${bookId}`)
       console.log('Delete offer book response:', response.data)
-      
+
       // Удаляем книгу из списка сразу (оптимистичное обновление)
       setBooks(prevBooks => prevBooks.filter(book => book.book_id !== bookId))
-      
+
       // Показываем сообщение об успехе
       setResult({
         message: `Книга удалена успешно. Удалено чанков: ${response.data.deleted_chunks || 0}`,
@@ -265,7 +265,7 @@ function OfferBookUploader() {
       console.error('Error deleting offer book:', err)
       const errorMsg = err.response?.data?.detail || err.message || 'Ошибка удаления книги'
       setError(errorMsg)
-      
+
       // При ошибке перезагружаем список книг
       loadBooks()
     }
@@ -454,4 +454,3 @@ function OfferBookUploader() {
 }
 
 export default OfferBookUploader
-
