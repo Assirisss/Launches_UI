@@ -271,8 +271,11 @@ class TranscriptionProcessor:
             with open(input_path, 'wb') as f:
                 f.write(audio_content)
 
-            # Пробуем разные длительности
-            durations = [1800, 1200, 900]  # 30, 20, 15 минут
+            # Пробуем разные длительности (добавили более короткие)
+            durations = [1800, 1200, 900, 600, 300]  # 30, 20, 15, 10, 5 минут
+
+            final_chunks = []
+            has_oversized = False
 
             for duration in durations:
                 logger.info(f"Trying to split with duration: {duration}s ({duration//60} min)")
@@ -289,24 +292,51 @@ class TranscriptionProcessor:
                     temp_dir
                 )
 
-                # Проверяем размеры
+                # Проверяем размеры и собираем валидные
                 valid_chunks = []
-                for chunk in chunks:
-                    if len(chunk) <= 8 * 1024 * 1024:  # 8MB
-                        valid_chunks.append(chunk)
-                    else:
-                        logger.warning(f"Chunk too large: {len(chunk) / 1024 / 1024:.2f} MB")
+                has_oversized = False
 
-                # Если все части валидны - используем их
-                if len(valid_chunks) == len(chunks):
-                    logger.info(f"All chunks valid with duration {duration}s")
+                for i, chunk in enumerate(chunks):
+                    chunk_size_mb = len(chunk) / 1024 / 1024
+
+                    # Проверяем лимит 8MB
+                    if chunk_size_mb > 8:
+                        has_oversized = True
+                        logger.warning(f"Chunk {i+1}/{len(chunks)} exceeds 8MB: {chunk_size_mb:.2f} MB")
+
+                        # Если chunk > 25MB (жесткий лимит API), пропускаем
+                        if chunk_size_mb > 25:
+                            logger.error(f"Chunk {i+1} exceeds API limit (25MB), skipping")
+                            continue
+
+                    # Добавляем chunk (даже если немного > 8MB, но < 25MB)
+                    valid_chunks.append(chunk)
+                    logger.info(f"Chunk {i+1}/{len(chunks)}: {chunk_size_mb:.2f} MB")
+
+                # Если нет oversized chunks - используем этот результат
+                if not has_oversized and len(valid_chunks) > 0:
+                    logger.info(f"All chunks under 8MB with duration {duration}s")
                     return valid_chunks
 
-                logger.warning(f"Some chunks exceeded 8MB, trying smaller duration...")
+                # Сохраняем результат для последней попытки
+                final_chunks = valid_chunks
 
-            # Если не получилось - возвращаем то что есть
-            logger.warning(f"Could not split into valid chunks, returning {len(valid_chunks)} chunks")
-            return valid_chunks if valid_chunks else [audio_content]
+                # Если это последняя длительность - используем что есть
+                if duration == durations[-1]:
+                    logger.warning(f"Last duration attempt, using {len(final_chunks)} chunks")
+                    break
+
+                logger.info(f"Some chunks exceed 8MB, trying smaller duration...")
+
+            # Если не получилось создать валидные части - ошибка
+            if not final_chunks:
+                raise Exception(
+                    f"Failed to split file into valid chunks. "
+                    f"File size: {len(audio_content)/1024/1024:.2f} MB. "
+                    f"Try reducing file size or duration."
+                )
+
+            return final_chunks
 
         finally:
             shutil.rmtree(temp_dir, ignore_errors=True)
