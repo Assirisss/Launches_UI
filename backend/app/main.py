@@ -1,12 +1,16 @@
 """Main FastAPI application."""
+import logging
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from backend.app.core.config import settings
+
+logger = logging.getLogger(__name__)
 from backend.app.routers import data_router, posts_router, health_router, lightrag_router, experts_router, content_plan_router
 from backend.app.routers.transcription import router as transcription_router
 from backend.app.routers.offers import router as offers_router
+from backend.app.routers.objections import router as objections_router
 
 # Try to import grammar router
 try:
@@ -60,6 +64,9 @@ app.include_router(posts_router, prefix=settings.api_v1_prefix)
 app.include_router(experts_router, prefix=settings.api_v1_prefix)
 app.include_router(content_plan_router, prefix=settings.api_v1_prefix)
 app.include_router(offers_router, prefix=settings.api_v1_prefix)
+print(f"DEBUG: Registering objections router with prefix: {settings.api_v1_prefix}")
+app.include_router(objections_router, prefix=settings.api_v1_prefix)
+print(f"DEBUG: Objections router registered. Total routes: {len([r for r in app.routes if 'objection' in str(r)])}")
 # Debug: print registered routes
 if settings.debug:
     print("Registered content plan routes:")

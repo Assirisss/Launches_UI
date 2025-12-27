@@ -10,6 +10,7 @@ import ExpertWork from './components/ExpertWork'
 import ExpertDetail from './components/ExpertDetail'
 import OfferCollection from './components/OfferCollection'
 import Library from './components/Library'
+import ObjectionHandler from './components/ObjectionHandler'
 import './App.css'
 
 function Sidebar() {
@@ -39,22 +40,29 @@ function Sidebar() {
           <span className="nav-icon">💼</span>
           <span className="nav-text">Оффера</span>
         </Link>
-        <Link 
-          to="/library" 
+        <Link
+          to="/library"
           className={`nav-item ${location.pathname.startsWith('/library') ? 'active' : ''}`}
         >
           <span className="nav-icon">📚</span>
           <span className="nav-text">Библиотека</span>
         </Link>
-        <Link 
-          to="/expert-work" 
+        <Link
+          to="/expert-work"
           className={`nav-item ${location.pathname.startsWith('/expert-work') ? 'active' : ''}`}
         >
           <span className="nav-icon">💼</span>
           <span className="nav-text">Работа с экспертом</span>
         </Link>
-        <Link 
-          to="/tools" 
+        <Link
+          to="/objections"
+          className={`nav-item ${location.pathname.startsWith('/objections') ? 'active' : ''}`}
+        >
+          <span className="nav-icon">💬</span>
+          <span className="nav-text">Отработка возражений</span>
+        </Link>
+        <Link
+          to="/tools"
           className={`nav-item ${location.pathname.startsWith('/tools') ? 'active' : ''}`}
         >
           <span className="nav-icon">🛠️</span>
@@ -82,6 +90,7 @@ function App() {
               <Route path="/expert-selection/:expertId" element={<ExpertDetail />} />
               <Route path="/library/*" element={<Library />} />
               <Route path="/expert-work/*" element={<ExpertWork />} />
+              <Route path="/objections" element={<ObjectionHandler />} />
               <Route path="/tools/*" element={<Tools />} />
               <Route path="/offers" element={<OfferCollection />} />
               <Route path="/" element={<ExpertSelection />} />

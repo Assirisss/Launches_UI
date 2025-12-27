@@ -44,6 +44,9 @@ OFFERS_AVAILABLE = False
 offers_router = None
 init_offers_table = None
 
+OBJECTIONS_AVAILABLE = False
+objections_router = None
+
 GRAMMAR_AVAILABLE = False
 grammar_router = None
 
@@ -89,6 +92,23 @@ except Exception as e:
     import traceback
     traceback.print_exc()
     OFFERS_AVAILABLE = False
+
+try:
+    # Import objections router
+    if str(backend_path) not in sys.path:
+        sys.path.insert(0, str(backend_path))
+
+    from backend.app.routers.objections import router as objections_router
+    OBJECTIONS_AVAILABLE = True
+    logger.info("Objections module loaded successfully")
+except ImportError as e:
+    logger.warning(f"Objections module not available (ImportError): {e}")
+    OBJECTIONS_AVAILABLE = False
+except Exception as e:
+    logger.error(f"Error loading objections module: {e}")
+    import traceback
+    traceback.print_exc()
+    OBJECTIONS_AVAILABLE = False
 
 try:
     # Import content plan router and service
@@ -175,6 +195,11 @@ if OFFERS_AVAILABLE and init_offers_table:
     # Include offers router
     app.include_router(offers_router, prefix="/api/v1")
     logger.info("Offers router registered at /api/v1/offers")
+
+# Include objections router (if available)
+if OBJECTIONS_AVAILABLE and objections_router:
+    app.include_router(objections_router, prefix="/api/v1")
+    logger.info("Objections router registered at /api/v1/objections")
 
 # Initialize content plan database on startup (if available)
 if CONTENT_PLAN_AVAILABLE and init_content_plan_table:
