@@ -123,11 +123,12 @@ async def delete_content_plan_post_by_id(post_id: str):
         )
 
 
-@router.get("/experts/{expert_id}/posts", response_model=List[ContentPlanPostResponse])
-async def get_expert_content_plan_posts(expert_id: str):
-    """Get list of all content plan posts for an expert."""
+@router.get("/posts", response_model=List[ContentPlanPostResponse])
+async def get_all_content_plan_posts():
+    """Get list of all content plan posts."""
     try:
-        posts = await list_content_plan_posts(expert_id=expert_id)
+        posts = await list_content_plan_posts()
+        logger.info(f"Retrieved {len(posts)} content plan posts")
         return posts
     except Exception as e:
         logger.error(f"Error getting content plan posts: {e}")
@@ -137,16 +138,14 @@ async def get_expert_content_plan_posts(expert_id: str):
         )
 
 
-@router.post("/experts/{expert_id}/posts", response_model=ContentPlanPostResponse, status_code=status.HTTP_201_CREATED)
-async def create_expert_content_plan_post(expert_id: str, post_data: ContentPlanPostCreate):
-    """Create a new content plan post for an expert."""
+@router.post("/posts", response_model=ContentPlanPostResponse, status_code=status.HTTP_201_CREATED)
+async def create_content_plan_post_endpoint(post_data: ContentPlanPostCreate):
+    """Create a new content plan post."""
     try:
-        # Override expert_id from URL to ensure consistency
         post = await create_content_plan_post(
             title=post_data.title,
             text=post_data.text,
             publish_date=post_data.publish_date,
-            expert_id=expert_id,
             parent_post_id=post_data.parent_post_id
         )
         return post
@@ -156,3 +155,4 @@ async def create_expert_content_plan_post(expert_id: str, post_data: ContentPlan
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to create content plan post: {str(e)}"
         )
+

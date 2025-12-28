@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import ContentPlanBlocks from './ContentPlanBlocks';
 import ContentPlanCalendar from './ContentPlanCalendar';
@@ -8,13 +8,16 @@ import './ContentPlan.css';
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
 
 function ContentPlan() {
-  const [expertId, setExpertId] = useState(null);
   const [viewMode, setViewMode] = useState('blocks'); // 'blocks' or 'calendar'
   const [posts, setPosts] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingPost, setEditingPost] = useState(null);
+  
+  // Ref to track loading state and prevent race conditions
+  const isLoadingRef = useRef(false);
+  const loadPostsAbortControllerRef = useRef(null);
 
   // Get today's date in YYYY-MM-DD format
   const getTodayDate = () => {
@@ -33,42 +36,75 @@ function ContentPlan() {
     parent_post_id: ''
   });
 
-  // Load first expert on mount
+  // Load posts on mount
   useEffect(() => {
-    loadFirstExpert();
+    console.log('ContentPlan mounted, loading posts...');
+    loadPosts();
+    
+    // Cleanup: cancel any pending requests when component unmounts
+    return () => {
+      console.log('ContentPlan unmounting, cancelling requests...');
+      if (loadPostsAbortControllerRef.current) {
+        loadPostsAbortControllerRef.current.abort();
+        loadPostsAbortControllerRef.current = null;
+      }
+      isLoadingRef.current = false;
+    };
   }, []);
 
-  // Load posts when expertId is available
-  useEffect(() => {
-    if (expertId) {
-      loadPosts();
-    }
-  }, [expertId]);
-
-  const loadFirstExpert = async () => {
-    try {
-      const response = await axios.get(`${API_BASE_URL}/api/v1/experts`);
-      const experts = response.data || [];
-      if (experts.length > 0) {
-        setExpertId(experts[0].id);
-      } else {
-        setError('Нет доступных экспертов. Создайте эксперта для работы с контент-планом.');
-      }
-    } catch (err) {
-      console.error('Error loading experts:', err);
-      setError('Ошибка загрузки экспертов');
-    }
-  };
-
   const loadPosts = async () => {
-    if (!expertId) return;
+    // Prevent multiple simultaneous calls
+    if (isLoadingRef.current) {
+      console.log('loadPosts already in progress, skipping...');
+      return;
+    }
 
+    // Cancel any previous request
+    if (loadPostsAbortControllerRef.current) {
+      console.log('Cancelling previous request...');
+      loadPostsAbortControllerRef.current.abort();
+      loadPostsAbortControllerRef.current = null;
+    }
+
+    // Create new AbortController for this request
+    const abortController = new AbortController();
+    loadPostsAbortControllerRef.current = abortController;
+    isLoadingRef.current = true;
+
+    console.log('Starting loadPosts...');
     setLoading(true);
     setError(null);
+    
     try {
-      const response = await axios.get(`${API_BASE_URL}/api/v1/content-plan/experts/${expertId}/posts`);
-      setPosts(response.data || []);
+      // Always load all posts (no expert filtering)
+      const url = `${API_BASE_URL}/api/v1/content-plan/posts`;
+      console.log('Making request to:', url);
+
+      const response = await axios.get(url, { signal: abortController.signal });
+      console.log('Response received, status:', response.status);
+      
+      // Check if request was aborted before processing
+      if (abortController.signal.aborted) {
+        console.log('loadPosts request was aborted after response');
+        isLoadingRef.current = false;
+        return;
+      }
+      
+      const postsData = response.data || [];
+      console.log(`Loaded ${postsData.length} posts from database`);
+      setPosts(postsData);
+      setLoading(false);
+      isLoadingRef.current = false;
+      console.log('loadPosts completed successfully');
+      
     } catch (err) {
+      // Check if request was aborted
+      if (axios.isCancel(err) || err.name === 'AbortError' || abortController.signal.aborted) {
+        console.log('loadPosts request was cancelled');
+        isLoadingRef.current = false;
+        return;
+      }
+      
       console.error('Error loading posts:', err);
       const errorDetail = err.response?.data?.detail;
       const errorMessage = typeof errorDetail === 'string'
@@ -78,17 +114,19 @@ function ContentPlan() {
           : (errorDetail?.msg || JSON.stringify(errorDetail) || err.message || 'Ошибка загрузки постов'));
       setError(errorMessage);
       setPosts([]);
-    } finally {
       setLoading(false);
+      isLoadingRef.current = false;
+      console.log('loadPosts completed with error');
+    } finally {
+      // Cleanup
+      if (loadPostsAbortControllerRef.current === abortController) {
+        loadPostsAbortControllerRef.current = null;
+      }
+      console.log('loadPosts finally block executed');
     }
   };
 
   const handleAddPost = async () => {
-    if (!expertId) {
-      setError('Эксперт не загружен');
-      return;
-    }
-
     if (!formData.title.trim() || !formData.text.trim() || !formData.publish_date) {
       setError('Заполните все поля');
       return;
@@ -104,10 +142,13 @@ function ContentPlan() {
         postData.parent_post_id = formData.parent_post_id;
       }
 
-      await axios.post(`${API_BASE_URL}/api/v1/content-plan/experts/${expertId}/posts`, postData);
+      await axios.post(`${API_BASE_URL}/api/v1/content-plan/posts`, postData);
 
       setShowAddModal(false);
       setFormData({ title: '', text: '', publish_date: getTodayDate(), parent_post_id: '' });
+      
+      // Small delay to ensure server has processed the change
+      await new Promise(resolve => setTimeout(resolve, 100));
       await loadPosts();
     } catch (err) {
       console.error('Error adding post:', err);
@@ -131,6 +172,9 @@ function ContentPlan() {
           parent_post_id: updateData.parent_post_id !== undefined ? updateData.parent_post_id : null
         };
         await axios.put(`${API_BASE_URL}/api/v1/content-plan/posts/${postId}`, postData);
+        
+        // Small delay to ensure server has processed the change
+        await new Promise(resolve => setTimeout(resolve, 100));
         await loadPosts();
         return;
       } catch (err) {
@@ -164,6 +208,9 @@ function ContentPlan() {
 
       setEditingPost(null);
       setFormData({ title: '', text: '', publish_date: getTodayDate(), parent_post_id: '' });
+      
+      // Small delay to ensure server has processed the change
+      await new Promise(resolve => setTimeout(resolve, 100));
       await loadPosts();
     } catch (err) {
       console.error('Error updating post:', err);
@@ -184,6 +231,9 @@ function ContentPlan() {
 
     try {
       await axios.delete(`${API_BASE_URL}/api/v1/content-plan/posts/${postId}`);
+      
+      // Small delay to ensure server has processed the change
+      await new Promise(resolve => setTimeout(resolve, 100));
       await loadPosts();
     } catch (err) {
       console.error('Error deleting post:', err);
@@ -232,6 +282,9 @@ function ContentPlan() {
           )}
         </div>
         <div className="content-plan-controls">
+          <div style={{ fontSize: '12px', color: '#666', marginBottom: '10px' }}>
+            Всего постов: {posts.length}
+          </div>
           <div className="view-mode-toggle">
             <button
               className={viewMode === 'blocks' ? 'active' : ''}
@@ -335,3 +388,4 @@ function ContentPlan() {
 }
 
 export default ContentPlan;
+

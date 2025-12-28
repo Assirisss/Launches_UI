@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useMemo, useRef, useEffect } from 'react';
 import {
   ReactFlow,
   Background,
@@ -64,7 +64,21 @@ const nodeTypes = {
 };
 
 function ContentPlanBlocks({ posts, onEdit, onDelete, onUpdatePost }) {
-  // Create nodes and edges from posts
+  // Use refs to store stable references to callbacks
+  const onEditRef = useRef(onEdit);
+  const onDeleteRef = useRef(onDelete);
+  const onUpdatePostRef = useRef(onUpdatePost);
+  const postsRef = useRef(posts);
+
+  // Update refs when props change
+  useEffect(() => {
+    onEditRef.current = onEdit;
+    onDeleteRef.current = onDelete;
+    onUpdatePostRef.current = onUpdatePost;
+    postsRef.current = posts;
+  }, [onEdit, onDelete, onUpdatePost, posts]);
+
+  // Create initial nodes and edges from posts (only used for initial state)
   const { initialNodes, initialEdges } = useMemo(() => {
     if (!posts || posts.length === 0) {
       return { initialNodes: [], initialEdges: [] };
@@ -79,8 +93,8 @@ function ContentPlanBlocks({ posts, onEdit, onDelete, onUpdatePost }) {
         text: post.text.length > 100 ? post.text.substring(0, 100) + '...' : post.text,
         publish_date: post.publish_date,
         post: post,
-        onEdit,
-        onDelete,
+        onEdit: onEditRef.current,
+        onDelete: onDeleteRef.current,
       },
     }));
 
@@ -97,26 +111,33 @@ function ContentPlanBlocks({ posts, onEdit, onDelete, onUpdatePost }) {
           animated: true,
           label: 'продолжение',
           style: { stroke: '#6a6a6a', strokeWidth: 2 },
+          deletable: true,
         });
       }
     });
 
     return { initialNodes: nodes, initialEdges: edges };
-  }, [posts, onEdit, onDelete, onUpdatePost]);
+  }, [posts]);
 
   const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
+
+  // Store nodes ref for position preservation
+  const nodesRef = useRef(nodes);
+  useEffect(() => {
+    nodesRef.current = nodes;
+  }, [nodes]);
 
   // Handle node click for editing
   const onNodeClick = useCallback(
     (event, node) => {
       // Find the post data
-      const post = posts.find(p => p.id === node.id);
-      if (post && onEdit) {
-        onEdit(post);
+      const post = postsRef.current.find(p => p.id === node.id);
+      if (post && onEditRef.current) {
+        onEditRef.current(post);
       }
     },
-    [posts, onEdit]
+    []
   );
 
   // Handle edge deletion
@@ -128,10 +149,11 @@ function ContentPlanBlocks({ posts, onEdit, onDelete, onUpdatePost }) {
       changes.forEach((change) => {
         if (change.type === 'remove' && change.id) {
           // Find the edge that was removed
-          const removedEdge = edges.find(e => e.id === change.id);
-          if (removedEdge && onUpdatePost) {
+          const currentEdges = edges;
+          const removedEdge = currentEdges.find(e => e.id === change.id);
+          if (removedEdge && onUpdatePostRef.current) {
             // Find the target post and remove its parent_post_id
-            const targetPost = posts.find(p => p.id === removedEdge.target);
+            const targetPost = postsRef.current.find(p => p.id === removedEdge.target);
             if (targetPost && targetPost.parent_post_id) {
               const updateData = {
                 title: targetPost.title,
@@ -139,13 +161,13 @@ function ContentPlanBlocks({ posts, onEdit, onDelete, onUpdatePost }) {
                 publish_date: targetPost.publish_date,
                 parent_post_id: null // Remove parent connection
               };
-              onUpdatePost(removedEdge.target, updateData);
+              onUpdatePostRef.current(removedEdge.target, updateData);
             }
           }
         }
       });
     },
-    [onEdgesChange, edges, posts, onUpdatePost]
+    [onEdgesChange, edges]
   );
 
   const onConnect = useCallback(
@@ -156,7 +178,8 @@ function ContentPlanBlocks({ posts, onEdit, onDelete, onUpdatePost }) {
       }
 
       // Check if connection already exists
-      const existingEdge = edges.find(
+      const currentEdges = edges;
+      const existingEdge = currentEdges.find(
         e => e.source === params.source && e.target === params.target
       );
       if (existingEdge) {
@@ -171,11 +194,12 @@ function ContentPlanBlocks({ posts, onEdit, onDelete, onUpdatePost }) {
         animated: true,
         label: 'продолжение',
         style: { stroke: '#6a6a6a', strokeWidth: 2 },
+        deletable: true,
       }, eds));
 
       // Update the target post's parent_post_id via API
-      if (onUpdatePost && params.target) {
-        const targetPost = posts.find(p => p.id === params.target);
+      if (onUpdatePostRef.current && params.target) {
+        const targetPost = postsRef.current.find(p => p.id === params.target);
         if (targetPost) {
           // Get current post data
           const updateData = {
@@ -185,7 +209,7 @@ function ContentPlanBlocks({ posts, onEdit, onDelete, onUpdatePost }) {
             parent_post_id: params.source // Set parent to source post
           };
           try {
-            await onUpdatePost(params.target, updateData);
+            await onUpdatePostRef.current(params.target, updateData);
           } catch (error) {
             // If update fails, remove the edge we just added
             setEdges((eds) => eds.filter(e => e.id !== `e${params.source}-${params.target}`));
@@ -193,26 +217,33 @@ function ContentPlanBlocks({ posts, onEdit, onDelete, onUpdatePost }) {
         }
       }
     },
-    [setEdges, onUpdatePost, posts, edges]
+    [setEdges, edges]
   );
 
-  // Update nodes when posts change - use ref to preserve positions
-  const nodesRef = React.useRef(nodes);
-  React.useEffect(() => {
-    nodesRef.current = nodes;
-  }, [nodes]);
-
-  React.useEffect(() => {
-    if (!posts || posts.length === 0) {
-      setNodes([]);
-      setEdges([]);
+  // Update nodes and edges when posts change - use ref to preserve positions
+  useEffect(() => {
+    // Only update if posts actually changed (not just reference)
+    const currentPosts = postsRef.current;
+    if (!currentPosts || currentPosts.length === 0) {
+      // Only clear if we had posts before (to avoid flickering)
+      if (nodes.length > 0 || edges.length > 0) {
+        setNodes([]);
+        setEdges([]);
+      }
       return;
     }
 
-    const newNodes = posts.map((post, index) => {
+    // Create a map of existing node positions
+    const existingPositions = new Map();
+    nodesRef.current.forEach(node => {
+      existingPositions.set(node.id, node.position);
+    });
+
+    // Create new nodes, preserving positions where possible
+    const newNodes = currentPosts.map((post, index) => {
       // Try to preserve existing position if node exists
-      const existingNode = nodesRef.current.find(n => n.id === post.id);
-      const position = existingNode?.position || { x: 100, y: index * VERTICAL_SPACING + 50 };
+      const existingPosition = existingPositions.get(post.id);
+      const position = existingPosition || { x: 100, y: index * VERTICAL_SPACING + 50 };
 
       return {
         id: post.id,
@@ -223,32 +254,45 @@ function ContentPlanBlocks({ posts, onEdit, onDelete, onUpdatePost }) {
           text: post.text.length > 100 ? post.text.substring(0, 100) + '...' : post.text,
           publish_date: post.publish_date,
           post: post,
-          onEdit,
-          onDelete,
+          onEdit: onEditRef.current,
+          onDelete: onDeleteRef.current,
         },
       };
     });
 
+    // Create new edges based on parent_post_id relationships
     const newEdges = [];
-
-    // Create edges based on parent_post_id relationships only
-    posts.forEach((post) => {
+    currentPosts.forEach((post) => {
       if (post.parent_post_id) {
-        newEdges.push({
-          id: `e${post.parent_post_id}-${post.id}`,
-          source: post.parent_post_id,
-          target: post.id,
-          type: 'smoothstep',
-          animated: true,
-          label: 'продолжение',
-          style: { stroke: '#6a6a6a', strokeWidth: 2 },
-        });
+        // Verify that both source and target posts exist
+        const sourceExists = currentPosts.some(p => p.id === post.parent_post_id);
+        const targetExists = currentPosts.some(p => p.id === post.id);
+        if (sourceExists && targetExists) {
+          newEdges.push({
+            id: `e${post.parent_post_id}-${post.id}`,
+            source: post.parent_post_id,
+            target: post.id,
+            type: 'smoothstep',
+            animated: true,
+            label: 'продолжение',
+            style: { stroke: '#6a6a6a', strokeWidth: 2 },
+            deletable: true,
+          });
+        }
       }
     });
 
-    setNodes(newNodes);
-    setEdges(newEdges);
-  }, [posts, onEdit, onDelete, setNodes, setEdges]);
+    // Only update if there are actual changes to avoid unnecessary re-renders
+    const nodesChanged = JSON.stringify(nodes.map(n => ({ id: n.id, position: n.position }))) !== 
+                         JSON.stringify(newNodes.map(n => ({ id: n.id, position: n.position })));
+    const edgesChanged = JSON.stringify(edges.map(e => ({ id: e.id, source: e.source, target: e.target }))) !== 
+                         JSON.stringify(newEdges.map(e => ({ id: e.id, source: e.source, target: e.target })));
+
+    if (nodesChanged || edgesChanged) {
+      setNodes(newNodes);
+      setEdges(newEdges);
+    }
+  }, [posts, setNodes, setEdges, nodes, edges]);
 
   if (posts.length === 0) {
     return (
@@ -273,8 +317,6 @@ function ContentPlanBlocks({ posts, onEdit, onDelete, onUpdatePost }) {
         maxZoom={2}
         nodesDraggable={true}
         nodesConnectable={true}
-        edgesDeletable={true}
-        elementsSelectable={true}
       >
         <Background />
         <Controls />
@@ -284,3 +326,4 @@ function ContentPlanBlocks({ posts, onEdit, onDelete, onUpdatePost }) {
 }
 
 export default ContentPlanBlocks;
+

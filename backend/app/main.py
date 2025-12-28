@@ -115,6 +115,26 @@ app.include_router(lightrag_router, prefix=settings.api_v1_prefix)
 app.include_router(transcription_router, prefix=settings.api_v1_prefix)
 
 
+# Favicon handler - return 204 (No Content) to prevent 404 errors
+@app.get("/favicon.ico")
+async def favicon():
+    """Handle favicon requests - return 204 to prevent 404 errors"""
+    favicon_path = static_dir / "favicon.ico"
+    if favicon_path.exists():
+        return FileResponse(favicon_path)
+    # Return 204 No Content if favicon doesn't exist (standard practice)
+    from fastapi.responses import Response
+    return Response(status_code=204)
+
+@app.get("/favicon.svg")
+async def favicon_svg():
+    """Handle SVG favicon requests"""
+    favicon_path = static_dir / "favicon.svg"
+    if favicon_path.exists():
+        return FileResponse(favicon_path)
+    from fastapi.responses import Response
+    return Response(status_code=204)
+
 # SPA fallback - must be last to catch all unmatched routes
 @app.get("/{full_path:path}")
 async def serve_spa(full_path: str):

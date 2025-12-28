@@ -70,12 +70,13 @@ async def create_content_plan_post(
     title: str,
     text: str,
     publish_date: date,
-    expert_id: str,
     parent_post_id: Optional[str] = None
 ) -> dict:
     """Create a new content plan post."""
     post_id = str(uuid.uuid4())
     now = datetime.utcnow()
+    # Use default expert_id - content plan is independent of experts
+    default_expert_id = 'default'
 
     try:
         pool = await get_pool()
@@ -85,7 +86,7 @@ async def create_content_plan_post(
                 INSERT INTO content_plan_posts (id, title, text, publish_date, expert_id, parent_post_id, created_at, updated_at)
                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
                 """,
-                post_id, title, text, publish_date, expert_id, parent_post_id, now, now
+                post_id, title, text, publish_date, default_expert_id, parent_post_id, now, now
             )
 
             # Fetch the created post
@@ -136,20 +137,14 @@ async def get_content_plan_post(post_id: str) -> Optional[dict]:
         raise
 
 
-async def list_content_plan_posts(expert_id: Optional[str] = None) -> List[dict]:
-    """List all content plan posts, optionally filtered by expert_id."""
+async def list_content_plan_posts() -> List[dict]:
+    """List all content plan posts."""
     try:
         pool = await get_pool()
         async with pool.acquire() as conn:
-            if expert_id:
-                rows = await conn.fetch(
-                    "SELECT id, title, text, publish_date, expert_id, parent_post_id, created_at, updated_at FROM content_plan_posts WHERE expert_id = $1 ORDER BY publish_date ASC, created_at ASC",
-                    expert_id
-                )
-            else:
-                rows = await conn.fetch(
-                    "SELECT id, title, text, publish_date, expert_id, parent_post_id, created_at, updated_at FROM content_plan_posts ORDER BY publish_date ASC, created_at ASC"
-                )
+            rows = await conn.fetch(
+                "SELECT id, title, text, publish_date, expert_id, parent_post_id, created_at, updated_at FROM content_plan_posts ORDER BY publish_date ASC, created_at ASC"
+            )
             return [
                 {
                     "id": row["id"],
@@ -242,3 +237,4 @@ async def delete_content_plan_post(post_id: str) -> bool:
     except Exception as e:
         logger.error(f"Error deleting content plan post: {e}")
         raise
+
