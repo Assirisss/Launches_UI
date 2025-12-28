@@ -38,11 +38,7 @@ logger = logging.getLogger(__name__)
 
 # Try to import LLMService - if it fails, the analyze endpoint will be disabled
 try:
-    # Try to import from services.llm_service (root level)
-    backend_path = Path(__file__).parent.parent.parent
-    if str(backend_path) not in sys.path:
-        sys.path.insert(0, str(backend_path))
-    from services.llm_service import LLMService
+    from backend.app.services.llm_service import LLMService
     LLM_SERVICE_AVAILABLE = True
     logger.info("LLMService module loaded successfully")
 except ImportError as e:

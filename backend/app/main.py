@@ -1,13 +1,16 @@
 """Main FastAPI application."""
 import logging
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from pathlib import Path
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
 
 from backend.app.core.config import settings
 
 logger = logging.getLogger(__name__)
-from backend.app.routers import data_router, posts_router, health_router, lightrag_router, experts_router, content_plan_router
+from backend.app.routers import data_router, posts_router, books_router, health_router, lightrag_router, experts_router, content_plan_router
 from backend.app.routers.transcription import router as transcription_router
 from backend.app.routers.offers import router as offers_router
 from backend.app.routers.objections import router as objections_router
@@ -48,6 +51,19 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+# Mount static files for frontend
+static_dir = Path(__file__).parent.parent.parent / "static"
+if static_dir.exists():
+    logger.info(f"Static directory found: {static_dir}")
+    assets_dir = static_dir / "assets"
+    if assets_dir.exists():
+        app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="assets")
+        logger.info(f"Mounted /assets from {assets_dir}")
+    app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
+    logger.info(f"Mounted /static from {static_dir}")
+else:
+    logger.warning(f"Static directory not found: {static_dir}")
+
 # Configure CORS
 app.add_middleware(
     CORSMiddleware,
@@ -57,8 +73,26 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Root endpoint - serve frontend or API info
+@app.get("/")
+async def root():
+    """Serve React app or API info"""
+    index_path = static_dir / "index.html"
+    if index_path.exists():
+        return FileResponse(index_path)
+    return {
+        "message": "Launches UI API",
+        "version": "0.1.0",
+        "docs": "/docs",
+        "health": "/health"
+    }
+
+
 # Include routers
 app.include_router(health_router)
+# Books router - mount twice for compatibility (old frontend uses /books, new uses /api/v1/books)
+app.include_router(books_router)  # Without prefix for backward compatibility
+app.include_router(books_router, prefix=settings.api_v1_prefix)  # With prefix for new API
 app.include_router(data_router, prefix=settings.api_v1_prefix)
 app.include_router(posts_router, prefix=settings.api_v1_prefix)
 app.include_router(experts_router, prefix=settings.api_v1_prefix)
@@ -75,10 +109,34 @@ if settings.debug:
             print(f"  {route.methods if hasattr(route, 'methods') else 'N/A'} {route.path}")
 if GRAMMAR_AVAILABLE and grammar_router:
     app.include_router(grammar_router, prefix=settings.api_v1_prefix)
-# LightRAG router - already has /lightrag prefix, add /api/v1
+# LightRAG router - mount with /api/v1 prefix for frontend compatibility
 app.include_router(lightrag_router, prefix=settings.api_v1_prefix)
 # Transcription router with WebSocket support
 app.include_router(transcription_router, prefix=settings.api_v1_prefix)
+
+
+# SPA fallback - must be last to catch all unmatched routes
+@app.get("/{full_path:path}")
+async def serve_spa(full_path: str):
+    """
+    Catch-all route for SPA - serves index.html for frontend routes
+    Excludes API routes which should return 404 if not found
+    """
+    # Don't serve SPA for API routes (including /api/v1/lightrag and /books)
+    if full_path.startswith(("api", "health", "books", "static", "assets", "docs")):
+        raise HTTPException(status_code=404, detail="Not found")
+
+    # Serve index.html for all other routes (SPA routing)
+    index_path = static_dir / "index.html"
+    if index_path.exists():
+        return FileResponse(index_path)
+
+    # If no frontend built, return API info
+    return {
+        "message": "Launches UI API",
+        "version": "0.1.0",
+        "docs": "/docs"
+    }
 
 
 if __name__ == "__main__":

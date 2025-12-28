@@ -5,12 +5,27 @@ import tempfile
 import subprocess
 import shutil
 import logging
+import uuid
 import httpx
 from fastapi import APIRouter, UploadFile, File, HTTPException
+from pydantic import BaseModel, Field
+
+from backend.app.services import QdrantService
 
 router = APIRouter(tags=["Data"])
 
 logger = logging.getLogger(__name__)
+
+# Lazy service initialization
+qdrant_service = None
+
+
+def get_qdrant_service() -> QdrantService:
+    """Get or create Qdrant service"""
+    global qdrant_service
+    if qdrant_service is None:
+        qdrant_service = QdrantService()
+    return qdrant_service
 
 
 @router.post("/transcribe/split")
@@ -446,3 +461,283 @@ async def transcribe_audio(file: UploadFile = File(...)):
         error_trace = traceback.format_exc()
         logger.error(f"Transcription error: {str(e)}\n{error_trace}")
         raise HTTPException(status_code=500, detail=f"Transcription error: {str(e)}")
+
+
+@router.post("/transcribe/video")
+async def transcribe_video(file: UploadFile = File(...)):
+    """
+    Transcribe video file by extracting audio and using Whisper API via Polza.AI
+
+    Process:
+    1. Extract audio from video using ffmpeg
+    2. Transcribe extracted audio using Whisper API
+
+    Supported video formats: MP4, WEBM, AVI, MOV, MKV
+    Maximum file size: 50MB (video)
+    """
+    # Validate file type
+    allowed_extensions = {'.mp4', '.webm', '.avi', '.mov', '.mkv', '.m4v', '.flv'}
+    file_ext = os.path.splitext(file.filename)[1].lower() if file.filename else ''
+
+    if not file_ext and hasattr(file, 'content_type') and file.content_type:
+        content_type_map = {
+            'video/mp4': '.mp4',
+            'video/webm': '.webm',
+            'video/avi': '.avi',
+            'video/quicktime': '.mov',
+            'video/x-matroska': '.mkv',
+        }
+        file_ext = content_type_map.get(file.content_type, '')
+
+    if file_ext not in allowed_extensions:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported video format: {file_ext or 'unknown'}. Allowed: {', '.join(allowed_extensions)}"
+        )
+
+    # Create temporary directory
+    temp_dir = tempfile.mkdtemp()
+    video_file = os.path.join(temp_dir, f"video{file_ext}")
+    audio_file = os.path.join(temp_dir, "audio.mp3")
+
+    try:
+        logger.info(f"Video transcription request - filename: {file.filename}, extension: {file_ext}")
+
+        # Save uploaded video file
+        content = await file.read()
+        video_size_mb = len(content) / 1024 / 1024
+
+        # Check video file size (allow up to 50MB for video)
+        if len(content) > 50 * 1024 * 1024:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Video file too large ({video_size_mb:.1f} MB). Maximum: 50MB"
+            )
+
+        logger.info(f"Video file size: {video_size_mb:.2f} MB")
+
+        with open(video_file, 'wb') as f:
+            f.write(content)
+
+        logger.info(f"Video saved to: {video_file}")
+
+        # Extract audio from video using ffmpeg
+        logger.info("Extracting audio from video...")
+        cmd = [
+            'ffmpeg',
+            '-i', video_file,
+            '-vn',  # No video
+            '-acodec', 'libmp3lame',  # MP3 codec
+            '-ar', '16000',  # 16kHz sample rate (good for speech recognition)
+            '-ac', '1',  # Mono channel
+            '-b:a', '64k',  # 64kbps bitrate (reduces file size)
+            audio_file
+        ]
+
+        result = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            timeout=300  # 5 minutes timeout
+        )
+
+        if result.returncode != 0:
+            logger.error(f"FFmpeg stderr: {result.stderr}")
+            raise HTTPException(
+                status_code=500,
+                detail=f"Failed to extract audio from video: {result.stderr[:500]}"
+            )
+
+        if not os.path.exists(audio_file):
+            raise HTTPException(
+                status_code=500,
+                detail="Audio extraction failed - no audio file created"
+            )
+
+        # Read extracted audio file
+        with open(audio_file, 'rb') as f:
+            audio_content = f.read()
+
+        audio_size_mb = len(audio_content) / 1024 / 1024
+        logger.info(f"Extracted audio size: {audio_size_mb:.2f} MB")
+
+        # Check extracted audio size
+        if len(audio_content) > 9 * 1024 * 1024:
+            logger.warning(f"Extracted audio is large ({audio_size_mb:.1f} MB), may need splitting")
+            raise HTTPException(
+                status_code=400,
+                detail=f"Extracted audio too large ({audio_size_mb:.1f} MB). Try shorter video or use split function."
+            )
+
+        # Transcribe audio using Polza.AI API (same logic as /transcribe endpoint)
+        logger.info("Transcribing extracted audio...")
+
+        api_key = os.getenv("POLZA_AI_API_KEY", "")
+        if not api_key:
+            raise HTTPException(status_code=500, detail="Polza.AI API key not configured")
+
+        # Prepare audio data
+        base64_content = base64.b64encode(audio_content).decode('utf-8')
+        file_data_uri = f"data:audio/mpeg;base64,{base64_content}"
+
+        data_uri_size_mb = len(file_data_uri) / 1024 / 1024
+        logger.info(f"Audio data URI size: {data_uri_size_mb:.2f} MB")
+
+        if len(file_data_uri) > 20 * 1024 * 1024:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Encoded audio too large ({data_uri_size_mb:.2f} MB, max: 20 MB)"
+            )
+
+        payload = {
+            "model": "whisper-1",
+            "file": file_data_uri,
+            "language": "ru",
+        }
+
+        # Call Whisper API
+        timeout = httpx.Timeout(300.0, connect=30.0, read=300.0, write=300.0, pool=30.0)
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            response = await client.post(
+                "https://api.polza.ai/api/v1/audio/transcriptions",
+                headers={
+                    "Authorization": f"Bearer {api_key}",
+                    "Content-Type": "application/json",
+                },
+                json=payload,
+            )
+
+            logger.info(f"Transcription API response status: {response.status_code}")
+
+            if response.status_code not in (200, 201):
+                error_detail = response.text
+                logger.error(f"API error response: {error_detail}")
+                raise HTTPException(
+                    status_code=response.status_code,
+                    detail=f"Transcription API error: {error_detail[:500]}"
+                )
+
+            result = response.json()
+            transcription_text = result.get("text", "")
+
+            if not transcription_text:
+                raise HTTPException(
+                    status_code=500,
+                    detail="Transcription API returned empty text"
+                )
+
+            return {
+                "transcription": transcription_text,
+                "language": result.get("language", "ru"),
+                "duration": result.get("duration"),
+                "segments": result.get("segments", []),
+                "usage": result.get("usage", {}),
+                "video_size_mb": round(video_size_mb, 2),
+                "audio_size_mb": round(audio_size_mb, 2),
+            }
+
+    except subprocess.TimeoutExpired:
+        logger.error("FFmpeg operation timed out")
+        raise HTTPException(status_code=504, detail="Audio extraction timed out")
+    except HTTPException:
+        raise
+    except Exception as e:
+        import traceback
+        error_trace = traceback.format_exc()
+        logger.error(f"Video transcription error: {str(e)}\n{error_trace}")
+        raise HTTPException(status_code=500, detail=f"Video transcription error: {str(e)}")
+    finally:
+        # Cleanup temp files
+        if os.path.exists(temp_dir):
+            shutil.rmtree(temp_dir, ignore_errors=True)
+            logger.info("Temporary files cleaned up")
+
+
+# Transcription storage endpoints
+
+class SaveTranscriptionRequest(BaseModel):
+    text: str = Field(..., description="Transcription text")
+    filename: str = Field(..., description="Original filename")
+    file_size: int = Field(..., description="File size in bytes")
+
+
+@router.post("/transcriptions/save")
+async def save_transcription(request: SaveTranscriptionRequest):
+    """
+    Save transcription to Qdrant
+
+    Args:
+        request: Transcription data
+
+    Returns:
+        Transcription ID and success message
+    """
+    try:
+        transcription_id = str(uuid.uuid4())
+        qdrant = get_qdrant_service()
+
+        qdrant.save_transcription(
+            transcription_id=transcription_id,
+            text=request.text,
+            filename=request.filename,
+            file_size=request.file_size,
+        )
+
+        return {
+            "transcription_id": transcription_id,
+            "message": "Transcription saved successfully"
+        }
+    except Exception as e:
+        logger.error(f"Error saving transcription: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Error saving transcription: {str(e)}")
+
+
+@router.get("/transcriptions")
+async def get_transcriptions(limit: int = 50, offset: int = 0):
+    """
+    Get list of transcriptions from Qdrant
+
+    Args:
+        limit: Maximum number of results (default: 50)
+        offset: Offset for pagination (default: 0)
+
+    Returns:
+        List of transcriptions
+    """
+    try:
+        qdrant = get_qdrant_service()
+        transcriptions = qdrant.get_transcriptions(limit=limit, offset=offset)
+
+        return {
+            "transcriptions": transcriptions,
+            "count": len(transcriptions)
+        }
+    except Exception as e:
+        logger.error(f"Error getting transcriptions: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Error getting transcriptions: {str(e)}")
+
+
+@router.delete("/transcriptions/{transcription_id}")
+async def delete_transcription(transcription_id: str):
+    """
+    Delete transcription from Qdrant
+
+    Args:
+        transcription_id: Transcription ID to delete
+
+    Returns:
+        Success message
+    """
+    try:
+        qdrant = get_qdrant_service()
+        deleted = qdrant.delete_transcription(transcription_id=transcription_id)
+
+        if deleted:
+            return {"message": "Transcription deleted successfully"}
+        else:
+            raise HTTPException(status_code=404, detail="Transcription not found")
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error deleting transcription: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Error deleting transcription: {str(e)}")

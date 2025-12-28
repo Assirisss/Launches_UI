@@ -68,7 +68,7 @@ async def list_offer_books(collection_name: Optional[str] = None):
         if str(backend_path) not in sys.path:
             sys.path.insert(0, str(backend_path))
         
-        from services import QdrantService
+        from backend.app.services.qdrant_service import QdrantService
         
         qdrant = QdrantService(collection_name=collection_name or "books_offers")
         
@@ -107,7 +107,9 @@ async def upload_offer_book_file(
         if str(backend_path) not in sys.path:
             sys.path.insert(0, str(backend_path))
         
-        from services import ChunkingService, EmbeddingService, QdrantService
+        from backend.app.services.chunking_service import ChunkingService
+        from backend.app.services.embedding_service import EmbeddingService
+        from backend.app.services.qdrant_service import QdrantService
         
         # Read file content
         content = await file.read()
@@ -146,7 +148,7 @@ async def upload_offer_book_file(
         qdrant = QdrantService(collection_name="books_offers")
         
         # Split into chunks
-        from models.document import Chunk
+        from backend.app.models.document import Chunk
         chunks = chunking.chunk_text(
             text=text_content,
             book_id=book_id,
@@ -198,7 +200,7 @@ async def delete_offer_book(book_id: str, collection_name: Optional[str] = None)
         if str(backend_path) not in sys.path:
             sys.path.insert(0, str(backend_path))
         
-        from services import QdrantService
+        from backend.app.services.qdrant_service import QdrantService
         
         qdrant = QdrantService(collection_name=collection_name or "books_offers")
         

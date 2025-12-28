@@ -33,8 +33,6 @@ class EmbeddingService:
         self.dimension = dimension
         self.batch_size = batch_size
 
-        # Не проверяем API ключ при инициализации - проверяем только при использовании
-
     @retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=2, max=10))
     async def _get_embeddings_batch(self, texts: List[str]) -> List[List[float]]:
         """
@@ -78,7 +76,7 @@ class EmbeddingService:
         """
         if not self.api_key:
             raise ValueError("Polza.AI API key is required. Set POLZA_AI_API_KEY environment variable.")
-        
+
         all_embeddings = []
 
         # Process in batches
@@ -101,4 +99,3 @@ class EmbeddingService:
         """
         embeddings = await self.get_embeddings([text])
         return embeddings[0] if embeddings else []
-

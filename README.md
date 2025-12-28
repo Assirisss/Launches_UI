@@ -30,6 +30,12 @@ poetry shell
 
 ### Разработка
 
+#### Быстрый старт (рекомендуемый)
+Запуск обоих серверов (backend + frontend) одной командой:
+```bash
+./dev.sh
+```
+
 #### Backend (FastAPI)
 Запуск приложения:
 ```bash
@@ -57,27 +63,47 @@ npm run build
 
 ```
 Launches_UI/
-├── main.py            # FastAPI приложение
-├── models/            # Модели данных
-│   └── document.py    # Модели для документов и чанков
-├── services/          # Сервисы
-│   ├── chunking_service.py    # Разбиение текста на чанки
-│   ├── embedding_service.py   # Векторизация через Polza.AI
-│   └── qdrant_service.py      # Работа с Qdrant
-├── frontend/          # React приложение
+├── backend/                    # ⚡ ГЛАВНЫЙ МОДУЛЬ FastAPI
+│   └── app/
+│       ├── main.py            # Точка входа приложения
+│       ├── routers/           # API endpoints
+│       │   ├── books.py       # Библиотека книг (Qdrant)
+│       │   ├── posts.py       # Генерация постов
+│       │   ├── experts.py     # Работа с экспертами
+│       │   ├── objections.py  # Отработка возражений
+│       │   ├── transcription.py # Транскрибация (WebSocket)
+│       │   ├── data.py        # Данные и транскрипции
+│       │   ├── offers.py      # Управление офферами
+│       │   ├── content_plan.py # Контент-план
+│       │   ├── grammar.py     # Проверка грамматики
+│       │   ├── health.py      # Health checks
+│       │   └── lightrag.py    # LightRAG proxy
+│       ├── services/          # Сервисы
+│       │   ├── chunking_service.py
+│       │   ├── embedding_service.py
+│       │   ├── qdrant_service.py
+│       │   ├── llm_service.py
+│       │   └── ...
+│       ├── models/            # Pydantic модели
+│       └── core/              # Конфигурация
+├── frontend/                   # React приложение
 │   ├── src/
-│   │   ├── components/
-│   │   │   └── BookUploader.jsx  # Компонент загрузки книг
+│   │   ├── components/        # React компоненты
 │   │   ├── App.jsx
 │   │   └── main.jsx
 │   ├── package.json
 │   └── vite.config.js
-├── static/            # Собранные статические файлы (генерируется)
-├── pyproject.toml     # Конфигурация Poetry
-├── docker-compose.yml  # Docker Compose конфигурация
-├── Dockerfile         # Docker образ
-└── README.md          # Документация
+├── lightrag/                   # LightRAG интеграция
+├── qdrant/                     # Qdrant данные
+├── static/                     # Frontend build (генерируется)
+├── dev.sh                      # 🚀 Скрипт для разработки
+├── pyproject.toml              # Poetry конфигурация
+├── docker-compose.yml          # Docker Compose
+├── Dockerfile                  # Docker образ
+└── README.md                   # Документация
 ```
+
+> **✅ Модульная архитектура:** Проект использует модульную структуру в `backend/app/`
 
 ## 🛠 Технологии
 

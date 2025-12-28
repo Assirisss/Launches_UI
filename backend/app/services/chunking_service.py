@@ -2,7 +2,7 @@
 
 import tiktoken
 from typing import List, Optional
-from models.document import Chunk
+from backend.app.models.document import Chunk
 
 
 class ChunkingService:
@@ -22,9 +22,9 @@ class ChunkingService:
         self.encoding = tiktoken.get_encoding(encoding_name)
 
     def chunk_text(
-        self, 
-        text: str, 
-        book_id: str, 
+        self,
+        text: str,
+        book_id: str,
         book_title: Optional[str] = None,
         metadata: Optional[dict] = None
     ) -> List[Chunk]:
@@ -46,7 +46,7 @@ class ChunkingService:
 
         # Prepare base metadata
         base_metadata = metadata.copy() if metadata else {}
-        
+
         chunks = []
         start_token = 0
         chunk_index = 0
@@ -100,4 +100,3 @@ class ChunkingService:
             Number of tokens
         """
         return len(self.encoding.encode(text))
-

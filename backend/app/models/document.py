@@ -37,4 +37,3 @@ class SearchResult(BaseModel):
     book_title: Optional[str] = Field(None, description="Book title")
     chunk_index: int = Field(..., description="Chunk index")
     metadata: Dict[str, Any] = Field(default_factory=dict, description="Additional metadata")
-

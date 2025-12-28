@@ -37,7 +37,7 @@ async def list_objection_books(collection_name: Optional[str] = None):
         if str(backend_path) not in sys.path:
             sys.path.insert(0, str(backend_path))
 
-        from services import QdrantService
+        from backend.app.services.qdrant_service import QdrantService
 
         qdrant = QdrantService(collection_name=collection_name or "books_objections")
 
@@ -76,7 +76,9 @@ async def upload_objection_book_file(
         if str(backend_path) not in sys.path:
             sys.path.insert(0, str(backend_path))
 
-        from services import ChunkingService, EmbeddingService, QdrantService
+        from backend.app.services.chunking_service import ChunkingService
+        from backend.app.services.embedding_service import EmbeddingService
+        from backend.app.services.qdrant_service import QdrantService
 
         # Read file content
         content = await file.read()
@@ -115,7 +117,7 @@ async def upload_objection_book_file(
         qdrant = QdrantService(collection_name="books_objections")
 
         # Split into chunks
-        from models.document import Chunk
+        from backend.app.models.document import Chunk
         chunks = chunking.chunk_text(
             text=text_content,
             book_id=book_id,
@@ -167,7 +169,7 @@ async def delete_objection_book(book_id: str, collection_name: Optional[str] = N
         if str(backend_path) not in sys.path:
             sys.path.insert(0, str(backend_path))
 
-        from services import QdrantService
+        from backend.app.services.qdrant_service import QdrantService
 
         qdrant = QdrantService(collection_name=collection_name or "books_objections")
 
@@ -214,8 +216,9 @@ async def process_objection(request: ObjectionRequest):
         if str(backend_path) not in sys.path:
             sys.path.insert(0, str(backend_path))
 
-        from services import QdrantService, EmbeddingService
-        from services.llm_service import LLMService
+        from backend.app.services.qdrant_service import QdrantService
+        from backend.app.services.embedding_service import EmbeddingService
+        from backend.app.services.llm_service import LLMService
 
         objection_text = request.objection.strip()
         if not objection_text:

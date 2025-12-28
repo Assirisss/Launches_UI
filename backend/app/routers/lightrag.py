@@ -7,7 +7,7 @@ import os
 router = APIRouter(prefix="/lightrag", tags=["LightRAG"])
 
 # LightRAG WebUI server URL (internal Docker network)
-LIGHTRAG_SERVER_URL = os.getenv("LIGHTRAG_SERVER_URL", "http://lightrag-webui:9621")
+LIGHTRAG_SERVER_URL = os.getenv("LIGHTRAG_URL", os.getenv("LIGHTRAG_SERVER_URL", "http://lightrag:9621"))
 
 
 async def _proxy_request(request: Request, path: str = ""):
