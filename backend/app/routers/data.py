@@ -7,10 +7,11 @@ import shutil
 import logging
 import uuid
 import httpx
-from fastapi import APIRouter, UploadFile, File, HTTPException
+from fastapi import APIRouter, UploadFile, File, HTTPException, Depends
 from pydantic import BaseModel, Field
 
 from backend.app.services import QdrantService
+from backend.app.core.dependencies import get_current_user
 
 router = APIRouter(tags=["Data"])
 
@@ -693,20 +694,26 @@ async def save_transcription(request: SaveTranscriptionRequest):
 
 
 @router.get("/transcriptions")
-async def get_transcriptions(limit: int = 50, offset: int = 0):
+async def get_transcriptions(
+    limit: int = 50,
+    offset: int = 0,
+    current_user: dict = Depends(get_current_user)
+):
     """
-    Get list of transcriptions from Qdrant
+    Get list of transcriptions from Qdrant for current user
 
     Args:
         limit: Maximum number of results (default: 50)
         offset: Offset for pagination (default: 0)
+        current_user: Current authenticated user
 
     Returns:
         List of transcriptions
     """
     try:
+        user_id = current_user["id"]
         qdrant = get_qdrant_service()
-        transcriptions = qdrant.get_transcriptions(limit=limit, offset=offset)
+        transcriptions = qdrant.get_transcriptions(limit=limit, offset=offset, user_id=user_id)
 
         return {
             "transcriptions": transcriptions,

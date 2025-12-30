@@ -1,6 +1,7 @@
 """Transcription router with WebSocket support."""
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect, UploadFile, File, HTTPException
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect, UploadFile, File, HTTPException, Depends
 from backend.app.services.transcription_manager import transcription_manager
+from backend.app.core.dependencies import get_current_user
 import logging
 import asyncio
 
@@ -60,7 +61,10 @@ async def websocket_endpoint(websocket: WebSocket, task_id: str):
 
 
 @router.post("/start")
-async def start_transcription(file: UploadFile = File(...)):
+async def start_transcription(
+    file: UploadFile = File(...),
+    current_user: dict = Depends(get_current_user)
+):
     """
     Начать транскрибацию файла (аудио или видео).
 
@@ -87,8 +91,9 @@ async def start_transcription(file: UploadFile = File(...)):
         file_size=len(content)
     )
 
-    # Запускаем обработку в фоне
-    asyncio.create_task(process_transcription_task(task_id, content, file.filename))
+    # Запускаем обработку в фоне, передаем user_id
+    user_id = current_user["id"]
+    asyncio.create_task(process_transcription_task(task_id, content, file.filename, user_id))
 
     return {
         "task_id": task_id,
@@ -98,7 +103,43 @@ async def start_transcription(file: UploadFile = File(...)):
     }
 
 
-async def process_transcription_task(task_id: str, content: bytes, filename: str):
+@router.get("/list")
+async def list_transcriptions(
+    limit: int = 50,
+    offset: int = 0,
+    current_user: dict = Depends(get_current_user)
+):
+    """
+    Получить список транскрипций текущего пользователя.
+
+    Args:
+        limit: Максимальное количество результатов
+        offset: Смещение для пагинации
+        current_user: Текущий пользователь (из токена)
+
+    Returns:
+        Список транскрипций пользователя
+    """
+    try:
+        from main import qdrant
+
+        user_id = current_user["id"]
+        transcriptions = qdrant.get_transcriptions(
+            limit=limit,
+            offset=offset,
+            user_id=user_id
+        )
+
+        return {"transcriptions": transcriptions}
+    except Exception as e:
+        logger.error(f"Error getting transcriptions: {e}")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to get transcriptions: {str(e)}"
+        )
+
+
+async def process_transcription_task(task_id: str, content: bytes, filename: str, user_id: str):
     """
     Обработка транскрибации в фоновом режиме.
 
@@ -114,7 +155,7 @@ async def process_transcription_task(task_id: str, content: bytes, filename: str
     from backend.app.models.transcription import TranscriptionError, TranscriptionStage
     import traceback
 
-    logger.info(f"[TASK {task_id}] Starting transcription task for file {filename}")
+    logger.info(f"[TASK {task_id}] Starting transcription task for file {filename} (user: {user_id})")
     logger.info(f"[TASK {task_id}] File size: {len(content) / 1024 / 1024:.2f} MB")
 
     # Даем время на подключение WebSocket
@@ -123,7 +164,7 @@ async def process_transcription_task(task_id: str, content: bytes, filename: str
     logger.info(f"[TASK {task_id}] Starting processor")
 
     try:
-        processor = TranscriptionProcessor(task_id, content, filename)
+        processor = TranscriptionProcessor(task_id, content, filename, user_id)
         await processor.process()
         logger.info(f"[TASK {task_id}] Processing completed successfully")
     except Exception as e:

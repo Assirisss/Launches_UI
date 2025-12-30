@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import './PostWriter.css';
+import { getSetting, saveSetting } from '../api/settings';
 
 const DEFAULT_SYSTEM_PROMPT = `Ты копирайтер для Telegram. Пиши посты до 1024 символов.
 
@@ -106,33 +107,35 @@ function PostWriterSettings({ isOpen, onClose, onSave }) {
     }));
   };
 
-  // Загрузка настроек из localStorage
+  // Загрузка настроек из API
   useEffect(() => {
     if (isOpen) {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
+      const loadSettings = async () => {
         try {
-          const settings = JSON.parse(saved);
-          if (settings.systemPrompt) setSystemPrompt(settings.systemPrompt);
-          if (settings.promptTemplate) setPromptTemplate(settings.promptTemplate);
-          if (settings.regeneratePrompt) setRegeneratePrompt(settings.regeneratePrompt);
-          if (settings.regenerateTemplate) setRegenerateTemplate(settings.regenerateTemplate);
-          if (settings.showLogs !== undefined) setShowLogs(settings.showLogs);
-          if (settings.useBooksLibrary !== undefined) setUseBooksLibrary(settings.useBooksLibrary);
-          if (settings.useKnowledgeGraph !== undefined) setUseKnowledgeGraph(settings.useKnowledgeGraph);
-          if (settings.availableModels) {
-            // Объединяем дефолтные модели с сохраненными
-            const defaultModelsMap = new Map(DEFAULT_MODELS.map(m => [m.value, m]));
-            const savedModels = settings.availableModels.map(m => ({
-              ...m,
-              isDefault: defaultModelsMap.has(m.value)
-            }));
-            setModels(savedModels);
+          const settings = await getSetting('post_writer');
+          if (settings) {
+            if (settings.systemPrompt) setSystemPrompt(settings.systemPrompt);
+            if (settings.promptTemplate) setPromptTemplate(settings.promptTemplate);
+            if (settings.regeneratePrompt) setRegeneratePrompt(settings.regeneratePrompt);
+            if (settings.regenerateTemplate) setRegenerateTemplate(settings.regenerateTemplate);
+            if (settings.showLogs !== undefined) setShowLogs(settings.showLogs);
+            if (settings.useBooksLibrary !== undefined) setUseBooksLibrary(settings.useBooksLibrary);
+            if (settings.useKnowledgeGraph !== undefined) setUseKnowledgeGraph(settings.useKnowledgeGraph);
+            if (settings.availableModels) {
+              // Объединяем дефолтные модели с сохраненными
+              const defaultModelsMap = new Map(DEFAULT_MODELS.map(m => [m.value, m]));
+              const savedModels = settings.availableModels.map(m => ({
+                ...m,
+                isDefault: defaultModelsMap.has(m.value)
+              }));
+              setModels(savedModels);
+            }
           }
         } catch (e) {
           console.error('Error loading settings:', e);
         }
-      }
+      };
+      loadSettings();
     }
   }, [isOpen]);
 
@@ -160,7 +163,7 @@ function PostWriterSettings({ isOpen, onClose, onSave }) {
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!validate()) {
       return;
     }
@@ -176,9 +179,14 @@ function PostWriterSettings({ isOpen, onClose, onSave }) {
       availableModels: models,
     };
 
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
-    onSave(settings);
-    onClose();
+    try {
+      await saveSetting('post_writer', settings);
+      onSave(settings);
+      onClose();
+    } catch (e) {
+      console.error('Error saving settings:', e);
+      alert('Ошибка при сохранении настроек. Проверьте подключение к серверу.');
+    }
   };
 
   const handleReset = () => {

@@ -14,6 +14,8 @@ from backend.app.routers import data_router, posts_router, books_router, health_
 from backend.app.routers.transcription import router as transcription_router
 from backend.app.routers.offers import router as offers_router
 from backend.app.routers.objections import router as objections_router
+from backend.app.routers.auth import router as auth_router
+from backend.app.routers.settings import router as settings_router
 
 # Try to import grammar router
 try:
@@ -26,6 +28,9 @@ except ImportError:
 from backend.app.services.polza_service import polza_service
 from backend.app.services.expert_service import init_database, close_pool
 from backend.app.services.content_plan_service import init_content_plan_table
+from backend.app.services.user_service import init_users_table
+from backend.app.services.offer_service import init_offers_table
+from backend.app.services.user_settings_service import init_db as init_settings_db
 
 
 @asynccontextmanager
@@ -37,6 +42,12 @@ async def lifespan(app: FastAPI):
     await init_database()
     # Initialize content plan table
     await init_content_plan_table()
+    # Initialize users table
+    await init_users_table()
+    # Initialize offers table
+    await init_offers_table()
+    # Initialize user settings table
+    await init_settings_db()
     yield
     # Shutdown
     print("Shutting down Launches UI API...")
@@ -90,6 +101,10 @@ async def root():
 
 # Include routers
 app.include_router(health_router)
+# Auth router - must be before protected routes
+app.include_router(auth_router, prefix=settings.api_v1_prefix)
+# Settings router - for user-specific settings
+app.include_router(settings_router, prefix=settings.api_v1_prefix)
 # Books router - mount twice for compatibility (old frontend uses /books, new uses /api/v1/books)
 app.include_router(books_router)  # Without prefix for backward compatibility
 app.include_router(books_router, prefix=settings.api_v1_prefix)  # With prefix for new API

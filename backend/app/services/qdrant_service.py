@@ -104,6 +104,7 @@ class QdrantService:
         self,
         chunks: List[Chunk],
         embeddings: List[List[float]],
+        user_id: str,
         collection_name: Optional[str] = None,
     ) -> List[str]:
         """Insert chunks with embeddings into Qdrant"""
@@ -126,6 +127,7 @@ class QdrantService:
                     "chunk_index": chunk.chunk_index,
                     "start_token": chunk.start_token,
                     "end_token": chunk.end_token,
+                    "user_id": user_id,
                     **chunk.metadata,
                 },
             )
@@ -142,15 +144,26 @@ class QdrantService:
         limit: int = 10,
         collection_name: Optional[str] = None,
         book_id: Optional[str] = None,
+        user_id: Optional[str] = None,
     ) -> List[SearchResult]:
-        """Search for similar chunks"""
+        """Search for similar chunks, optionally filtered by book_id and/or user_id"""
         name = collection_name or self.collection_name
 
         query_filter = None
+        filter_conditions = []
+
         if book_id:
-            query_filter = Filter(
-                must=[FieldCondition(key="book_id", match=MatchValue(value=book_id))]
+            filter_conditions.append(
+                FieldCondition(key="book_id", match=MatchValue(value=book_id))
             )
+
+        if user_id:
+            filter_conditions.append(
+                FieldCondition(key="user_id", match=MatchValue(value=user_id))
+            )
+
+        if filter_conditions:
+            query_filter = Filter(must=filter_conditions)
 
         client = self._get_client()
         query_response = client.query_points(
@@ -213,8 +226,12 @@ class QdrantService:
             },
         }
 
-    def get_books(self, collection_name: Optional[str] = None) -> List[Dict[str, Any]]:
-        """Get list of unique books from collection"""
+    def get_books(
+        self,
+        collection_name: Optional[str] = None,
+        user_id: Optional[str] = None
+    ) -> List[Dict[str, Any]]:
+        """Get list of unique books from collection, optionally filtered by user_id"""
         try:
             name = collection_name or self.collection_name
             client = self._get_client()
@@ -222,12 +239,19 @@ class QdrantService:
             books_dict = {}
             offset = None
 
+            query_filter = None
+            if user_id:
+                query_filter = Filter(
+                    must=[FieldCondition(key="user_id", match=MatchValue(value=user_id))]
+                )
+
             while True:
                 try:
                     result = client.scroll(
                         collection_name=name,
                         limit=100,
                         offset=offset,
+                        scroll_filter=query_filter,
                         with_payload=True,
                         with_vectors=False
                     )
@@ -246,6 +270,7 @@ class QdrantService:
                                     "book_id": book_id,
                                     "book_title": payload.get("book_title", "Без названия"),
                                     "chunks_count": 0,
+                                    "user_id": payload.get("user_id", ""),
                                     "metadata": payload.get("metadata", {})
                                 }
                             books_dict[book_id]["chunks_count"] += 1
@@ -314,6 +339,7 @@ class QdrantService:
         text: str,
         filename: str,
         file_size: int,
+        user_id: str,
         collection_name: str = "transcriptions",
     ) -> str:
         """Save transcription to Qdrant"""
@@ -330,6 +356,7 @@ class QdrantService:
                 "filename": filename,
                 "file_size": file_size,
                 "text_length": len(text),
+                "user_id": user_id,
                 "created_at": datetime.now().isoformat(),
                 "timestamp": int(time.time()),
             },
@@ -344,16 +371,24 @@ class QdrantService:
         self,
         limit: int = 50,
         offset: int = 0,
+        user_id: Optional[str] = None,
         collection_name: str = "transcriptions",
     ) -> List[Dict[str, Any]]:
-        """Get list of transcriptions from collection"""
+        """Get list of transcriptions from collection, optionally filtered by user_id"""
         name = collection_name
         client = self._get_client()
+
+        query_filter = None
+        if user_id:
+            query_filter = Filter(
+                must=[FieldCondition(key="user_id", match=MatchValue(value=user_id))]
+            )
 
         result = client.scroll(
             collection_name=name,
             limit=limit,
             offset=offset,
+            scroll_filter=query_filter,
             with_payload=True,
             with_vectors=False,
         )
@@ -369,6 +404,7 @@ class QdrantService:
                 "filename": payload.get("filename", "unknown"),
                 "file_size": payload.get("file_size", 0),
                 "text_length": payload.get("text_length", 0),
+                "user_id": payload.get("user_id", ""),
                 "created_at": payload.get("created_at", ""),
                 "timestamp": payload.get("timestamp", 0),
             })

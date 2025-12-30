@@ -23,10 +23,11 @@ logger = logging.getLogger(__name__)
 class TranscriptionProcessor:
     """Обработчик транскрибации файлов."""
 
-    def __init__(self, task_id: str, content: bytes, filename: str):
+    def __init__(self, task_id: str, content: bytes, filename: str, user_id: str):
         self.task_id = task_id
         self.content = content
         self.filename = filename
+        self.user_id = user_id
         self.file_ext = os.path.splitext(filename)[1].lower() if filename else ''
 
         # Определение типа файла
@@ -458,7 +459,8 @@ class TranscriptionProcessor:
                 transcription_id=transcription_id,
                 text=text,
                 filename=self.filename,
-                file_size=len(self.content)
+                file_size=len(self.content),
+                user_id=self.user_id
             )
             logger.info(f"Saved to Qdrant with ID: {transcription_id}")
             return transcription_id

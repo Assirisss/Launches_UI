@@ -6,9 +6,11 @@ import uuid
 import json
 from pathlib import Path
 from typing import Optional
-from fastapi import APIRouter, HTTPException, UploadFile, File, Form
+from fastapi import APIRouter, HTTPException, UploadFile, File, Form, Depends
 from pypdf import PdfReader
 from pydantic import BaseModel
+
+from backend.app.core.dependencies import get_current_user
 
 router = APIRouter(prefix="/objections", tags=["Objections"])
 
@@ -23,9 +25,12 @@ class ObjectionRequest(BaseModel):
 
 
 @router.get("/list")
-async def list_objection_books(collection_name: Optional[str] = None):
+async def list_objection_books(
+    collection_name: Optional[str] = None,
+    current_user: dict = Depends(get_current_user)
+):
     """
-    Get list of all objection books in Qdrant.
+    Get list of all objection books in Qdrant for current user.
 
     Returns list of books with:
     - book_id: Unique book identifier
@@ -33,6 +38,7 @@ async def list_objection_books(collection_name: Optional[str] = None):
     - chunks_count: Number of chunks
     """
     try:
+        user_id = current_user["id"]
         backend_path = Path(__file__).parent.parent.parent
         if str(backend_path) not in sys.path:
             sys.path.insert(0, str(backend_path))
@@ -45,7 +51,10 @@ async def list_objection_books(collection_name: Optional[str] = None):
         import concurrent.futures
         loop = asyncio.get_event_loop()
         with concurrent.futures.ThreadPoolExecutor() as executor:
-            books = await loop.run_in_executor(executor, qdrant.get_books, collection_name or "books_objections")
+            books = await loop.run_in_executor(
+                executor,
+                lambda: qdrant.get_books(collection_name or "books_objections", user_id)
+            )
 
         return {"books": books}
     except Exception as e:
@@ -61,6 +70,7 @@ async def upload_objection_book_file(
     file: UploadFile = File(...),
     title: Optional[str] = Form(None),
     metadata: Optional[str] = Form(None),
+    current_user: dict = Depends(get_current_user)
 ):
     """
     Upload a book file for objection handling to Qdrant.
@@ -135,8 +145,9 @@ async def upload_objection_book_file(
         if len(embeddings) != len(chunks):
             raise HTTPException(status_code=500, detail="Embedding generation failed")
 
-        # Insert into Qdrant
-        inserted_ids = qdrant.insert_chunks(chunks, embeddings)
+        # Insert into Qdrant with user_id
+        user_id = current_user["id"]
+        inserted_ids = qdrant.insert_chunks(chunks, embeddings, user_id)
 
         return {
             "book_id": book_id,
@@ -153,7 +164,11 @@ async def upload_objection_book_file(
 
 
 @router.delete("/books/{book_id}")
-async def delete_objection_book(book_id: str, collection_name: Optional[str] = None):
+async def delete_objection_book(
+    book_id: str,
+    collection_name: Optional[str] = None,
+    current_user: dict = Depends(get_current_user)
+):
     """
     Delete an objection book and all its chunks from Qdrant.
 
@@ -198,7 +213,7 @@ async def delete_objection_book(book_id: str, collection_name: Optional[str] = N
 
 
 @router.post("/process")
-async def process_objection(request: ObjectionRequest):
+async def process_objection(request: ObjectionRequest, current_user: dict = Depends(get_current_user)):
     """
     Process an objection using RAG (Retrieval Augmented Generation).
 
@@ -212,6 +227,7 @@ async def process_objection(request: ObjectionRequest):
         Response with suggested answer and search results
     """
     try:
+        user_id = current_user["id"]
         backend_path = Path(__file__).parent.parent.parent
         if str(backend_path) not in sys.path:
             sys.path.insert(0, str(backend_path))
@@ -244,10 +260,12 @@ async def process_objection(request: ObjectionRequest):
         with concurrent.futures.ThreadPoolExecutor() as executor:
             search_results = await loop.run_in_executor(
                 executor,
-                qdrant_service.search,
-                query_embedding,
-                5,  # Get top 5 results
-                "books_objections"
+                lambda: qdrant_service.search(
+                    query_vector=query_embedding,
+                    limit=5,
+                    collection_name="books_objections",
+                    user_id=user_id
+                )
             )
 
         logger.info(f"Found {len(search_results)} relevant chunks")

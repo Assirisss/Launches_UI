@@ -3,9 +3,9 @@ import axios from 'axios';
 import ObjectionHandlerSettings from './ObjectionHandlerSettings';
 import TelegramPreview from './TelegramPreview';
 import './ObjectionHandler.css';
+import { getSetting } from '../api/settings';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
-const STORAGE_KEY = 'objectionHandlerSettings';
 
 function ObjectionHandler() {
   const [objection, setObjection] = useState('');
@@ -17,17 +17,20 @@ function ObjectionHandler() {
   const [settings, setSettings] = useState(null);
   const responseTextareaRef = useRef(null);
 
-  // Загрузка настроек из localStorage при монтировании
+  // Загрузка настроек из API при монтировании
   useEffect(() => {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
+    const loadSettings = async () => {
       try {
-        const loadedSettings = JSON.parse(saved);
-        setSettings(loadedSettings);
+        const loadedSettings = await getSetting('objection_handler');
+        if (loadedSettings) {
+          setSettings(loadedSettings);
+          console.log('Настройки загружены из API (objection_handler)');
+        }
       } catch (e) {
-        console.error('Error loading settings:', e);
+        console.error('Error loading settings from API:', e);
       }
-    }
+    };
+    loadSettings();
   }, []);
 
   // Автоматическая подстройка высоты textarea под содержимое

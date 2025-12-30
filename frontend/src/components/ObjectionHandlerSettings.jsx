@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import './ObjectionHandler.css';
+import { getSetting, saveSetting } from '../api/settings';
 
 const DEFAULT_SYSTEM_PROMPT = `Ты - опытный эксперт по работе с возражениями продюсера, который помогает отрабатывать возражения экспертов.
 
@@ -43,19 +44,21 @@ function ObjectionHandlerSettings({ isOpen, onClose, onSave }) {
     }));
   };
 
-  // Загрузка настроек из localStorage
+  // Загрузка настроек из API
   useEffect(() => {
     if (isOpen) {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
+      const loadSettings = async () => {
         try {
-          const settings = JSON.parse(saved);
-          if (settings.systemPrompt) setSystemPrompt(settings.systemPrompt);
-          if (settings.userPrompt) setUserPrompt(settings.userPrompt);
+          const settings = await getSetting('objection_handler');
+          if (settings) {
+            if (settings.systemPrompt) setSystemPrompt(settings.systemPrompt);
+            if (settings.userPrompt) setUserPrompt(settings.userPrompt);
+          }
         } catch (e) {
           console.error('Error loading settings:', e);
         }
-      }
+      };
+      loadSettings();
     }
   }, [isOpen]);
 
@@ -84,7 +87,7 @@ function ObjectionHandlerSettings({ isOpen, onClose, onSave }) {
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!validate()) {
       return;
     }
@@ -94,9 +97,14 @@ function ObjectionHandlerSettings({ isOpen, onClose, onSave }) {
       userPrompt,
     };
 
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
-    onSave(settings);
-    onClose();
+    try {
+      await saveSetting('objection_handler', settings);
+      onSave(settings);
+      onClose();
+    } catch (e) {
+      console.error('Error saving settings:', e);
+      alert('Ошибка при сохранении настроек. Проверьте подключение к серверу.');
+    }
   };
 
   const handleReset = () => {

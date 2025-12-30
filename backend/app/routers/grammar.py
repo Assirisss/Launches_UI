@@ -2,8 +2,10 @@
 import logging
 import sys
 from pathlib import Path
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, status, Depends
 from pydantic import BaseModel
+
+from backend.app.core.dependencies import get_current_user
 
 router = APIRouter(tags=["Grammar"])
 
@@ -31,7 +33,7 @@ class GrammarCheckResponse(BaseModel):
 
 
 @router.post("/grammar/check", response_model=GrammarCheckResponse)
-async def check_grammar(request: GrammarCheckRequest):
+async def check_grammar(request: GrammarCheckRequest, current_user: dict = Depends(get_current_user)):
     """Check grammar and spelling in text using GPT-4o-mini."""
     if not LLM_SERVICE_AVAILABLE:
         raise HTTPException(
@@ -125,3 +127,4 @@ async def check_grammar(request: GrammarCheckRequest):
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to check grammar: {str(e)}"
         )
+

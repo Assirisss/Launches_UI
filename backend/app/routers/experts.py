@@ -4,7 +4,7 @@ import logging
 import sys
 from pathlib import Path
 from typing import List
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, status, Depends
 
 # Handle imports - support both direct import and package import
 try:
@@ -17,6 +17,7 @@ try:
         delete_expert,
         update_expert_telegram_posts,
     )
+    from backend.app.core.dependencies import get_current_user
 except ImportError:
     # Fallback for direct file import
     backend_path = Path(__file__).parent.parent.parent
@@ -31,6 +32,7 @@ except ImportError:
         delete_expert,
         update_expert_telegram_posts,
     )
+    from app.core.dependencies import get_current_user
 
 router = APIRouter(tags=["Experts"])
 
@@ -68,10 +70,10 @@ except ImportError as e:
 
 
 @router.get("/experts", response_model=List[ExpertResponse])
-async def get_experts():
-    """Get list of all experts."""
+async def get_experts(current_user: dict = Depends(get_current_user)):
+    """Get list of all experts for the current user."""
     try:
-        experts = await list_experts()
+        experts = await list_experts(current_user["id"])
         return experts
     except Exception as e:
         logger.error(f"Error getting experts: {e}")
@@ -82,10 +84,10 @@ async def get_experts():
 
 
 @router.get("/experts/{expert_id}", response_model=ExpertResponse)
-async def get_expert_by_id(expert_id: str):
-    """Get an expert by ID."""
+async def get_expert_by_id(expert_id: str, current_user: dict = Depends(get_current_user)):
+    """Get an expert by ID for the current user."""
     try:
-        expert = await get_expert(expert_id)
+        expert = await get_expert(expert_id, current_user["id"])
         if not expert:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -103,11 +105,12 @@ async def get_expert_by_id(expert_id: str):
 
 
 @router.post("/experts", response_model=ExpertResponse, status_code=status.HTTP_201_CREATED)
-async def create_new_expert(expert_data: ExpertCreate):
-    """Create a new expert."""
+async def create_new_expert(expert_data: ExpertCreate, current_user: dict = Depends(get_current_user)):
+    """Create a new expert for the current user."""
     try:
         expert = await create_expert(
             name=expert_data.name,
+            user_id=current_user["id"],
             description=expert_data.description,
             telegram=expert_data.telegram,
             youtube=expert_data.youtube,
@@ -124,19 +127,20 @@ async def create_new_expert(expert_data: ExpertCreate):
 
 
 @router.put("/experts/{expert_id}", response_model=ExpertResponse)
-async def update_expert_by_id(expert_id: str, expert_data: ExpertUpdate):
-    """Update an expert."""
+async def update_expert_by_id(expert_id: str, expert_data: ExpertUpdate, current_user: dict = Depends(get_current_user)):
+    """Update an expert for the current user."""
     try:
         # Check if expert exists
-        existing = await get_expert(expert_id)
+        existing = await get_expert(expert_id, current_user["id"])
         if not existing:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Expert with id {expert_id} not found"
             )
-        
+
         expert = await update_expert(
             expert_id=expert_id,
+            user_id=current_user["id"],
             name=expert_data.name,
             description=expert_data.description,
             telegram=expert_data.telegram,
@@ -156,10 +160,10 @@ async def update_expert_by_id(expert_id: str, expert_data: ExpertUpdate):
 
 
 @router.delete("/experts/{expert_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_expert_by_id(expert_id: str):
-    """Delete an expert."""
+async def delete_expert_by_id(expert_id: str, current_user: dict = Depends(get_current_user)):
+    """Delete an expert for the current user."""
     try:
-        deleted = await delete_expert(expert_id)
+        deleted = await delete_expert(expert_id, current_user["id"])
         if not deleted:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -176,7 +180,7 @@ async def delete_expert_by_id(expert_id: str):
 
 
 @router.post("/experts/{expert_id}/parse-telegram")
-async def parse_expert_telegram(expert_id: str):
+async def parse_expert_telegram(expert_id: str, current_user: dict = Depends(get_current_user)):
     """
     Parse Telegram posts from expert's channel for the last month.
     
@@ -208,23 +212,23 @@ async def parse_expert_telegram(expert_id: str):
     
     try:
         # Check if expert exists
-        expert = await get_expert(expert_id)
+        expert = await get_expert(expert_id, current_user["id"])
         if not expert:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Expert with id {expert_id} not found"
             )
-        
+
         # Check if expert has telegram field
         if not expert.get("telegram"):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=f"Expert {expert_id} does not have a Telegram channel specified"
             )
-        
+
         telegram_url = expert["telegram"]
         logger.info(f"Parsing Telegram channel for expert {expert_id}: {telegram_url}")
-        
+
         # Parse Telegram channel (last month)
         try:
             posts = await parse_telegram_channel(telegram_url, days=30, max_posts=500)
@@ -242,10 +246,10 @@ async def parse_expert_telegram(expert_id: str):
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail=f"Failed to parse Telegram channel: {str(e)}"
             )
-        
+
         # Save posts to database
         if posts:
-            await update_expert_telegram_posts(expert_id, posts)
+            await update_expert_telegram_posts(expert_id, current_user["id"], posts)
             logger.info(f"Saved {len(posts)} posts for expert {expert_id}")
             return {
                 "expert_id": expert_id,
@@ -272,13 +276,13 @@ async def parse_expert_telegram(expert_id: str):
 
 
 @router.get("/experts/{expert_id}/telegram-posts")
-async def get_expert_telegram_posts(expert_id: str):
+async def get_expert_telegram_posts(expert_id: str, current_user: dict = Depends(get_current_user)):
     """
     Get parsed Telegram posts for an expert.
-    
+
     Args:
         expert_id: Expert ID
-    
+
     Returns:
         Dictionary with posts data:
         {
@@ -289,7 +293,7 @@ async def get_expert_telegram_posts(expert_id: str):
     """
     try:
         # Check if expert exists
-        expert = await get_expert(expert_id)
+        expert = await get_expert(expert_id, current_user["id"])
         if not expert:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -334,13 +338,13 @@ async def get_expert_telegram_posts(expert_id: str):
 
 
 @router.post("/experts/{expert_id}/analyze")
-async def analyze_expert(expert_id: str):
+async def analyze_expert(expert_id: str, current_user: dict = Depends(get_current_user)):
     """
     Analyze expert's posts using LLM to get general information, training info, offer points, and offer insights.
-    
+
     Args:
         expert_id: Expert ID
-    
+
     Returns:
         Dictionary with analysis results:
         {
@@ -356,10 +360,10 @@ async def analyze_expert(expert_id: str):
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="LLM service is not available. Please configure POLZA_AI_API_KEY environment variable."
         )
-    
+
     try:
         # Check if expert exists
-        expert = await get_expert(expert_id)
+        expert = await get_expert(expert_id, current_user["id"])
         if not expert:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -553,14 +557,14 @@ async def analyze_expert(expert_id: str):
 
 
 @router.post("/experts/{expert_id}/generate-offer")
-async def generate_offer(expert_id: str, request_data: dict):
+async def generate_offer(expert_id: str, request_data: dict, current_user: dict = Depends(get_current_user)):
     """
     Generate an offer text for an expert based on a topic.
-    
+
     Args:
         expert_id: Expert ID
         request_data: OfferGenerateRequest with "topic" field
-    
+
     Returns:
         Dictionary with generated offer:
         {
@@ -573,7 +577,7 @@ async def generate_offer(expert_id: str, request_data: dict):
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="LLM service is not available. Please configure POLZA_AI_API_KEY environment variable."
         )
-    
+
     try:
         topic = request_data.get("topic", "").strip()
         if not topic:
@@ -581,18 +585,18 @@ async def generate_offer(expert_id: str, request_data: dict):
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Topic is required"
             )
-        
+
         # Получаем кастомный промпт из запроса, если есть
         custom_system_prompt = request_data.get("system_prompt")
-        
+
         # Получаем пользовательский промпт из запроса, если есть
         custom_user_prompt = request_data.get("user_prompt")
-        
+
         # Получаем данные анализа эксперта из запроса, если есть
         expert_analysis = request_data.get("expert_analysis")
-        
+
         # Check if expert exists
-        expert = await get_expert(expert_id)
+        expert = await get_expert(expert_id, current_user["id"])
         if not expert:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,

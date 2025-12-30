@@ -6,7 +6,7 @@ import uuid
 import json
 from pathlib import Path
 from typing import List, Optional
-from fastapi import APIRouter, HTTPException, status, UploadFile, File, Form
+from fastapi import APIRouter, HTTPException, status, UploadFile, File, Form, Depends
 from pypdf import PdfReader
 
 # Handle imports - support both direct import and package import
@@ -19,6 +19,7 @@ try:
         update_offer,
         delete_offer,
     )
+    from backend.app.core.dependencies import get_current_user
 except ImportError:
     # Fallback for direct file import
     backend_path = Path(__file__).parent.parent.parent
@@ -32,6 +33,7 @@ except ImportError:
         update_offer,
         delete_offer,
     )
+    from app.core.dependencies import get_current_user
 
 router = APIRouter(prefix="/offers", tags=["Offers"])
 
@@ -39,10 +41,10 @@ logger = logging.getLogger(__name__)
 
 
 @router.get("", response_model=List[OfferResponse])
-async def get_offers():
-    """Get list of all offers."""
+async def get_offers(current_user: dict = Depends(get_current_user)):
+    """Get list of all offers for the current user."""
     try:
-        offers = await list_offers()
+        offers = await list_offers(current_user["id"])
         return offers
     except Exception as e:
         logger.error(f"Error getting offers: {e}")
@@ -54,30 +56,34 @@ async def get_offers():
 
 # Специфичные маршруты должны быть ПЕРЕД параметризованными
 @router.get("/list")
-async def list_offer_books(collection_name: Optional[str] = None):
+async def list_offer_books(collection_name: Optional[str] = None, current_user: dict = Depends(get_current_user)):
     """
-    Get list of all offer books in Qdrant.
-    
+    Get list of all offer books in Qdrant for current user.
+
     Returns list of books with:
     - book_id: Unique book identifier
     - book_title: Book title
     - chunks_count: Number of chunks
     """
     try:
+        user_id = current_user["id"]
         backend_path = Path(__file__).parent.parent.parent
         if str(backend_path) not in sys.path:
             sys.path.insert(0, str(backend_path))
-        
+
         from backend.app.services.qdrant_service import QdrantService
-        
+
         qdrant = QdrantService(collection_name=collection_name or "books_offers")
-        
+
         import asyncio
         import concurrent.futures
         loop = asyncio.get_event_loop()
         with concurrent.futures.ThreadPoolExecutor() as executor:
-            books = await loop.run_in_executor(executor, qdrant.get_books, collection_name or "books_offers")
-        
+            books = await loop.run_in_executor(
+                executor,
+                lambda: qdrant.get_books(collection_name or "books_offers", user_id)
+            )
+
         return {"books": books}
     except Exception as e:
         logger.error(f"Error getting offer books list: {e}", exc_info=True)
@@ -92,6 +98,7 @@ async def upload_offer_book_file(
     file: UploadFile = File(...),
     title: Optional[str] = Form(None),
     metadata: Optional[str] = Form(None),
+    current_user: dict = Depends(get_current_user)
 ):
     """
     Upload a book file for offers to Qdrant.
@@ -166,8 +173,9 @@ async def upload_offer_book_file(
         if len(embeddings) != len(chunks):
             raise HTTPException(status_code=500, detail="Embedding generation failed")
         
-        # Insert into Qdrant
-        inserted_ids = qdrant.insert_chunks(chunks, embeddings)
+        # Insert into Qdrant with user_id
+        user_id = current_user["id"]
+        inserted_ids = qdrant.insert_chunks(chunks, embeddings, user_id)
         
         return {
             "book_id": book_id,
@@ -184,7 +192,7 @@ async def upload_offer_book_file(
 
 
 @router.delete("/books/{book_id}")
-async def delete_offer_book(book_id: str, collection_name: Optional[str] = None):
+async def delete_offer_book(book_id: str, collection_name: Optional[str] = None, current_user: dict = Depends(get_current_user)):
     """
     Delete an offer book and all its chunks from Qdrant.
     
@@ -229,10 +237,10 @@ async def delete_offer_book(book_id: str, collection_name: Optional[str] = None)
 
 
 @router.get("/{offer_id}", response_model=OfferResponse)
-async def get_offer_by_id(offer_id: str):
-    """Get an offer by ID."""
+async def get_offer_by_id(offer_id: str, current_user: dict = Depends(get_current_user)):
+    """Get an offer by ID for the current user."""
     try:
-        offer = await get_offer(offer_id)
+        offer = await get_offer(offer_id, current_user["id"])
         if not offer:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -250,12 +258,13 @@ async def get_offer_by_id(offer_id: str):
 
 
 @router.post("", response_model=OfferResponse, status_code=status.HTTP_201_CREATED)
-async def create_new_offer(offer_data: OfferCreate):
-    """Create a new offer."""
+async def create_new_offer(offer_data: OfferCreate, current_user: dict = Depends(get_current_user)):
+    """Create a new offer for the current user."""
     try:
         offer = await create_offer(
             title=offer_data.title,
-            content=offer_data.content
+            content=offer_data.content,
+            user_id=current_user["id"]
         )
         return offer
     except Exception as e:
@@ -267,11 +276,11 @@ async def create_new_offer(offer_data: OfferCreate):
 
 
 @router.put("/{offer_id}", response_model=OfferResponse)
-async def update_offer_by_id(offer_id: str, offer_data:OfferUpdate):
-    """Update an offer."""
+async def update_offer_by_id(offer_id: str, offer_data: OfferUpdate, current_user: dict = Depends(get_current_user)):
+    """Update an offer for the current user."""
     try:
         # Check if offer exists
-        existing = await get_offer(offer_id)
+        existing = await get_offer(offer_id, current_user["id"])
         if not existing:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -280,6 +289,7 @@ async def update_offer_by_id(offer_id: str, offer_data:OfferUpdate):
 
         offer = await update_offer(
             offer_id=offer_id,
+            user_id=current_user["id"],
             title=offer_data.title,
             content=offer_data.content
         )
@@ -295,10 +305,10 @@ async def update_offer_by_id(offer_id: str, offer_data:OfferUpdate):
 
 
 @router.delete("/{offer_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_offer_by_id(offer_id: str):
-    """Delete an offer."""
+async def delete_offer_by_id(offer_id: str, current_user: dict = Depends(get_current_user)):
+    """Delete an offer for the current user."""
     try:
-        deleted = await delete_offer(offer_id)
+        deleted = await delete_offer(offer_id, current_user["id"])
         if not deleted:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,

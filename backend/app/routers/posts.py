@@ -9,11 +9,12 @@ import os
 from typing import Optional, List, Dict
 from datetime import datetime
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Depends
 from pydantic import BaseModel, Field
 import httpx
 
 from backend.app.services import LLMService, EmbeddingService, QdrantService
+from backend.app.core.dependencies import get_current_user
 
 router = APIRouter(prefix="/posts", tags=["Posts"])
 logger = logging.getLogger(__name__)
@@ -84,7 +85,7 @@ class PostRegenerateRequest(BaseModel):
 # Endpoints
 
 @router.post("/generate", response_model=PostGenerateResponse)
-async def generate_post(request: PostGenerateRequest):
+async def generate_post(request: PostGenerateRequest, current_user: dict = Depends(get_current_user)):
     """
     Generate a Telegram post based on topic using LightRAG and LLM
 
@@ -475,7 +476,7 @@ async def generate_post(request: PostGenerateRequest):
 
 
 @router.post("/regenerate", response_model=PostGenerateResponse)
-async def regenerate_post(request: PostRegenerateRequest):
+async def regenerate_post(request: PostRegenerateRequest, current_user: dict = Depends(get_current_user)):
     """
     Regenerate a Telegram post based on feedback without using knowledge bases
 
@@ -578,3 +579,4 @@ async def regenerate_post(request: PostRegenerateRequest):
     except Exception as e:
         add_log(f"Критическая ошибка: {str(e)}", "error")
         raise HTTPException(status_code=500, detail=f"Error regenerating post: {str(e)}")
+

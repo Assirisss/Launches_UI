@@ -11,11 +11,25 @@ import ExpertDetail from './components/ExpertDetail'
 import OfferCollection from './components/OfferCollection'
 import Library from './components/Library'
 import ObjectionHandler from './components/ObjectionHandler'
+import LoginPage from './components/LoginPage'
+import RegisterPage from './components/RegisterPage'
+import ProtectedRoute from './components/ProtectedRoute'
+import { setupAxiosInterceptors } from './api/axiosSetup'
+import { authAPI } from './api/auth'
 import './App.css'
+
+// Setup axios interceptors on app load
+setupAxiosInterceptors();
 
 function Sidebar() {
   const location = useLocation()
-  
+  const user = authAPI.getUser()
+
+  const handleLogout = () => {
+    authAPI.logout();
+    window.location.href = '/login';
+  }
+
   return (
     <aside className="sidebar">
       <div className="sidebar-header">
@@ -24,17 +38,17 @@ function Sidebar() {
           <span className="logo-text">Launches UI</span>
         </div>
       </div>
-      
+
       <nav className="sidebar-nav">
-        <Link 
-          to="/expert-selection" 
+        <Link
+          to="/expert-selection"
           className={`nav-item ${location.pathname === '/expert-selection' || location.pathname === '/' || location.pathname.startsWith('/expert-selection/') ? 'active' : ''}`}
         >
           <span className="nav-icon">👤</span>
           <span className="nav-text">Подбор Эксперта</span>
         </Link>
-        <Link 
-          to="/offers" 
+        <Link
+          to="/offers"
           className={`nav-item ${location.pathname.startsWith('/offers') ? 'active' : ''}`}
         >
           <span className="nav-icon">💼</span>
@@ -69,6 +83,16 @@ function Sidebar() {
           <span className="nav-text">Инструменты</span>
         </Link>
       </nav>
+
+      <div className="sidebar-footer">
+        <div className="user-info">
+          <span className="user-name">{user?.username || 'Пользователь'}</span>
+          <span className="user-role">{user?.role || 'user'}</span>
+        </div>
+        <button className="logout-button" onClick={handleLogout}>
+          Выйти
+        </button>
+      </div>
     </aside>
   )
 }
@@ -82,25 +106,36 @@ function App() {
   try {
     return (
       <Router>
-        <div className="App">
-          <Sidebar />
-          <div className="main-content">
-            <Routes>
-              <Route path="/expert-selection" element={<ExpertSelection />} />
-              <Route path="/expert-selection/:expertId" element={<ExpertDetail />} />
-              <Route path="/library/*" element={<Library />} />
-              <Route path="/expert-work/*" element={<ExpertWork />} />
-              <Route path="/objections" element={<ObjectionHandler />} />
-              <Route path="/tools/*" element={<Tools />} />
-              <Route path="/offers" element={<OfferCollection />} />
-              <Route path="/" element={<ExpertSelection />} />
-              {/* Старые маршруты для обратной совместимости */}
-              <Route path="/lightrag" element={<LightRAGWebUI />} />
-              <Route path="/graph" element={<KnowledgeGraph />} />
-              <Route path="/post" element={<PostWriter />} />
-            </Routes>
-          </div>
-        </div>
+        <Routes>
+          {/* Public routes */}
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+
+          {/* Protected routes */}
+          <Route path="/*" element={
+            <ProtectedRoute>
+              <div className="App">
+                <Sidebar />
+                <div className="main-content">
+                  <Routes>
+                    <Route path="/expert-selection" element={<ExpertSelection />} />
+                    <Route path="/expert-selection/:expertId" element={<ExpertDetail />} />
+                    <Route path="/library/*" element={<Library />} />
+                    <Route path="/expert-work/*" element={<ExpertWork />} />
+                    <Route path="/objections" element={<ObjectionHandler />} />
+                    <Route path="/tools/*" element={<Tools />} />
+                    <Route path="/offers" element={<OfferCollection />} />
+                    <Route path="/" element={<ExpertSelection />} />
+                    {/* Старые маршруты для обратной совместимости */}
+                    <Route path="/lightrag" element={<LightRAGWebUI />} />
+                    <Route path="/graph" element={<KnowledgeGraph />} />
+                    <Route path="/post" element={<PostWriter />} />
+                  </Routes>
+                </div>
+              </div>
+            </ProtectedRoute>
+          } />
+        </Routes>
       </Router>
     )
   } catch (error) {

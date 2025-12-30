@@ -26,18 +26,23 @@ async def init_content_plan_table():
                     publish_date DATE NOT NULL,
                     expert_id VARCHAR(255) NOT NULL,
                     parent_post_id VARCHAR(255),
+                    user_id VARCHAR(255) NOT NULL,
                     created_at TIMESTAMP NOT NULL,
                     updated_at TIMESTAMP NOT NULL
                 )
             """)
 
-            # Add parent_post_id column if it doesn't exist (for existing databases)
+            # Add new columns if they don't exist (for existing databases)
             await conn.execute("""
                 DO $$
                 BEGIN
                     IF NOT EXISTS (SELECT 1 FROM information_schema.columns
                                    WHERE table_name='content_plan_posts' AND column_name='parent_post_id') THEN
                         ALTER TABLE content_plan_posts ADD COLUMN parent_post_id VARCHAR(255);
+                    END IF;
+                    IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                                   WHERE table_name='content_plan_posts' AND column_name='user_id') THEN
+                        ALTER TABLE content_plan_posts ADD COLUMN user_id VARCHAR(255);
                     END IF;
                 END $$;
             """)
@@ -60,6 +65,12 @@ async def init_content_plan_table():
                 ON content_plan_posts(parent_post_id)
             """)
 
+            # Create index on user_id for faster queries
+            await conn.execute("""
+                CREATE INDEX IF NOT EXISTS idx_content_plan_posts_user_id
+                ON content_plan_posts(user_id)
+            """)
+
             logger.info("Content plan posts table initialized/verified")
     except Exception as e:
         logger.error(f"Error initializing content plan table: {e}")
@@ -70,6 +81,7 @@ async def create_content_plan_post(
     title: str,
     text: str,
     publish_date: date,
+    user_id: str,
     parent_post_id: Optional[str] = None
 ) -> dict:
     """Create a new content plan post."""
@@ -83,15 +95,15 @@ async def create_content_plan_post(
         async with pool.acquire() as conn:
             await conn.execute(
                 """
-                INSERT INTO content_plan_posts (id, title, text, publish_date, expert_id, parent_post_id, created_at, updated_at)
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+                INSERT INTO content_plan_posts (id, title, text, publish_date, expert_id, parent_post_id, user_id, created_at, updated_at)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
                 """,
-                post_id, title, text, publish_date, default_expert_id, parent_post_id, now, now
+                post_id, title, text, publish_date, default_expert_id, parent_post_id, user_id, now, now
             )
 
             # Fetch the created post
             row = await conn.fetchrow(
-                "SELECT id, title, text, publish_date, expert_id, parent_post_id, created_at, updated_at FROM content_plan_posts WHERE id = $1",
+                "SELECT id, title, text, publish_date, expert_id, parent_post_id, user_id, created_at, updated_at FROM content_plan_posts WHERE id = $1",
                 post_id
             )
             if row:
@@ -102,6 +114,7 @@ async def create_content_plan_post(
                     "publish_date": row["publish_date"],
                     "expert_id": row["expert_id"],
                     "parent_post_id": row["parent_post_id"],
+                    "user_id": row["user_id"],
                     "created_at": row["created_at"],
                     "updated_at": row["updated_at"],
                 }
@@ -111,14 +124,14 @@ async def create_content_plan_post(
         raise
 
 
-async def get_content_plan_post(post_id: str) -> Optional[dict]:
-    """Get a content plan post by ID."""
+async def get_content_plan_post(post_id: str, user_id: str) -> Optional[dict]:
+    """Get a content plan post by ID for a specific user."""
     try:
         pool = await get_pool()
         async with pool.acquire() as conn:
             row = await conn.fetchrow(
-                "SELECT id, title, text, publish_date, expert_id, parent_post_id, created_at, updated_at FROM content_plan_posts WHERE id = $1",
-                post_id
+                "SELECT id, title, text, publish_date, expert_id, parent_post_id, user_id, created_at, updated_at FROM content_plan_posts WHERE id = $1 AND user_id = $2",
+                post_id, user_id
             )
             if row:
                 return {
@@ -128,6 +141,7 @@ async def get_content_plan_post(post_id: str) -> Optional[dict]:
                     "publish_date": row["publish_date"],
                     "expert_id": row["expert_id"],
                     "parent_post_id": row["parent_post_id"],
+                    "user_id": row["user_id"],
                     "created_at": row["created_at"],
                     "updated_at": row["updated_at"],
                 }
@@ -137,13 +151,14 @@ async def get_content_plan_post(post_id: str) -> Optional[dict]:
         raise
 
 
-async def list_content_plan_posts() -> List[dict]:
-    """List all content plan posts."""
+async def list_content_plan_posts(user_id: str) -> List[dict]:
+    """List all content plan posts for a specific user."""
     try:
         pool = await get_pool()
         async with pool.acquire() as conn:
             rows = await conn.fetch(
-                "SELECT id, title, text, publish_date, expert_id, parent_post_id, created_at, updated_at FROM content_plan_posts ORDER BY publish_date ASC, created_at ASC"
+                "SELECT id, title, text, publish_date, expert_id, parent_post_id, user_id, created_at, updated_at FROM content_plan_posts WHERE user_id = $1 ORDER BY publish_date ASC, created_at ASC",
+                user_id
             )
             return [
                 {
@@ -153,6 +168,7 @@ async def list_content_plan_posts() -> List[dict]:
                     "publish_date": row["publish_date"],
                     "expert_id": row["expert_id"],
                     "parent_post_id": row["parent_post_id"],
+                    "user_id": row["user_id"],
                     "created_at": row["created_at"],
                     "updated_at": row["updated_at"],
                 }
@@ -165,6 +181,7 @@ async def list_content_plan_posts() -> List[dict]:
 
 async def update_content_plan_post(
     post_id: str,
+    user_id: str,
     title: Optional[str] = None,
     text: Optional[str] = None,
     publish_date: Optional[date] = None,
@@ -203,34 +220,35 @@ async def update_content_plan_post(
 
     if not updates:
         # No updates to make, just return the current post
-        return await get_content_plan_post(post_id)
+        return await get_content_plan_post(post_id, user_id)
 
     updates.append(f"updated_at = ${param_num}")
     params.append(now)
     param_num += 1
 
-    # Add post_id as last parameter
+    # Add post_id and user_id as last parameters
     params.append(post_id)
+    params.append(user_id)
 
     try:
         pool = await get_pool()
         async with pool.acquire() as conn:
-            query = f"UPDATE content_plan_posts SET {', '.join(updates)} WHERE id = ${param_num}"
+            query = f"UPDATE content_plan_posts SET {', '.join(updates)} WHERE id = ${param_num} AND user_id = ${param_num + 1}"
             await conn.execute(query, *params)
 
             # Return updated post
-            return await get_content_plan_post(post_id)
+            return await get_content_plan_post(post_id, user_id)
     except Exception as e:
         logger.error(f"Error updating content plan post: {e}")
         raise
 
 
-async def delete_content_plan_post(post_id: str) -> bool:
+async def delete_content_plan_post(post_id: str, user_id: str) -> bool:
     """Delete a content plan post."""
     try:
         pool = await get_pool()
         async with pool.acquire() as conn:
-            result = await conn.execute("DELETE FROM content_plan_posts WHERE id = $1", post_id)
+            result = await conn.execute("DELETE FROM content_plan_posts WHERE id = $1 AND user_id = $2", post_id, user_id)
             # result is a string like "DELETE 1", extract the number
             deleted_count = int(result.split()[-1]) if result else 0
             return deleted_count > 0

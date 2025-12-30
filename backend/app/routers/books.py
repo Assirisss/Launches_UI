@@ -14,12 +14,13 @@ import asyncio
 import concurrent.futures
 from typing import Optional, List
 
-from fastapi import APIRouter, UploadFile, File, HTTPException, Form
+from fastapi import APIRouter, UploadFile, File, HTTPException, Form, Depends
 from pydantic import BaseModel, Field
 from pypdf import PdfReader
 
 from backend.app.models.document import SearchResult
 from backend.app.services import ChunkingService, EmbeddingService, QdrantService
+from backend.app.core.dependencies import get_current_user
 
 router = APIRouter(prefix="/books", tags=["Books"])
 logger = logging.getLogger(__name__)
@@ -126,7 +127,10 @@ class BookSearchRequest(BaseModel):
 # Endpoints
 
 @router.post("/upload", response_model=dict)
-async def upload_book(request: BookUploadRequest):
+async def upload_book(
+    request: BookUploadRequest,
+    current_user: dict = Depends(get_current_user)
+):
     """
     Upload a book to Qdrant
 
@@ -138,6 +142,7 @@ async def upload_book(request: BookUploadRequest):
     try:
         # Generate book ID
         book_id = str(uuid.uuid4())
+        user_id = current_user["id"]
 
         # Get services
         chunking = get_chunking_service()
@@ -162,8 +167,8 @@ async def upload_book(request: BookUploadRequest):
         if len(embeddings) != len(chunks):
             raise HTTPException(status_code=500, detail="Embedding generation failed")
 
-        # Insert into Qdrant
-        inserted_ids = qdrant.insert_chunks(chunks, embeddings)
+        # Insert into Qdrant with user_id
+        inserted_ids = qdrant.insert_chunks(chunks, embeddings, user_id)
 
         return {
             "book_id": book_id,
@@ -183,6 +188,7 @@ async def upload_book_file(
     file: UploadFile = File(...),
     title: Optional[str] = Form(None),
     metadata: Optional[str] = Form(None),
+    current_user: dict = Depends(get_current_user)
 ):
     """
     Upload a book from file to Qdrant
@@ -224,7 +230,7 @@ async def upload_book_file(
             metadata=book_metadata,
         )
 
-        return await upload_book(request)
+        return await upload_book(request, current_user)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
@@ -232,13 +238,18 @@ async def upload_book_file(
 
 
 @router.post("/search", response_model=List[SearchResult])
-async def search_books(request: BookSearchRequest):
+async def search_books(
+    request: BookSearchRequest,
+    current_user: dict = Depends(get_current_user)
+):
     """
     Search for similar content in books
 
     Uses vector similarity search in Qdrant
     """
     try:
+        user_id = current_user["id"]
+
         # Get services
         embedding = get_embedding_service()
         qdrant = get_qdrant_service()
@@ -249,11 +260,12 @@ async def search_books(request: BookSearchRequest):
         if not query_embedding:
             raise HTTPException(status_code=500, detail="Failed to generate query embedding")
 
-        # Search in Qdrant
+        # Search in Qdrant with user_id filter
         results = qdrant.search(
             query_vector=query_embedding,
             limit=request.limit,
             book_id=request.book_id,
+            user_id=user_id,
         )
 
         return results
@@ -307,9 +319,12 @@ async def qdrant_status():
 
 
 @router.get("/list")
-async def list_books(collection_name: Optional[str] = None):
+async def list_books(
+    collection_name: Optional[str] = None,
+    current_user: dict = Depends(get_current_user)
+):
     """
-    Get list of all books in Qdrant
+    Get list of all books in Qdrant for current user
 
     Returns list of books with:
     - book_id: Unique book identifier
@@ -317,14 +332,18 @@ async def list_books(collection_name: Optional[str] = None):
     - chunks_count: Number of chunks for this book
     """
     try:
-        logger.info(f"[list_books] Request received, collection_name: {collection_name}")
+        user_id = current_user["id"]
+        logger.info(f"[list_books] Request received, collection_name: {collection_name}, user_id: {user_id}")
         qdrant = get_qdrant_service()
         logger.info(f"[list_books] Qdrant service obtained, calling get_books...")
 
         # Run in executor to prevent blocking
         loop = asyncio.get_event_loop()
         with concurrent.futures.ThreadPoolExecutor() as executor:
-            books = await loop.run_in_executor(executor, qdrant.get_books, collection_name)
+            books = await loop.run_in_executor(
+                executor,
+                lambda: qdrant.get_books(collection_name, user_id)
+            )
 
         logger.info(f"[list_books] get_books completed, returning {len(books)} books")
         return {"books": books}
@@ -348,24 +367,44 @@ async def delete_collection(collection_name: str):
 
 
 @router.delete("/{book_id}")
-async def delete_book(book_id: str, collection_name: Optional[str] = None):
+async def delete_book(
+    book_id: str,
+    collection_name: Optional[str] = None,
+    current_user: dict = Depends(get_current_user)
+):
     """
     Delete a book and all its chunks from Qdrant
 
     Args:
         book_id: Book ID to delete
         collection_name: Optional collection name (default: books_posts)
+        current_user: Current authenticated user
 
     Returns:
         Success message with number of deleted chunks
     """
     try:
-        logger.info(f"[delete_book] Request received, book_id: {book_id}, collection_name: {collection_name}")
+        user_id = current_user["id"]
+        logger.info(f"[delete_book] Request received, book_id: {book_id}, user_id: {user_id}, collection_name: {collection_name}")
+
         qdrant = get_qdrant_service()
 
-        # Run in executor to prevent blocking
+        # Verify book belongs to user before deleting
         loop = asyncio.get_event_loop()
         with concurrent.futures.ThreadPoolExecutor() as executor:
+            books = await loop.run_in_executor(
+                executor,
+                lambda: qdrant.get_books(collection_name, user_id)
+            )
+
+            # Check if book exists and belongs to user
+            book_exists = any(book["book_id"] == book_id for book in books)
+            if not book_exists:
+                raise HTTPException(
+                    status_code=404,
+                    detail="Book not found or does not belong to you"
+                )
+
             deleted_count = await loop.run_in_executor(
                 executor,
                 qdrant.delete_book_by_id,
@@ -373,12 +412,14 @@ async def delete_book(book_id: str, collection_name: Optional[str] = None):
                 collection_name
             )
 
-        logger.info(f"[delete_book] Book {book_id} deleted, chunks removed: {deleted_count}")
+        logger.info(f"[delete_book] Book {book_id} deleted by user {user_id}, chunks removed: {deleted_count}")
         return {
             "message": f"Book {book_id} deleted successfully",
             "book_id": book_id,
             "deleted_chunks": deleted_count
         }
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"[delete_book] Error deleting book {book_id}: {str(e)}", exc_info=True)
         raise HTTPException(status_code=500, detail=f"Error deleting book: {str(e)}")

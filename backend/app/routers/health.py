@@ -58,3 +58,4 @@ async def lightrag_status():
             "status": "error",
             "error": str(e)
         }
+

@@ -1,8 +1,10 @@
 """LightRAG WebUI proxy router."""
 import httpx
-from fastapi import APIRouter, Request, HTTPException
+from fastapi import APIRouter, Request, HTTPException, Depends
 from fastapi.responses import StreamingResponse
 import os
+
+from backend.app.core.dependencies import get_current_user
 
 router = APIRouter(prefix="/lightrag", tags=["LightRAG"])
 
@@ -145,7 +147,7 @@ async def _proxy_request(request: Request, path: str = ""):
 @router.patch("/")
 @router.options("/")
 @router.head("/")
-async def proxy_lightrag_root(request: Request):
+async def proxy_lightrag_root(request: Request, current_user: dict = Depends(get_current_user)):
     """Proxy root requests to LightRAG server."""
     return await _proxy_request(request, "")
 
@@ -157,7 +159,7 @@ async def proxy_lightrag_root(request: Request):
 @router.patch("/{path:path}")
 @router.options("/{path:path}")
 @router.head("/{path:path}")
-async def proxy_lightrag_api(request: Request, path: str):
+async def proxy_lightrag_api(request: Request, path: str, current_user: dict = Depends(get_current_user)):
     """Proxy all requests to LightRAG API server (including WebUI static files)."""
     return await _proxy_request(request, path)
 

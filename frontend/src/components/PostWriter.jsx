@@ -3,9 +3,9 @@ import axios from 'axios';
 import PostWriterSettings from './PostWriterSettings';
 import TelegramPreview from './TelegramPreview';
 import './PostWriter.css';
+import { getSetting } from '../api/settings';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
-const STORAGE_KEY = 'postWriterSettings';
 
 function PostWriter() {
   const [topic, setTopic] = useState('');
@@ -29,43 +29,46 @@ function PostWriter() {
   ]);
   const postTextareaRef = useRef(null);
 
-  // Загрузка настроек из localStorage при монтировании
+  // Загрузка настроек из API при монтировании
   useEffect(() => {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
+    const loadSettings = async () => {
       try {
-        const loadedSettings = JSON.parse(saved);
-        setSettings(loadedSettings);
-        console.log('Настройки загружены из localStorage:', {
-          hasSystemPrompt: !!loadedSettings.systemPrompt,
-          systemPromptLength: loadedSettings.systemPrompt?.length || 0,
-          hasPromptTemplate: !!loadedSettings.promptTemplate,
-          modelsCount: loadedSettings.availableModels?.length || 0
-        });
-        
-        // Обновляем список доступных моделей (только видимые)
-        if (loadedSettings.availableModels) {
-          const visibleModels = loadedSettings.availableModels
-            .filter(m => m.visible)
-            .map(m => ({
-              value: m.value,
-              label: m.label,
-              cost: m.cost
-            }));
-          if (visibleModels.length > 0) {
-            setAvailableModels(visibleModels);
-            // Если текущая модель не видна, переключаемся на первую видимую
-            if (!visibleModels.find(m => m.value === model)) {
-              setModel(visibleModels[0].value);
+        const loadedSettings = await getSetting('post_writer');
+        if (loadedSettings) {
+          setSettings(loadedSettings);
+          console.log('Настройки загружены из API:', {
+            hasSystemPrompt: !!loadedSettings.systemPrompt,
+            systemPromptLength: loadedSettings.systemPrompt?.length || 0,
+            hasPromptTemplate: !!loadedSettings.promptTemplate,
+            modelsCount: loadedSettings.availableModels?.length || 0
+          });
+
+          // Обновляем список доступных моделей (только видимые)
+          if (loadedSettings.availableModels) {
+            const visibleModels = loadedSettings.availableModels
+              .filter(m => m.visible)
+              .map(m => ({
+                value: m.value,
+                label: m.label,
+                cost: m.cost
+              }));
+            if (visibleModels.length > 0) {
+              setAvailableModels(visibleModels);
+              // Если текущая модель не видна, переключаемся на первую видимую
+              if (!visibleModels.find(m => m.value === model)) {
+                setModel(visibleModels[0].value);
+              }
             }
           }
+        } else {
+          console.log('Настройки не найдены, будут использованы значения по умолчанию');
         }
       } catch (e) {
-        console.error('Error loading settings:', e);
+        console.error('Error loading settings from API:', e);
+        console.log('Будут использованы значения по умолчанию');
       }
-    } else {
-      console.log('Настройки не найдены в localStorage, будут использованы значения по умолчанию');
-    }
+    };
+    loadSettings();
   }, []);
 
   // Автоматическая подстройка высоты textarea под содержимое
