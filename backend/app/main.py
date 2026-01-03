@@ -16,6 +16,7 @@ from backend.app.routers.offers import router as offers_router
 from backend.app.routers.objections import router as objections_router
 from backend.app.routers.auth import router as auth_router
 from backend.app.routers.settings import router as settings_router
+from backend.app.routers.materials import router as materials_router
 
 # Try to import grammar router
 try:
@@ -31,6 +32,7 @@ from backend.app.services.content_plan_service import init_content_plan_table
 from backend.app.services.user_service import init_users_table
 from backend.app.services.offer_service import init_offers_table
 from backend.app.services.user_settings_service import init_db as init_settings_db
+from backend.app.services.material_service import init_materials_table
 
 
 @asynccontextmanager
@@ -48,6 +50,8 @@ async def lifespan(app: FastAPI):
     await init_offers_table()
     # Initialize user settings table
     await init_settings_db()
+    # Initialize materials table
+    await init_materials_table()
     yield
     # Shutdown
     print("Shutting down Launches UI API...")
@@ -116,6 +120,7 @@ app.include_router(offers_router, prefix=settings.api_v1_prefix)
 print(f"DEBUG: Registering objections router with prefix: {settings.api_v1_prefix}")
 app.include_router(objections_router, prefix=settings.api_v1_prefix)
 print(f"DEBUG: Objections router registered. Total routes: {len([r for r in app.routes if 'objection' in str(r)])}")
+app.include_router(materials_router, prefix=settings.api_v1_prefix)
 # Debug: print registered routes
 if settings.debug:
     print("Registered content plan routes:")
