@@ -13,13 +13,14 @@ logger = logging.getLogger(__name__)
 
 # Try to import LLMService - if it fails, the grammar check endpoint will be disabled
 try:
-    from backend.app.services.llm_service import LLMService
+    from backend.app.services.llm_service import LLMService, get_user_api_key
     LLM_SERVICE_AVAILABLE = True
     logger.info("LLMService module loaded successfully for grammar check")
 except ImportError as e:
     logger.warning(f"LLMService not available: {e}. Grammar check endpoint will be disabled.")
     LLM_SERVICE_AVAILABLE = False
     LLMService = None
+    get_user_api_key = None
 
 
 class GrammarCheckRequest(BaseModel):
@@ -48,8 +49,17 @@ async def check_grammar(request: GrammarCheckRequest, current_user: dict = Depen
         )
 
     try:
+        # Check if user has API key configured
+        user_api_key = await get_user_api_key(current_user["id"])
+        if not user_api_key:
+            raise HTTPException(
+                status_code=403,
+                detail="API ключ не настроен. Перейдите в Настройки и добавьте ваш Polza.ai API ключ."
+            )
+
         # Initialize LLMService
         llm_service = LLMService()
+        llm_service.set_api_key(user_api_key)  # Use user's API key
 
         # System prompt for grammar checking
         system_prompt = """Ты — редактор текстов, специализирующийся на проверке орфографии и грамматики русского языка.
@@ -127,4 +137,5 @@ async def check_grammar(request: GrammarCheckRequest, current_user: dict = Depen
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to check grammar: {str(e)}"
         )
+
 

@@ -208,7 +208,7 @@ async def split_audio_file(file: UploadFile = File(...), chunk_duration: int = N
 
 
 @router.post("/transcribe")
-async def transcribe_audio(file: UploadFile = File(...)):
+async def transcribe_audio(file: UploadFile = File(...), current_user: dict = Depends(get_current_user)):
     """
     Transcribe audio file using Whisper API via Polza.AI
     
@@ -279,12 +279,16 @@ async def transcribe_audio(file: UploadFile = File(...)):
         # Log file info for debugging
         logger.info(f"Transcribe request - filename: {file.filename}, size: {len(content)} bytes, extension: {file_ext}, is_chunk: {is_chunk}")
         
-        # Get API key
-        api_key = os.getenv("POLZA_AI_API_KEY", "")
+        # Get API key from user settings
+        from backend.app.services.llm_service import get_user_api_key
+        api_key = await get_user_api_key(current_user["id"])
         
         if not api_key:
-            logger.error("POLZA_AI_API_KEY not configured")
-            raise HTTPException(status_code=500, detail="Polza.AI API key not configured")
+            logger.error(f"API key not configured for user {current_user['id']}")
+            raise HTTPException(
+                status_code=403,
+                detail="API ключ не настроен. Перейдите в Настройки и добавьте ваш Polza.ai API ключ."
+            )
         
         # Determine MIME type
         mime_types = {
@@ -465,7 +469,7 @@ async def transcribe_audio(file: UploadFile = File(...)):
 
 
 @router.post("/transcribe/video")
-async def transcribe_video(file: UploadFile = File(...)):
+async def transcribe_video(file: UploadFile = File(...), current_user: dict = Depends(get_current_user)):
     """
     Transcribe video file by extracting audio and using Whisper API via Polza.AI
 
@@ -573,9 +577,15 @@ async def transcribe_video(file: UploadFile = File(...)):
         # Transcribe audio using Polza.AI API (same logic as /transcribe endpoint)
         logger.info("Transcribing extracted audio...")
 
-        api_key = os.getenv("POLZA_AI_API_KEY", "")
+        # Get API key from user settings
+        from backend.app.services.llm_service import get_user_api_key
+        api_key = await get_user_api_key(current_user["id"])
         if not api_key:
-            raise HTTPException(status_code=500, detail="Polza.AI API key not configured")
+            logger.error(f"API key not configured for user {current_user['id']}")
+            raise HTTPException(
+                status_code=403,
+                detail="API ключ не настроен. Перейдите в Настройки и добавьте ваш Polza.ai API ключ."
+            )
 
         # Prepare audio data
         base64_content = base64.b64encode(audio_content).decode('utf-8')

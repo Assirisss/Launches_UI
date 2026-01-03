@@ -4,10 +4,11 @@ This module contains all graph-related routes for the LightRAG API.
 
 from typing import Optional, Dict, Any
 import traceback
-from fastapi import APIRouter, Depends, Query, HTTPException
+from fastapi import APIRouter, Depends, Query, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from lightrag.utils import logger
+from lightrag.kg.shared_storage import set_default_workspace, get_default_workspace, initialize_pipeline_status
 from ..utils_api import get_combined_auth_dependency
 
 router = APIRouter(tags=["graph"])
@@ -86,11 +87,72 @@ class RelationCreateRequest(BaseModel):
     )
 
 
-def create_graph_routes(rag, api_key: Optional[str] = None):
+def create_graph_routes(rag, api_key: Optional[str] = None, get_workspace_from_request=None):
+    """
+    Create graph routes with workspace support.
+    
+    Args:
+        rag: LightRAG instance
+        api_key: Optional API key for authentication
+        get_workspace_from_request: Function to extract workspace from request header
+    """
     combined_auth = get_combined_auth_dependency(api_key)
 
+    def _get_workspace(request: Request) -> str | None:
+        """Extract workspace from request header if function provided, otherwise use default."""
+        if get_workspace_from_request:
+            return get_workspace_from_request(request)
+        # Fallback: try to get from header directly
+        workspace = request.headers.get("LIGHTRAG-WORKSPACE", "").strip()
+        return workspace if workspace else None
+    
+    async def _with_workspace_context(request: Request, operation):
+        """
+        Execute async operation with workspace context from request header.
+        This ensures workspace isolation for each request.
+        """
+        workspace = _get_workspace(request)
+        original_workspace = get_default_workspace()
+        
+        # Log workspace information for debugging (use print for visibility)
+        workspace_info = (
+            f"Graph route workspace context: "
+            f"header_workspace='{workspace}', "
+            f"original_workspace='{original_workspace}'"
+        )
+        print(workspace_info)  # Print for immediate visibility
+        logger.info(workspace_info)
+        logger.info(f"Request headers keys: {list(request.headers.keys())}")
+        logger.info(f"LIGHTRAG-WORKSPACE header: {request.headers.get('LIGHTRAG-WORKSPACE', 'NOT FOUND')}")
+        
+        try:
+            if workspace is not None:
+                workspace_msg = f"Setting workspace to '{workspace}' for graph operation"
+                print(workspace_msg)  # Print for immediate visibility
+                logger.info(workspace_msg)
+                set_default_workspace(workspace)
+                
+                # Initialize pipeline_status for the new workspace if needed
+                try:
+                    await initialize_pipeline_status(workspace=workspace)
+                except Exception as e:
+                    logger.debug(f"Pipeline status already initialized or error: {e}")
+            else:
+                warning_msg = f"No workspace header found, using default workspace: {original_workspace}"
+                print(warning_msg)  # Print for immediate visibility
+                logger.warning(warning_msg)
+            
+            result = await operation()
+            logger.info(f"Graph operation completed with workspace='{workspace or original_workspace}'")
+            return result
+        finally:
+            # Always restore original workspace, even if operation fails
+            if workspace is not None:
+                logger.info(f"Restoring original workspace: '{original_workspace}'")
+                set_default_workspace(original_workspace)
+
     @router.get("/graph/label/list", dependencies=[Depends(combined_auth)])
-    async def get_graph_labels():
+    async def get_graph_labels(request: Request):
         """
         Get all graph labels
 
@@ -98,7 +160,7 @@ def create_graph_routes(rag, api_key: Optional[str] = None):
             List[str]: List of graph labels
         """
         try:
-            return await rag.get_graph_labels()
+            return await _with_workspace_context(request, lambda: rag.get_graph_labels())
         except Exception as e:
             logger.error(f"Error getting graph labels: {str(e)}")
             logger.error(traceback.format_exc())
@@ -108,6 +170,7 @@ def create_graph_routes(rag, api_key: Optional[str] = None):
 
     @router.get("/graph/label/popular", dependencies=[Depends(combined_auth)])
     async def get_popular_labels(
+        request: Request,
         limit: int = Query(
             300, description="Maximum number of popular labels to return", ge=1, le=1000
         ),
@@ -122,7 +185,7 @@ def create_graph_routes(rag, api_key: Optional[str] = None):
             List[str]: List of popular labels sorted by degree (highest first)
         """
         try:
-            return await rag.chunk_entity_relation_graph.get_popular_labels(limit)
+            return await _with_workspace_context(request, lambda: rag.chunk_entity_relation_graph.get_popular_labels(limit))
         except Exception as e:
             logger.error(f"Error getting popular labels: {str(e)}")
             logger.error(traceback.format_exc())
@@ -132,6 +195,7 @@ def create_graph_routes(rag, api_key: Optional[str] = None):
 
     @router.get("/graph/label/search", dependencies=[Depends(combined_auth)])
     async def search_labels(
+        request: Request,
         q: str = Query(..., description="Search query string"),
         limit: int = Query(
             50, description="Maximum number of search results to return", ge=1, le=100
@@ -148,7 +212,7 @@ def create_graph_routes(rag, api_key: Optional[str] = None):
             List[str]: List of matching labels sorted by relevance
         """
         try:
-            return await rag.chunk_entity_relation_graph.search_labels(q, limit)
+            return await _with_workspace_context(request, lambda: rag.chunk_entity_relation_graph.search_labels(q, limit))
         except Exception as e:
             logger.error(f"Error searching labels with query '{q}': {str(e)}")
             logger.error(traceback.format_exc())
@@ -158,6 +222,7 @@ def create_graph_routes(rag, api_key: Optional[str] = None):
 
     @router.get("/graphs", dependencies=[Depends(combined_auth)])
     async def get_knowledge_graph(
+        request: Request,
         label: str = Query(..., description="Label to get knowledge graph for"),
         max_depth: int = Query(3, description="Maximum depth of graph", ge=1),
         max_nodes: int = Query(1000, description="Maximum nodes to return", ge=1),
@@ -177,15 +242,19 @@ def create_graph_routes(rag, api_key: Optional[str] = None):
             Dict[str, List[str]]: Knowledge graph for label
         """
         try:
+            workspace = _get_workspace(request)
             # Log the label parameter to check for leading spaces
             logger.debug(
-                f"get_knowledge_graph called with label: '{label}' (length: {len(label)}, repr: {repr(label)})"
+                f"get_knowledge_graph called with label: '{label}' (length: {len(label)}, repr: {repr(label)}), workspace: '{workspace}'"
             )
-
-            return await rag.get_knowledge_graph(
-                node_label=label,
-                max_depth=max_depth,
-                max_nodes=max_nodes,
+            
+            return await _with_workspace_context(
+                request,
+                lambda: rag.get_knowledge_graph(
+                    node_label=label,
+                    max_depth=max_depth,
+                    max_nodes=max_nodes,
+                )
             )
         except Exception as e:
             logger.error(f"Error getting knowledge graph for label '{label}': {str(e)}")

@@ -284,6 +284,82 @@ def check_frontend_build():
         return (True, False)  # Assume assets exist and up-to-date on error
 
 
+# ============================================================================
+# RAG Instance Cache for Workspace Isolation
+# ============================================================================
+# Each workspace gets its own LightRAG instance with isolated storages
+# This ensures complete data isolation between users
+_rag_cache: dict[str, LightRAG] = {}
+_rag_cache_lock = None  # Will be initialized in create_app
+_rag_factory_config = {}  # Store config for creating new RAG instances
+
+
+async def get_or_create_rag_for_workspace(workspace: str) -> LightRAG:
+    """
+    Get or create a LightRAG instance for the specified workspace.
+    
+    This function manages a cache of RAG instances, creating new ones
+    as needed with proper workspace isolation.
+    
+    Args:
+        workspace: The workspace identifier (e.g., user_id)
+        
+    Returns:
+        LightRAG instance configured for the specified workspace
+    """
+    global _rag_cache, _rag_factory_config
+    
+    # Use empty string as key for default workspace
+    cache_key = workspace or ""
+    
+    if cache_key in _rag_cache:
+        return _rag_cache[cache_key]
+    
+    # Create new RAG instance for this workspace
+    config = _rag_factory_config
+    if not config:
+        raise RuntimeError("RAG factory not initialized. Call create_app first.")
+    
+    logger.info(f"Creating new LightRAG instance for workspace: '{workspace}'")
+    
+    rag = LightRAG(
+        working_dir=config["working_dir"],
+        workspace=workspace,  # Key: Each workspace gets its own storage
+        llm_model_func=config["llm_model_func"],
+        llm_model_name=config["llm_model_name"],
+        llm_model_max_async=config["llm_model_max_async"],
+        summary_max_tokens=config["summary_max_tokens"],
+        summary_context_size=config["summary_context_size"],
+        chunk_token_size=config["chunk_token_size"],
+        chunk_overlap_token_size=config["chunk_overlap_token_size"],
+        llm_model_kwargs=config["llm_model_kwargs"],
+        embedding_func=config["embedding_func"],
+        default_llm_timeout=config["default_llm_timeout"],
+        default_embedding_timeout=config["default_embedding_timeout"],
+        kv_storage=config["kv_storage"],
+        graph_storage=config["graph_storage"],
+        vector_storage=config["vector_storage"],
+        doc_status_storage=config["doc_status_storage"],
+        vector_db_storage_cls_kwargs=config["vector_db_storage_cls_kwargs"],
+        enable_llm_cache_for_entity_extract=config["enable_llm_cache_for_entity_extract"],
+        enable_llm_cache=config["enable_llm_cache"],
+        rerank_model_func=config.get("rerank_model_func"),
+        max_parallel_insert=config["max_parallel_insert"],
+        max_graph_nodes=config["max_graph_nodes"],
+        addon_params=config["addon_params"],
+        ollama_server_infos=config.get("ollama_server_infos"),
+    )
+    
+    # Initialize storages for the new instance
+    await rag.initialize_storages()
+    
+    # Cache the instance
+    _rag_cache[cache_key] = rag
+    logger.info(f"Successfully created and cached RAG instance for workspace: '{workspace}'")
+    
+    return rag
+
+
 def create_app(args):
     # Check frontend build first and get status
     webui_assets_exist, is_frontend_outdated = check_frontend_build()
@@ -1041,42 +1117,69 @@ def create_app(args):
         name=args.simulated_model_name, tag=args.simulated_model_tag
     )
 
-    # Initialize RAG with unified configuration
+    # Store RAG factory configuration for creating workspace-specific instances
+    global _rag_factory_config, _rag_cache
+    _rag_factory_config = {
+        "working_dir": args.working_dir,
+        "llm_model_func": create_llm_model_func(args.llm_binding),
+        "llm_model_name": args.llm_model,
+        "llm_model_max_async": args.max_async,
+        "summary_max_tokens": args.summary_max_tokens,
+        "summary_context_size": args.summary_context_size,
+        "chunk_token_size": int(args.chunk_size),
+        "chunk_overlap_token_size": int(args.chunk_overlap_size),
+        "llm_model_kwargs": create_llm_model_kwargs(args.llm_binding, args, llm_timeout),
+        "embedding_func": embedding_func,
+        "default_llm_timeout": llm_timeout,
+        "default_embedding_timeout": embedding_timeout,
+        "kv_storage": args.kv_storage,
+        "graph_storage": args.graph_storage,
+        "vector_storage": args.vector_storage,
+        "doc_status_storage": args.doc_status_storage,
+        "vector_db_storage_cls_kwargs": {"cosine_better_than_threshold": args.cosine_threshold},
+        "enable_llm_cache_for_entity_extract": args.enable_llm_cache_for_extract,
+        "enable_llm_cache": args.enable_llm_cache,
+        "rerank_model_func": rerank_model_func,
+        "max_parallel_insert": args.max_parallel_insert,
+        "max_graph_nodes": args.max_graph_nodes,
+        "addon_params": {"language": args.summary_language, "entity_types": args.entity_types},
+        "ollama_server_infos": ollama_server_infos,
+    }
+
+    # Initialize default RAG with unified configuration
     try:
         rag = LightRAG(
             working_dir=args.working_dir,
             workspace=args.workspace,
-            llm_model_func=create_llm_model_func(args.llm_binding),
-            llm_model_name=args.llm_model,
-            llm_model_max_async=args.max_async,
-            summary_max_tokens=args.summary_max_tokens,
-            summary_context_size=args.summary_context_size,
-            chunk_token_size=int(args.chunk_size),
-            chunk_overlap_token_size=int(args.chunk_overlap_size),
-            llm_model_kwargs=create_llm_model_kwargs(
-                args.llm_binding, args, llm_timeout
-            ),
-            embedding_func=embedding_func,
-            default_llm_timeout=llm_timeout,
-            default_embedding_timeout=embedding_timeout,
-            kv_storage=args.kv_storage,
-            graph_storage=args.graph_storage,
-            vector_storage=args.vector_storage,
-            doc_status_storage=args.doc_status_storage,
-            vector_db_storage_cls_kwargs={
-                "cosine_better_than_threshold": args.cosine_threshold
-            },
-            enable_llm_cache_for_entity_extract=args.enable_llm_cache_for_extract,
-            enable_llm_cache=args.enable_llm_cache,
-            rerank_model_func=rerank_model_func,
-            max_parallel_insert=args.max_parallel_insert,
-            max_graph_nodes=args.max_graph_nodes,
-            addon_params={
-                "language": args.summary_language,
-                "entity_types": args.entity_types,
-            },
-            ollama_server_infos=ollama_server_infos,
+            llm_model_func=_rag_factory_config["llm_model_func"],
+            llm_model_name=_rag_factory_config["llm_model_name"],
+            llm_model_max_async=_rag_factory_config["llm_model_max_async"],
+            summary_max_tokens=_rag_factory_config["summary_max_tokens"],
+            summary_context_size=_rag_factory_config["summary_context_size"],
+            chunk_token_size=_rag_factory_config["chunk_token_size"],
+            chunk_overlap_token_size=_rag_factory_config["chunk_overlap_token_size"],
+            llm_model_kwargs=_rag_factory_config["llm_model_kwargs"],
+            embedding_func=_rag_factory_config["embedding_func"],
+            default_llm_timeout=_rag_factory_config["default_llm_timeout"],
+            default_embedding_timeout=_rag_factory_config["default_embedding_timeout"],
+            kv_storage=_rag_factory_config["kv_storage"],
+            graph_storage=_rag_factory_config["graph_storage"],
+            vector_storage=_rag_factory_config["vector_storage"],
+            doc_status_storage=_rag_factory_config["doc_status_storage"],
+            vector_db_storage_cls_kwargs=_rag_factory_config["vector_db_storage_cls_kwargs"],
+            enable_llm_cache_for_entity_extract=_rag_factory_config["enable_llm_cache_for_entity_extract"],
+            enable_llm_cache=_rag_factory_config["enable_llm_cache"],
+            rerank_model_func=_rag_factory_config["rerank_model_func"],
+            max_parallel_insert=_rag_factory_config["max_parallel_insert"],
+            max_graph_nodes=_rag_factory_config["max_graph_nodes"],
+            addon_params=_rag_factory_config["addon_params"],
+            ollama_server_infos=_rag_factory_config["ollama_server_infos"],
         )
+        
+        # Cache the default RAG instance
+        _rag_cache[args.workspace or ""] = rag
+        logger.info(f"Cached default RAG instance for workspace: '{args.workspace}'")
+        
     except Exception as e:
         logger.error(f"Failed to initialize LightRAG: {e}")
         raise
@@ -1087,10 +1190,12 @@ def create_app(args):
             rag,
             doc_manager,
             api_key,
+            get_workspace_from_request,  # Pass workspace extraction function for data isolation
+            get_or_create_rag_for_workspace,  # Pass RAG factory function for workspace-specific instances
         )
     )
     app.include_router(create_query_routes(rag, api_key, args.top_k))
-    app.include_router(create_graph_routes(rag, api_key))
+    app.include_router(create_graph_routes(rag, api_key, get_workspace_from_request))
 
     # Add Ollama API routes
     ollama_api = OllamaAPI(rag, top_k=args.top_k, api_key=api_key)

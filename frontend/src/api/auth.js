@@ -1,4 +1,4 @@
-import axios from 'axios';
+import axiosInstance from './axiosInstance';
 
 const AUTH_URL = '/api/v1';
 
@@ -6,7 +6,7 @@ const AUTH_URL = '/api/v1';
 export const authAPI = {
   // Register new user
   async register(username, email, password) {
-    const response = await axios.post(`${AUTH_URL}/auth/register`, {
+    const response = await axiosInstance.post(`${AUTH_URL}/auth/register`, {
       username,
       email,
       password
@@ -16,7 +16,7 @@ export const authAPI = {
 
   // Login with username and password
   async login(username, password) {
-    const response = await axios.post(`${AUTH_URL}/auth/login`, {
+    const response = await axiosInstance.post(`${AUTH_URL}/auth/login`, {
       username,
       password
     });
@@ -25,13 +25,13 @@ export const authAPI = {
 
   // Get current user info
   async getCurrentUser() {
-    const response = await axios.get(`${AUTH_URL}/auth/me`);
+    const response = await axiosInstance.get(`${AUTH_URL}/auth/me`);
     return response.data;
   },
 
   // Get all users
   async getUsers() {
-    const response = await axios.get(`${AUTH_URL}/users`);
+    const response = await axiosInstance.get(`${AUTH_URL}/users`);
     return response.data;
   },
 

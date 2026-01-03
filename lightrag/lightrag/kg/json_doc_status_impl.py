@@ -22,6 +22,7 @@ from .shared_storage import (
     set_all_update_flags,
     clear_all_update_flags,
     try_initialize_namespace,
+    get_default_workspace,
 )
 
 
@@ -74,8 +75,18 @@ class JsonDocStatusStorage(DocStatusStorage):
         """Return keys that should be processed (not in storage or not successfully processed)"""
         if self._storage_lock is None:
             raise StorageNotInitializedError("JsonDocStatusStorage")
+        
+        # Check if workspace from default_workspace differs from self.workspace
+        current_workspace = get_default_workspace()
+        
+        if current_workspace and current_workspace != self.workspace:
+            # Different workspace - load from workspace-specific file
+            data_to_use = self._load_data_for_workspace(current_workspace)
+        else:
+            data_to_use = self._data
+            
         async with self._storage_lock:
-            return set(keys) - set(self._data.keys())
+            return set(keys) - set(data_to_use.keys())
 
     async def get_by_ids(self, ids: list[str]) -> list[dict[str, Any]]:
         ordered_results: list[dict[str, Any] | None] = []
@@ -95,8 +106,18 @@ class JsonDocStatusStorage(DocStatusStorage):
         counts = {status.value: 0 for status in DocStatus}
         if self._storage_lock is None:
             raise StorageNotInitializedError("JsonDocStatusStorage")
+        
+        # Check if workspace from default_workspace differs from self.workspace
+        current_workspace = get_default_workspace()
+        
+        if current_workspace and current_workspace != self.workspace:
+            # Different workspace - load from workspace-specific file
+            data_to_use = self._load_data_for_workspace(current_workspace)
+        else:
+            data_to_use = self._data
+        
         async with self._storage_lock:
-            for doc in self._data.values():
+            for doc in data_to_use.values():
                 counts[doc["status"]] += 1
         return counts
 
@@ -105,8 +126,18 @@ class JsonDocStatusStorage(DocStatusStorage):
     ) -> dict[str, DocProcessingStatus]:
         """Get all documents with a specific status"""
         result = {}
+        
+        # Check if workspace from default_workspace differs from self.workspace
+        current_workspace = get_default_workspace()
+        
+        if current_workspace and current_workspace != self.workspace:
+            # Different workspace - load from workspace-specific file
+            data_to_use = self._load_data_for_workspace(current_workspace)
+        else:
+            data_to_use = self._data
+        
         async with self._storage_lock:
-            for k, v in self._data.items():
+            for k, v in data_to_use.items():
                 if v["status"] == status.value:
                     try:
                         # Make a copy of the data to avoid modifying the original
@@ -124,7 +155,7 @@ class JsonDocStatusStorage(DocStatusStorage):
                         result[k] = DocProcessingStatus(**data)
                     except KeyError as e:
                         logger.error(
-                            f"[{self.workspace}] Missing required field for document {k}: {e}"
+                            f"[{current_workspace or self.workspace}] Missing required field for document {k}: {e}"
                         )
                         continue
         return result
@@ -188,23 +219,50 @@ class JsonDocStatusStorage(DocStatusStorage):
         Importance notes for in-memory storage:
         1. Changes will be persisted to disk during the next index_done_callback
         2. update flags to notify other processes that data persistence is needed
+        
+        For workspace isolation:
+        - If current_workspace differs from self.workspace, data is saved directly
+          to the workspace-specific file to ensure proper isolation.
         """
         if not data:
             return
-        logger.debug(
-            f"[{self.workspace}] Inserting {len(data)} records to {self.namespace}"
-        )
-        if self._storage_lock is None:
-            raise StorageNotInitializedError("JsonDocStatusStorage")
-        async with self._storage_lock:
-            # Ensure chunks_list field exists for new documents
-            for doc_id, doc_data in data.items():
-                if "chunks_list" not in doc_data:
-                    doc_data["chunks_list"] = []
-            self._data.update(data)
-            await set_all_update_flags(self.namespace, workspace=self.workspace)
+        
+        # Check if workspace from default_workspace differs from self.workspace
+        current_workspace = get_default_workspace()
+        
+        if current_workspace and current_workspace != self.workspace:
+            # Different workspace - save directly to workspace-specific file
+            logger.info(
+                f"[{current_workspace}] Upserting {len(data)} records to workspace-specific storage"
+            )
+            if self._storage_lock is None:
+                raise StorageNotInitializedError("JsonDocStatusStorage")
+            async with self._storage_lock:
+                # Ensure chunks_list field exists for new documents
+                for doc_id, doc_data in data.items():
+                    if "chunks_list" not in doc_data:
+                        doc_data["chunks_list"] = []
+                
+                # Load existing workspace data, merge, and save
+                workspace_data = self._load_data_for_workspace(current_workspace)
+                workspace_data.update(data)
+                self._save_data_to_workspace(current_workspace, workspace_data)
+        else:
+            # Original workspace - use in-memory storage with callback
+            logger.debug(
+                f"[{self.workspace}] Inserting {len(data)} records to {self.namespace}"
+            )
+            if self._storage_lock is None:
+                raise StorageNotInitializedError("JsonDocStatusStorage")
+            async with self._storage_lock:
+                # Ensure chunks_list field exists for new documents
+                for doc_id, doc_data in data.items():
+                    if "chunks_list" not in doc_data:
+                        doc_data["chunks_list"] = []
+                self._data.update(data)
+                await set_all_update_flags(self.namespace, workspace=self.workspace)
 
-        await self.index_done_callback()
+            await self.index_done_callback()
 
     async def is_empty(self) -> bool:
         """Check if the storage is empty
@@ -221,8 +279,42 @@ class JsonDocStatusStorage(DocStatusStorage):
             return len(self._data) == 0
 
     async def get_by_id(self, id: str) -> Union[dict[str, Any], None]:
+        # Check if workspace from default_workspace differs from self.workspace
+        current_workspace = get_default_workspace()
+        
+        if current_workspace and current_workspace != self.workspace:
+            # Different workspace - load from workspace-specific file
+            data_to_use = self._load_data_for_workspace(current_workspace)
+        else:
+            data_to_use = self._data
+        
         async with self._storage_lock:
-            return self._data.get(id)
+            return data_to_use.get(id)
+
+    def _get_file_path_for_workspace(self, workspace: str | None = None) -> str:
+        """Get doc status file path for a specific workspace"""
+        working_dir = self.global_config["working_dir"]
+        if workspace:
+            workspace_dir = os.path.join(working_dir, workspace)
+        else:
+            workspace_dir = working_dir
+        os.makedirs(workspace_dir, exist_ok=True)
+        return os.path.join(workspace_dir, f"kv_store_{self.namespace}.json")
+    
+    def _load_data_for_workspace(self, workspace: str) -> dict:
+        """Load doc status data from workspace-specific file"""
+        file_path = self._get_file_path_for_workspace(workspace)
+        logger.info(f"Loading doc status from workspace '{workspace}' file: {file_path}")
+        data = load_json(file_path) or {}
+        logger.info(f"Loaded {len(data)} documents from workspace '{workspace}'")
+        return data
+    
+    def _save_data_to_workspace(self, workspace: str, data: dict) -> None:
+        """Save doc status data to workspace-specific file"""
+        file_path = self._get_file_path_for_workspace(workspace)
+        logger.info(f"Saving {len(data)} documents to workspace '{workspace}' file: {file_path}")
+        write_json(data, file_path)
+        logger.info(f"Successfully saved {len(data)} documents to workspace '{workspace}'")
 
     async def get_docs_paginated(
         self,
@@ -258,11 +350,23 @@ class JsonDocStatusStorage(DocStatusStorage):
         if sort_direction.lower() not in ["asc", "desc"]:
             sort_direction = "desc"
 
+        # Check if workspace from default_workspace differs from self.workspace
+        # This allows dynamic workspace switching via set_default_workspace()
+        current_workspace = get_default_workspace()
+        
+        if current_workspace and current_workspace != self.workspace:
+            # Different workspace requested - load from workspace-specific file
+            logger.info(f"Loading docs from workspace '{current_workspace}' (original: '{self.workspace}')")
+            data_to_use = self._load_data_for_workspace(current_workspace)
+        else:
+            # Use original workspace data
+            data_to_use = self._data
+
         # For JSON storage, we load all data and sort/filter in memory
         all_docs = []
 
         async with self._storage_lock:
-            for doc_id, doc_data in self._data.items():
+            for doc_id, doc_data in data_to_use.items():
                 # Apply status filter
                 if (
                     status_filter is not None
@@ -371,8 +475,17 @@ class JsonDocStatusStorage(DocStatusStorage):
         if self._storage_lock is None:
             raise StorageNotInitializedError("JsonDocStatusStorage")
 
+        # Check if workspace from default_workspace differs from self.workspace
+        current_workspace = get_default_workspace()
+        
+        if current_workspace and current_workspace != self.workspace:
+            # Different workspace - load from workspace-specific file
+            data_to_use = self._load_data_for_workspace(current_workspace)
+        else:
+            data_to_use = self._data
+
         async with self._storage_lock:
-            for doc_id, doc_data in self._data.items():
+            for doc_id, doc_data in data_to_use.items():
                 if doc_data.get("file_path") == file_path:
                     # Return complete document data, consistent with get_by_ids method
                     return doc_data

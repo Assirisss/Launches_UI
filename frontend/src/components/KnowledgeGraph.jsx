@@ -403,6 +403,12 @@ function KnowledgeGraph() {
       // Проверяем, если это ошибка недоступности сервиса
       if (error.response?.status === 503 || error.response?.data?.detail?.includes('LightRAG server is not available')) {
         setError('LightRAG сервер недоступен. Убедитесь, что сервис запущен на порту 9621. Для запуска используйте: docker compose up или lightrag-server');
+      } else if (error.response?.status === 401) {
+        // Для ошибок аутентификации (401) показываем пустой граф вместо ошибки
+        // Это позволяет новым пользователям видеть пустой граф, который они могут заполнить
+        console.log('Authentication error, showing empty graph for new user');
+        setGraph(null);
+        setError(null); // Не показываем ошибку, показываем пустой граф
       } else {
         const errorMsg = error.response?.data?.detail || error.message;
         const errorText = Array.isArray(errorMsg) ? errorMsg.map(e => e.msg || e).join(', ') : String(errorMsg);
@@ -558,11 +564,34 @@ function KnowledgeGraph() {
     );
   }
 
+  // Для пустого графа показываем интерфейс с возможностью загрузки документов
   if (!graph || graph.order === 0) {
     return (
       <div className="knowledge-graph">
-        <div className="empty-graph">
-          <p>Граф пуст. Загрузите документы, чтобы построить граф знаний.</p>
+        <div className="graph-header">
+          <h2>🕸️ Граф знаний</h2>
+          <div className="header-controls">
+            <button 
+              onClick={loadGraph} 
+              disabled={loading} 
+              className="refresh-button"
+              title="Обновить граф"
+            >
+              {loading ? '⏳' : '🔄'}
+            </button>
+          </div>
+        </div>
+
+        <div className="graph-container empty-graph-container">
+          <div className="empty-graph-message">
+            <div className="empty-graph-icon">🕸️</div>
+            <h3>Граф знаний пуст</h3>
+            <p>Загрузите документы ниже, чтобы построить ваш персональный граф знаний</p>
+          </div>
+        </div>
+
+        <div className="documents-section">
+          <DocumentsManager />
         </div>
       </div>
     );

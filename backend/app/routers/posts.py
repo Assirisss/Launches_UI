@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 import httpx
 
 from backend.app.services import LLMService, EmbeddingService, QdrantService
+from backend.app.services.llm_service import get_user_api_key
 from backend.app.core.dependencies import get_current_user
 
 router = APIRouter(prefix="/posts", tags=["Posts"])
@@ -108,6 +109,14 @@ async def generate_post(request: PostGenerateRequest, current_user: dict = Depen
         logging.info(f"[{timestamp}] [{log_type.upper()}] {message}")
 
     try:
+        # Check if user has API key configured
+        user_api_key = await get_user_api_key(current_user["id"])
+        if not user_api_key:
+            raise HTTPException(
+                status_code=403,
+                detail="API ключ не настроен. Перейдите в Настройки и добавьте ваш Polza.ai API ключ."
+            )
+
         add_log(f"Начало генерации поста для темы: '{request.topic}'", "info")
         if request.meaning:
             add_log(f"Смысл поста: '{request.meaning}'", "info")
@@ -285,6 +294,7 @@ async def generate_post(request: PostGenerateRequest, current_user: dict = Depen
         add_log("Генерация поста с помощью LLM...", "info")
 
         llm = get_llm_service()
+        llm.set_api_key(user_api_key)  # Use user's API key
 
         # Map UI model to API model name
         # If api_model is provided (for custom models), use it directly
@@ -499,6 +509,14 @@ async def regenerate_post(request: PostRegenerateRequest, current_user: dict = D
         logging.info(f"[{timestamp}] [{log_type.upper()}] {message}")
 
     try:
+        # Check if user has API key configured
+        user_api_key = await get_user_api_key(current_user["id"])
+        if not user_api_key:
+            raise HTTPException(
+                status_code=403,
+                detail="API ключ не настроен. Перейдите в Настройки и добавьте ваш Polza.ai API ключ."
+            )
+
         add_log("Начало перегенерации поста", "info")
         add_log(f"Длина текущего поста: {len(request.post)} символов", "info")
         add_log(f"Пожелания: '{request.feedback}'", "info")
@@ -507,6 +525,7 @@ async def regenerate_post(request: PostRegenerateRequest, current_user: dict = D
 
         # Get LLM service
         llm = get_llm_service()
+        llm.set_api_key(user_api_key)  # Use user's API key
 
         # Determine model to use
         llm_model = request.api_model if request.api_model else request.model

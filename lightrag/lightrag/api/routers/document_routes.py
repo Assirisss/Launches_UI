@@ -1663,6 +1663,53 @@ async def pipeline_index_file(rag: LightRAG, file_path: Path, track_id: str = No
         logger.error(traceback.format_exc())
 
 
+async def pipeline_index_file_with_workspace(
+    rag: LightRAG, file_path: Path, track_id: str = None, workspace: str = None,
+    get_rag_for_workspace=None
+):
+    """Index a file with track_id and workspace context
+    
+    This function gets or creates a workspace-specific RAG instance and uses it
+    for indexing, ensuring complete data isolation.
+
+    Args:
+        rag: Default LightRAG instance (used if no workspace specified)
+        file_path: Path to the saved file
+        track_id: Optional tracking ID
+        workspace: Workspace identifier for data isolation
+        get_rag_for_workspace: Async function to get or create RAG for a workspace
+    """
+    from lightrag.kg.shared_storage import set_default_workspace, get_default_workspace, initialize_pipeline_status
+    
+    original_workspace = get_default_workspace()
+    
+    try:
+        if workspace and get_rag_for_workspace:
+            logger.info(f"Getting/creating RAG for workspace '{workspace}' to index {file_path.name}")
+            set_default_workspace(workspace)
+            
+            # Get or create workspace-specific RAG instance
+            try:
+                workspace_rag = await get_rag_for_workspace(workspace)
+                logger.info(f"Using workspace-specific RAG for '{workspace}'")
+            except Exception as e:
+                logger.warning(f"Failed to get workspace RAG, using default: {e}")
+                workspace_rag = rag
+            
+            # Call the original pipeline_index_file with workspace-specific RAG
+            await pipeline_index_file(workspace_rag, file_path, track_id)
+        else:
+            # No workspace specified or no factory, use default RAG
+            if workspace:
+                set_default_workspace(workspace)
+            await pipeline_index_file(rag, file_path, track_id)
+        
+    finally:
+        # Restore original workspace
+        if workspace:
+            set_default_workspace(original_workspace)
+
+
 async def pipeline_index_files(
     rag: LightRAG, file_paths: List[Path], track_id: str = None
 ):
@@ -1782,6 +1829,107 @@ async def run_scanning_process(
     except Exception as e:
         logger.error(f"Error during scanning process: {str(e)}")
         logger.error(traceback.format_exc())
+
+
+async def run_scanning_process_with_workspace(
+    rag: LightRAG, doc_manager: DocumentManager, track_id: str = None, workspace: str = None,
+    get_rag_for_workspace=None
+):
+    """Background task to scan and index documents with workspace context
+    
+    This ensures proper data isolation by getting or creating a workspace-specific
+    RAG instance for scanning and processing documents.
+
+    Args:
+        rag: Default LightRAG instance (used if no workspace specified)
+        doc_manager: DocumentManager instance (should be workspace-specific)
+        track_id: Optional tracking ID to pass to all scanned files
+        workspace: Workspace identifier for data isolation
+        get_rag_for_workspace: Async function to get or create RAG for a workspace
+    """
+    from lightrag.kg.shared_storage import set_default_workspace, get_default_workspace, initialize_pipeline_status
+    
+    original_workspace = get_default_workspace()
+    
+    try:
+        if workspace and get_rag_for_workspace:
+            logger.info(f"Getting/creating RAG for workspace '{workspace}' for scanning")
+            set_default_workspace(workspace)
+            
+            # Get or create workspace-specific RAG instance
+            try:
+                workspace_rag = await get_rag_for_workspace(workspace)
+                logger.info(f"Using workspace-specific RAG for scanning in '{workspace}'")
+            except Exception as e:
+                logger.warning(f"Failed to get workspace RAG, using default: {e}")
+                workspace_rag = rag
+            
+            # Call the original scanning process with workspace-specific RAG
+            await run_scanning_process(workspace_rag, doc_manager, track_id)
+        else:
+            # No workspace specified or no factory, use default RAG
+            if workspace:
+                set_default_workspace(workspace)
+            await run_scanning_process(rag, doc_manager, track_id)
+        
+    finally:
+        # Restore original workspace
+        if workspace:
+            set_default_workspace(original_workspace)
+
+
+async def background_delete_documents_with_workspace(
+    rag: LightRAG,
+    doc_manager: DocumentManager,
+    doc_ids: List[str],
+    delete_file: bool = False,
+    delete_llm_cache: bool = False,
+    workspace: str = None,
+    get_rag_for_workspace=None
+):
+    """Background task to delete documents with workspace context
+
+    This ensures proper data isolation by getting or creating a workspace-specific
+    RAG instance for deleting documents.
+
+    Args:
+        rag: Default LightRAG instance (used if no workspace specified)
+        doc_manager: DocumentManager instance (should be workspace-specific)
+        doc_ids: List of document IDs to delete
+        delete_file: Whether to also delete the source file
+        delete_llm_cache: Whether to delete LLM cache entries
+        workspace: Workspace identifier for data isolation
+        get_rag_for_workspace: Async function to get or create RAG for a workspace
+    """
+    from lightrag.kg.shared_storage import set_default_workspace, get_default_workspace
+
+    original_workspace = get_default_workspace()
+
+    try:
+        if workspace and get_rag_for_workspace:
+            logger.info(f"Getting/creating RAG for workspace '{workspace}' for deletion")
+            set_default_workspace(workspace)
+
+            # Get or create workspace-specific RAG instance
+            try:
+                workspace_rag = await get_rag_for_workspace(workspace)
+                logger.info(f"Using workspace-specific RAG for deletion in '{workspace}'")
+            except Exception as e:
+                logger.warning(f"Failed to get workspace RAG for deletion, using default: {e}")
+                workspace_rag = rag
+
+            # Call the original deletion function with workspace-specific RAG
+            await background_delete_documents(workspace_rag, doc_manager, doc_ids, delete_file, delete_llm_cache)
+        else:
+            # No workspace specified or no factory, use default RAG
+            if workspace:
+                set_default_workspace(workspace)
+            await background_delete_documents(rag, doc_manager, doc_ids, delete_file, delete_llm_cache)
+
+    finally:
+        # Restore original workspace
+        if workspace:
+            set_default_workspace(original_workspace)
 
 
 async def background_delete_documents(
@@ -2035,15 +2183,89 @@ async def background_delete_documents(
 
 
 def create_document_routes(
-    rag: LightRAG, doc_manager: DocumentManager, api_key: Optional[str] = None
+    rag: LightRAG, doc_manager: DocumentManager, api_key: Optional[str] = None,
+    get_workspace_from_request=None, get_rag_for_workspace=None
 ):
+    """
+    Create document routes with workspace support.
+    
+    Args:
+        rag: LightRAG instance
+        doc_manager: DocumentManager instance
+        api_key: Optional API key for authentication
+        get_workspace_from_request: Function to extract workspace from request header
+        get_rag_for_workspace: Async function to get or create RAG for a workspace
+    """
+    from fastapi import Request
+    from lightrag.kg.shared_storage import get_default_workspace, set_default_workspace, initialize_pipeline_status
+    
+    # Store the RAG factory function for use in background tasks
+    _get_rag_for_workspace = get_rag_for_workspace
+    
     # Create combined auth dependency for document routes
     combined_auth = get_combined_auth_dependency(api_key)
+    
+    def _get_workspace(request: Request) -> str | None:
+        """Extract workspace from request header if function provided, otherwise use default."""
+        if get_workspace_from_request:
+            return get_workspace_from_request(request)
+        # Fallback: try to get from header directly
+        workspace = request.headers.get("LIGHTRAG-WORKSPACE", "").strip()
+        return workspace if workspace else None
+    
+    async def _with_workspace_context(request: Request, operation):
+        """
+        Execute async operation with workspace context from request header.
+        This ensures workspace isolation for each request.
+        """
+        workspace = _get_workspace(request)
+        original_workspace = get_default_workspace()
+        
+        # Log workspace information for debugging
+        logger.info(
+            f"Document route workspace context: "
+            f"header_workspace='{workspace}', "
+            f"original_workspace='{original_workspace}'"
+        )
+        
+        try:
+            if workspace is not None:
+                logger.info(f"Setting workspace to '{workspace}' for document operation")
+                set_default_workspace(workspace)
+                
+                # Initialize pipeline_status for the new workspace if needed
+                try:
+                    await initialize_pipeline_status(workspace=workspace)
+                    logger.info(f"Initialized pipeline_status for workspace '{workspace}'")
+                except Exception as e:
+                    logger.debug(f"Pipeline status already initialized or error: {e}")
+            else:
+                logger.warning(f"No workspace header found, using default workspace: {original_workspace}")
+            
+            result = await operation()
+            logger.info(f"Document operation completed with workspace='{workspace or original_workspace}'")
+            return result
+        finally:
+            # Always restore original workspace, even if operation fails
+            if workspace is not None:
+                set_default_workspace(original_workspace)
+    
+    def _get_workspace_doc_manager(request: Request) -> DocumentManager:
+        """Get a DocumentManager for the workspace from request header."""
+        workspace = _get_workspace(request)
+        if workspace:
+            # Create workspace-specific doc manager
+            return DocumentManager(
+                input_dir=str(doc_manager.base_input_dir),
+                workspace=workspace,
+                supported_extensions=doc_manager.supported_extensions
+            )
+        return doc_manager
 
     @router.post(
         "/scan", response_model=ScanResponse, dependencies=[Depends(combined_auth)]
     )
-    async def scan_for_new_documents(background_tasks: BackgroundTasks):
+    async def scan_for_new_documents(request: Request, background_tasks: BackgroundTasks):
         """
         Trigger the scanning process for new documents.
 
@@ -2051,14 +2273,31 @@ def create_document_routes(
         and processes them. If a scanning process is already running, it returns a status indicating
         that fact.
 
+        Args:
+            request: FastAPI Request object for workspace extraction
+            background_tasks: FastAPI BackgroundTasks for async processing
+
         Returns:
             ScanResponse: A response object containing the scanning status and track_id
         """
+        # Get workspace-specific doc_manager
+        workspace = _get_workspace(request)
+        ws_doc_manager = _get_workspace_doc_manager(request)
+        
+        logger.info(f"Scan request with workspace='{workspace}', input_dir='{ws_doc_manager.input_dir}'")
+        
         # Generate track_id with "scan" prefix for scanning operation
         track_id = generate_track_id("scan")
 
-        # Start the scanning process in the background with track_id
-        background_tasks.add_task(run_scanning_process, rag, doc_manager, track_id)
+        # Start the scanning process in the background with workspace context
+        background_tasks.add_task(
+            run_scanning_process_with_workspace, 
+            rag, 
+            ws_doc_manager, 
+            track_id,
+            workspace,
+            _get_rag_for_workspace  # Pass RAG factory function
+        )
         return ScanResponse(
             status="scanning_started",
             message="Scanning process has been initiated in the background",
@@ -2069,7 +2308,9 @@ def create_document_routes(
         "/upload", response_model=InsertResponse, dependencies=[Depends(combined_auth)]
     )
     async def upload_to_input_dir(
-        background_tasks: BackgroundTasks, file: UploadFile = File(...)
+        request: Request,
+        background_tasks: BackgroundTasks, 
+        file: UploadFile = File(...)
     ):
         """
         Upload a file to the input directory and index it.
@@ -2079,6 +2320,7 @@ def create_document_routes(
         indexes it for retrieval, and returns a success status with relevant details.
 
         Args:
+            request: FastAPI Request object for workspace extraction
             background_tasks: FastAPI BackgroundTasks for async processing
             file (UploadFile): The file to be uploaded. It must have an allowed extension.
 
@@ -2089,14 +2331,20 @@ def create_document_routes(
         Raises:
             HTTPException: If the file type is not supported (400) or other errors occur (500).
         """
-        try:
+        # Get workspace-specific doc_manager
+        ws_doc_manager = _get_workspace_doc_manager(request)
+        workspace = _get_workspace(request)
+        
+        logger.info(f"Upload request with workspace='{workspace}', input_dir='{ws_doc_manager.input_dir}'")
+        
+        async def do_upload():
             # Sanitize filename to prevent Path Traversal attacks
-            safe_filename = sanitize_filename(file.filename, doc_manager.input_dir)
+            safe_filename = sanitize_filename(file.filename, ws_doc_manager.input_dir)
 
-            if not doc_manager.is_supported_file(safe_filename):
+            if not ws_doc_manager.is_supported_file(safe_filename):
                 raise HTTPException(
                     status_code=400,
-                    detail=f"Unsupported file type. Supported types: {doc_manager.supported_extensions}",
+                    detail=f"Unsupported file type. Supported types: {ws_doc_manager.supported_extensions}",
                 )
 
             # Check if filename already exists in doc_status storage
@@ -2112,7 +2360,7 @@ def create_document_routes(
                     track_id=existing_track_id,
                 )
 
-            file_path = doc_manager.input_dir / safe_filename
+            file_path = ws_doc_manager.input_dir / safe_filename
             # Check if file already exists in file system
             if file_path.exists():
                 return InsertResponse(
@@ -2126,15 +2374,26 @@ def create_document_routes(
 
             track_id = generate_track_id("upload")
 
-            # Add to background tasks and get track_id
-            background_tasks.add_task(pipeline_index_file, rag, file_path, track_id)
+            # Add to background tasks with workspace context for proper data isolation
+            background_tasks.add_task(
+                pipeline_index_file_with_workspace, 
+                rag, 
+                file_path, 
+                track_id,
+                workspace,  # Pass workspace to background task
+                _get_rag_for_workspace  # Pass RAG factory function
+            )
 
             return InsertResponse(
                 status="success",
                 message=f"File '{safe_filename}' uploaded successfully. Processing will continue in background.",
                 track_id=track_id,
             )
-
+        
+        try:
+            return await _with_workspace_context(request, do_upload)
+        except HTTPException:
+            raise
         except Exception as e:
             logger.error(f"Error /documents/upload: {file.filename}: {str(e)}")
             logger.error(traceback.format_exc())
@@ -2713,6 +2972,7 @@ def create_document_routes(
         summary="Delete a document and all its associated data by its ID.",
     )
     async def delete_document(
+        request: Request,
         delete_request: DeleteDocRequest,
         background_tasks: BackgroundTasks,
     ) -> DeleteDocByIdResponse:
@@ -2727,6 +2987,7 @@ def create_document_routes(
         This operation is irreversible and will interact with the pipeline status.
 
         Args:
+            request: FastAPI Request object for workspace extraction
             delete_request (DeleteDocRequest): The request containing the document IDs and deletion options.
             background_tasks: FastAPI BackgroundTasks for async processing
 
@@ -2741,17 +3002,26 @@ def create_document_routes(
         """
         doc_ids = delete_request.doc_ids
 
+        # Get workspace from request header for data isolation
+        workspace = _get_workspace(request)
+        ws_doc_manager = _get_workspace_doc_manager(request)
+
+        logger.info(f"Delete request for doc_ids={doc_ids} with workspace='{workspace}'")
+
         try:
             from lightrag.kg.shared_storage import (
                 get_namespace_data,
                 get_namespace_lock,
             )
 
+            # Use workspace for pipeline status check if available
+            check_workspace = workspace if workspace else rag.workspace
+
             pipeline_status = await get_namespace_data(
-                "pipeline_status", workspace=rag.workspace
+                "pipeline_status", workspace=check_workspace
             )
             pipeline_status_lock = get_namespace_lock(
-                "pipeline_status", workspace=rag.workspace
+                "pipeline_status", workspace=check_workspace
             )
 
             # Check if pipeline is busy with proper lock
@@ -2763,14 +3033,16 @@ def create_document_routes(
                         doc_id=", ".join(doc_ids),
                     )
 
-            # Add deletion task to background tasks
+            # Add deletion task to background tasks with workspace context
             background_tasks.add_task(
-                background_delete_documents,
+                background_delete_documents_with_workspace,
                 rag,
-                doc_manager,
+                ws_doc_manager,
                 doc_ids,
                 delete_request.delete_file,
                 delete_request.delete_llm_cache,
+                workspace,
+                _get_rag_for_workspace,
             )
 
             return DeleteDocByIdResponse(
@@ -2972,7 +3244,8 @@ def create_document_routes(
         dependencies=[Depends(combined_auth)],
     )
     async def get_documents_paginated(
-        request: DocumentsRequest,
+        request: Request,
+        body: DocumentsRequest,
     ) -> PaginatedDocsResponse:
         """
         Get documents with pagination support.
@@ -2982,7 +3255,8 @@ def create_document_routes(
         requested page of data.
 
         Args:
-            request (DocumentsRequest): The request body containing pagination parameters
+            request: FastAPI Request object for workspace extraction
+            body (DocumentsRequest): The request body containing pagination parameters
 
         Returns:
             PaginatedDocsResponse: A response object containing:
@@ -2993,14 +3267,17 @@ def create_document_routes(
         Raises:
             HTTPException: If an error occurs while retrieving documents (500).
         """
-        try:
+        workspace = _get_workspace(request)
+        logger.info(f"Get documents paginated with workspace='{workspace}'")
+        
+        async def do_get_documents():
             # Get paginated documents and status counts in parallel
             docs_task = rag.doc_status.get_docs_paginated(
-                status_filter=request.status_filter,
-                page=request.page,
-                page_size=request.page_size,
-                sort_field=request.sort_field,
-                sort_direction=request.sort_direction,
+                status_filter=body.status_filter,
+                page=body.page,
+                page_size=body.page_size,
+                sort_field=body.sort_field,
+                sort_direction=body.sort_direction,
             )
             status_counts_task = rag.doc_status.get_all_status_counts()
 
@@ -3029,13 +3306,13 @@ def create_document_routes(
                 )
 
             # Calculate pagination info
-            total_pages = (total_count + request.page_size - 1) // request.page_size
-            has_next = request.page < total_pages
-            has_prev = request.page > 1
+            total_pages = (total_count + body.page_size - 1) // body.page_size
+            has_next = body.page < total_pages
+            has_prev = body.page > 1
 
             pagination = PaginationInfo(
-                page=request.page,
-                page_size=request.page_size,
+                page=body.page,
+                page_size=body.page_size,
                 total_count=total_count,
                 total_pages=total_pages,
                 has_next=has_next,
@@ -3047,7 +3324,9 @@ def create_document_routes(
                 pagination=pagination,
                 status_counts=status_counts,
             )
-
+        
+        try:
+            return await _with_workspace_context(request, do_get_documents)
         except Exception as e:
             logger.error(f"Error getting paginated documents: {str(e)}")
             logger.error(traceback.format_exc())

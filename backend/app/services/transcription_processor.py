@@ -29,6 +29,7 @@ class TranscriptionProcessor:
         self.filename = filename
         self.user_id = user_id
         self.file_ext = os.path.splitext(filename)[1].lower() if filename else ''
+        self.api_key = None  # Will be set in process()
 
         # Определение типа файла
         self.video_exts = {'.mp4', '.webm', '.mov', '.avi', '.mkv', '.m4v', '.flv', '.wmv'}
@@ -42,6 +43,13 @@ class TranscriptionProcessor:
     async def process(self):
         """Главный метод обработки."""
         try:
+            # Get user's API key from settings
+            from backend.app.services.llm_service import get_user_api_key
+            self.api_key = await get_user_api_key(self.user_id)
+            
+            if not self.api_key:
+                raise ValueError("API ключ не настроен. Перейдите в Настройки и добавьте ваш Polza.ai API ключ.")
+            
             audio_content = self.content
             logger.info(f"[TASK {self.task_id}] Process started - is_video: {self.is_video}, is_audio: {self.is_audio}")
 
@@ -390,9 +398,9 @@ class TranscriptionProcessor:
 
     async def transcribe_chunk(self, chunk: bytes) -> str:
         """Транскрибировать часть через Polza.AI Whisper API."""
-        api_key = os.getenv("POLZA_AI_API_KEY")
-        if not api_key:
-            raise Exception("POLZA_AI_API_KEY not configured")
+        # Use user's API key (set in process() method)
+        if not self.api_key:
+            raise Exception("API ключ не настроен. Перейдите в Настройки и добавьте ваш Polza.ai API ключ.")
 
         # Определяем MIME тип
         mime_type = 'audio/mpeg'  # MP3 после обработки
@@ -416,7 +424,7 @@ class TranscriptionProcessor:
                     response = await client.post(
                         "https://api.polza.ai/api/v1/audio/transcriptions",
                         headers={
-                            "Authorization": f"Bearer {api_key}",
+                            "Authorization": f"Bearer {self.api_key}",
                             "Content-Type": "application/json"
                         },
                         json=payload

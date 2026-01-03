@@ -11,6 +11,7 @@ from backend.app.services.user_service import (
     create_user, list_users, count_users, get_user_by_username, get_user_by_email
 )
 from backend.app.services.auth_service import login_user, get_current_user_from_token
+from backend.app.services.lightrag_workspace_service import initialize_workspace_for_user
 from backend.app.core.dependencies import get_current_user
 
 router = APIRouter(tags=["Authentication"])
@@ -54,6 +55,18 @@ async def register_user(user_data: UserCreate):
             password=user_data.password,
             role=role
         )
+
+        # Initialize LightRAG workspace for the new user
+        # This creates the workspace storage structures in LightRAG
+        # Workspace identifier is the user's ID
+        workspace_initialized = await initialize_workspace_for_user(user["id"])
+        if workspace_initialized:
+            logger.info(f"LightRAG workspace initialized for user: {user_data.username} (id: {user['id']})")
+        else:
+            logger.warning(
+                f"LightRAG workspace initialization deferred for user: {user_data.username} "
+                f"(id: {user['id']}). Workspace will be created on first use."
+            )
 
         # Login and return token
         token_data = await login_user(user_data.username, user_data.password)

@@ -6,6 +6,7 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from backend.app.services.auth_service import get_current_user_from_token
 
 security = HTTPBearer()
+security_optional = HTTPBearer(auto_error=False)
 
 
 async def get_current_user(
@@ -57,3 +58,46 @@ async def get_current_active_admin(
         )
 
     return current_user
+
+
+async def get_current_user_optional(
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(security_optional)
+) -> Optional[dict]:
+    """
+    Dependency to get current authenticated user from JWT token (optional).
+    Returns None if no token is provided or token is invalid.
+
+    Usage:
+        @router.get("/optional-auth")
+        async def optional_auth_route(current_user: Optional[dict] = Depends(get_current_user_optional)):
+            if current_user:
+                return {"user": current_user["username"]}
+            return {"user": "anonymous"}
+    """
+    import logging
+    logger = logging.getLogger(__name__)
+
+    if not credentials:
+        logger.debug("get_current_user_optional: No credentials provided")
+        return None
+
+    try:
+        token = credentials.credentials
+        logger.debug(f"get_current_user_optional: Validating token")
+        user = await get_current_user_from_token(token)
+
+        if user:
+            logger.debug(
+                f"get_current_user_optional: User found: {user.get('username')}, "
+                f"active: {user.get('is_active')}, id: {user.get('id')}"
+            )
+            if user.get("is_active"):
+                return user
+        else:
+            logger.debug("get_current_user_optional: User not found from token")
+    except Exception as e:
+        # If token is invalid, return None instead of raising exception
+        logger.debug(f"get_current_user_optional: Exception during token validation: {e}")
+        pass
+
+    return None

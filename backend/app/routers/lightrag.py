@@ -1,10 +1,14 @@
 """LightRAG WebUI proxy router."""
 import httpx
+import logging
 from fastapi import APIRouter, Request, HTTPException, Depends
 from fastapi.responses import StreamingResponse
+from typing import Optional
 import os
 
-from backend.app.core.dependencies import get_current_user
+from backend.app.core.dependencies import get_current_user_optional
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/lightrag", tags=["LightRAG"])
 
@@ -12,26 +16,35 @@ router = APIRouter(prefix="/lightrag", tags=["LightRAG"])
 LIGHTRAG_SERVER_URL = os.getenv("LIGHTRAG_URL", os.getenv("LIGHTRAG_SERVER_URL", "http://lightrag:9621"))
 
 
-async def _proxy_request(request: Request, path: str = ""):
-    """Internal function to proxy requests to LightRAG server."""
+async def _proxy_request(request: Request, path: str = "", current_user: Optional[dict] = None):
+    """
+    Internal function to proxy requests to LightRAG server.
+    
+    This function ensures data isolation by workspace:
+    - Extracts user_id from JWT token (via current_user dependency)
+    - Adds LIGHTRAG-WORKSPACE header with user_id to all LightRAG requests
+    - Each user sees only their own workspace data in LightRAG
+    
+    Workspace is automatically created during user registration.
+    """
     # Build target URL - proxy everything to LightRAG server
     if path:
         target_url = f"{LIGHTRAG_SERVER_URL}/{path}"
     else:
         target_url = f"{LIGHTRAG_SERVER_URL}/"
-    
+
     # Get query parameters
     query_params = dict(request.query_params)
-    
+
     # Get request body - handle DELETE requests with JSON body (like document deletion)
     body = None
     json_data = None
     content_type = request.headers.get("content-type", "").lower()
-    
+
     if request.method in ["POST", "PUT", "PATCH", "DELETE"]:
         # Read body as bytes first (more reliable for DELETE requests)
         body_bytes = await request.body()
-        
+
         if body_bytes:
             if "application/json" in content_type:
                 # For JSON requests, parse and use json parameter for better compatibility
@@ -40,13 +53,11 @@ async def _proxy_request(request: Request, path: str = ""):
                     json_data = json.loads(body_bytes.decode("utf-8"))
                 except Exception as e:
                     # Fallback to raw body if JSON parsing fails
-                    import logging
-                    logger = logging.getLogger(__name__)
                     logger.warning(f"Failed to parse JSON body: {e}")
                     body = body_bytes
             else:
                 body = body_bytes
-    
+
     # Get headers (exclude host and connection)
     headers = dict(request.headers)
     headers.pop("host", None)
@@ -55,6 +66,29 @@ async def _proxy_request(request: Request, path: str = ""):
     # Remove CORS headers that might interfere
     headers.pop("origin", None)
     headers.pop("referer", None)
+    
+    # IMPORTANT: ALWAYS remove Authorization header before forwarding to LightRAG
+    # Reason: Backend uses its own JWT tokens which LightRAG cannot validate.
+    # User authentication is already verified by backend, and data isolation
+    # is handled via LIGHTRAG-WORKSPACE header (not via LightRAG's auth system).
+    headers.pop("authorization", None)
+    headers.pop("Authorization", None)
+
+    # Add workspace header based on user_id for data isolation
+    # LightRAG uses LIGHTRAG-WORKSPACE header (not X-Workspace)
+    # This ensures each user sees only their own workspace data
+    if current_user:
+        user_id = current_user.get("id")
+        if user_id:
+            headers["LIGHTRAG-WORKSPACE"] = str(user_id)
+            logger.info(
+                f"LightRAG proxy: Setting LIGHTRAG-WORKSPACE={user_id} "
+                f"for user={current_user.get('username')} (path={path})"
+            )
+        else:
+            logger.warning(f"LightRAG proxy: current_user exists but no user_id found")
+    else:
+        logger.info(f"LightRAG proxy: No current_user, workspace not set (guest mode)")
     
     try:
         async with httpx.AsyncClient(timeout=120.0, follow_redirects=True) as client:
@@ -147,9 +181,9 @@ async def _proxy_request(request: Request, path: str = ""):
 @router.patch("/")
 @router.options("/")
 @router.head("/")
-async def proxy_lightrag_root(request: Request, current_user: dict = Depends(get_current_user)):
+async def proxy_lightrag_root(request: Request, current_user: Optional[dict] = Depends(get_current_user_optional)):
     """Proxy root requests to LightRAG server."""
-    return await _proxy_request(request, "")
+    return await _proxy_request(request, "", current_user)
 
 
 @router.get("/{path:path}")
@@ -159,7 +193,7 @@ async def proxy_lightrag_root(request: Request, current_user: dict = Depends(get
 @router.patch("/{path:path}")
 @router.options("/{path:path}")
 @router.head("/{path:path}")
-async def proxy_lightrag_api(request: Request, path: str, current_user: dict = Depends(get_current_user)):
+async def proxy_lightrag_api(request: Request, path: str, current_user: Optional[dict] = Depends(get_current_user_optional)):
     """Proxy all requests to LightRAG API server (including WebUI static files)."""
-    return await _proxy_request(request, path)
+    return await _proxy_request(request, path, current_user)
 

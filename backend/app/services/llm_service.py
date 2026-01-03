@@ -9,6 +9,28 @@ from tenacity import retry, stop_after_attempt, wait_exponential
 logger = logging.getLogger(__name__)
 
 
+async def get_user_api_key(user_id: str) -> Optional[str]:
+    """
+    Get user's Polza API key from settings.
+
+    Args:
+        user_id: User ID to get the key for
+
+    Returns:
+        API key string or None if not set
+    """
+    from backend.app.services.user_settings_service import get_user_setting
+
+    try:
+        settings = await get_user_setting(user_id, "polza_api_key")
+        if settings and settings.get("api_key"):
+            return settings["api_key"]
+    except Exception as e:
+        logger.error(f"Error getting user API key: {e}")
+
+    return None
+
+
 class LLMService:
     """Service for text generation via Polza.AI API (OpenAI-compatible)"""
 
@@ -29,6 +51,10 @@ class LLMService:
         self.api_key = api_key or os.getenv("POLZA_AI_API_KEY", "")
         self.api_url = api_url.rstrip("/")
         self.model = model
+
+    def set_api_key(self, api_key: str):
+        """Set the API key for this service instance."""
+        self.api_key = api_key
 
     @retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=2, max=10))
     async def generate_text(

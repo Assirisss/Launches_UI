@@ -77,8 +77,43 @@ class NetworkXStorage(BaseGraphStorage):
             self.namespace, workspace=self.workspace
         )
 
-    async def _get_graph(self):
-        """Check if the storage should be reloaded"""
+    def _get_graph_file_path(self, workspace: str | None = None):
+        """Get graph file path for a specific workspace"""
+        working_dir = self.global_config["working_dir"]
+        if workspace:
+            workspace_dir = os.path.join(working_dir, workspace)
+        else:
+            workspace_dir = working_dir
+        os.makedirs(workspace_dir, exist_ok=True)
+        return os.path.join(workspace_dir, f"graph_{self.namespace}.graphml")
+    
+    async def _get_graph(self, workspace: str | None = None):
+        """
+        Check if the storage should be reloaded.
+        
+        Args:
+            workspace: Optional workspace to use. If provided, loads graph from workspace-specific file.
+                      If None, uses the workspace set during initialization.
+        """
+        # Determine which workspace to use
+        effective_workspace = workspace if workspace is not None else self.workspace
+        
+        # Get the appropriate graph file path
+        if workspace is not None and workspace != self.workspace:
+            # Different workspace requested - load from workspace-specific file
+            graph_file = self._get_graph_file_path(workspace)
+            logger.info(
+                f"NetworkXStorage._get_graph: Loading graph from workspace '{workspace}' "
+                f"file: {graph_file} (original workspace: '{self.workspace}')"
+            )
+            loaded_graph = NetworkXStorage.load_nx_graph(graph_file) or nx.Graph()
+            logger.info(
+                f"NetworkXStorage._get_graph: Loaded graph with {loaded_graph.number_of_nodes()} nodes, "
+                f"{loaded_graph.number_of_edges()} edges from workspace '{workspace}'"
+            )
+            return loaded_graph
+        
+        # Use original workspace - check if storage should be reloaded
         # Acquire lock to prevent concurrent read and write
         async with self._storage_lock:
             # Check if data needs to be reloaded
@@ -319,7 +354,28 @@ class NetworkXStorage(BaseGraphStorage):
             # Limit max_nodes to not exceed global_config max_graph_nodes
             max_nodes = min(max_nodes, self.global_config.get("max_graph_nodes", 1000))
 
-        graph = await self._get_graph()
+        # Check if workspace from default_workspace differs from self.workspace
+        # This allows dynamic workspace switching via set_default_workspace()
+        from lightrag.kg.shared_storage import get_default_workspace
+        current_workspace = get_default_workspace()
+        
+        workspace_info = (
+            f"NetworkXStorage.get_knowledge_graph: "
+            f"current_workspace='{current_workspace}', "
+            f"self.workspace='{self.workspace}', "
+            f"node_label='{node_label}'"
+        )
+        print(workspace_info)  # Print for immediate visibility
+        logger.info(workspace_info)
+        
+        if current_workspace and current_workspace != self.workspace:
+            # Different workspace requested - load from workspace-specific file
+            logger.info(f"Loading graph from different workspace: '{current_workspace}' (original: '{self.workspace}')")
+            graph = await self._get_graph(workspace=current_workspace)
+        else:
+            # Use original workspace
+            logger.info(f"Using original workspace: '{self.workspace}'")
+            graph = await self._get_graph()
 
         result = KnowledgeGraph()
 

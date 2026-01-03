@@ -11,9 +11,11 @@ import ExpertDetail from './components/ExpertDetail'
 import OfferCollection from './components/OfferCollection'
 import Library from './components/Library'
 import ObjectionHandler from './components/ObjectionHandler'
+import Settings from './components/Settings'
 import LoginPage from './components/LoginPage'
 import RegisterPage from './components/RegisterPage'
 import ProtectedRoute from './components/ProtectedRoute'
+import ApiKeyWarning from './components/ApiKeyWarning'
 import { setupAxiosInterceptors } from './api/axiosSetup'
 import { authAPI } from './api/auth'
 import './App.css'
@@ -82,6 +84,13 @@ function Sidebar() {
           <span className="nav-icon">🛠️</span>
           <span className="nav-text">Инструменты</span>
         </Link>
+        <Link
+          to="/settings"
+          className={`nav-item ${location.pathname === '/settings' ? 'active' : ''}`}
+        >
+          <span className="nav-icon">⚙️</span>
+          <span className="nav-text">Настройки</span>
+        </Link>
       </nav>
 
       <div className="sidebar-footer">
@@ -115,6 +124,7 @@ function App() {
           <Route path="/*" element={
             <ProtectedRoute>
               <div className="App">
+                <ApiKeyWarning />
                 <Sidebar />
                 <div className="main-content">
                   <Routes>
@@ -125,6 +135,7 @@ function App() {
                     <Route path="/objections" element={<ObjectionHandler />} />
                     <Route path="/tools/*" element={<Tools />} />
                     <Route path="/offers" element={<OfferCollection />} />
+                    <Route path="/settings" element={<Settings />} />
                     <Route path="/" element={<ExpertSelection />} />
                     {/* Старые маршруты для обратной совместимости */}
                     <Route path="/lightrag" element={<LightRAGWebUI />} />

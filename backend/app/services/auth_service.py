@@ -63,11 +63,18 @@ async def get_current_user_from_token(token: str) -> Optional[dict]:
     """
     payload = verify_token(token)
     if not payload:
+        logger.warning(f"get_current_user_from_token: Token verification failed")
         return None
 
     user_id = payload.get("user_id")
     if not user_id:
+        logger.warning(f"get_current_user_from_token: No user_id in token payload")
         return None
 
+    logger.debug(f"get_current_user_from_token: Looking up user_id={user_id}")
     user = await get_user_by_id(user_id)
+    if user:
+        logger.debug(f"get_current_user_from_token: Found user {user.get('username')}")
+    else:
+        logger.warning(f"get_current_user_from_token: User not found for id={user_id}")
     return user

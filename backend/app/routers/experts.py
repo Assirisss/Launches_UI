@@ -40,13 +40,14 @@ logger = logging.getLogger(__name__)
 
 # Try to import LLMService - if it fails, the analyze endpoint will be disabled
 try:
-    from backend.app.services.llm_service import LLMService
+    from backend.app.services.llm_service import LLMService, get_user_api_key
     LLM_SERVICE_AVAILABLE = True
     logger.info("LLMService module loaded successfully")
 except ImportError as e:
     logger.warning(f"LLMService not available: {e}. Analyze endpoint will be disabled.")
     LLM_SERVICE_AVAILABLE = False
     LLMService = None
+    get_user_api_key = None
 
 # Try to import telegram parser - if it fails, the parse endpoint will be disabled
 try:
@@ -420,8 +421,17 @@ async def analyze_expert(expert_id: str, current_user: dict = Depends(get_curren
         
         posts_text = "\n\n---\n\n".join(post_texts)
         
+        # Check if user has API key configured
+        user_api_key = await get_user_api_key(current_user["id"])
+        if not user_api_key:
+            raise HTTPException(
+                status_code=403,
+                detail="API ключ не настроен. Перейдите в Настройки и добавьте ваш Polza.ai API ключ."
+            )
+        
         # Create LLM service instance
         llm_service = LLMService()
+        llm_service.set_api_key(user_api_key)  # Use user's API key
         
         # System prompt
         system_prompt = """Ты - аналитик, который анализирует посты эксперта в Telegram. 
@@ -637,8 +647,17 @@ async def generate_offer(expert_id: str, request_data: dict, current_user: dict 
             except json.JSONDecodeError:
                 logger.warning(f"Failed to parse telegram_posts for expert {expert_id}")
         
+        # Check if user has API key configured
+        user_api_key = await get_user_api_key(current_user["id"])
+        if not user_api_key:
+            raise HTTPException(
+                status_code=403,
+                detail="API ключ не настроен. Перейдите в Настройки и добавьте ваш Polza.ai API ключ."
+            )
+        
         # Create LLM service instance
         llm_service = LLMService()
+        llm_service.set_api_key(user_api_key)  # Use user's API key
         
         # System prompt
         # System prompt - используем кастомный промпт из запроса, если есть

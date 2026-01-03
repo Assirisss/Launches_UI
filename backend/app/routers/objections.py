@@ -234,7 +234,7 @@ async def process_objection(request: ObjectionRequest, current_user: dict = Depe
 
         from backend.app.services.qdrant_service import QdrantService
         from backend.app.services.embedding_service import EmbeddingService
-        from backend.app.services.llm_service import LLMService
+        from backend.app.services.llm_service import LLMService, get_user_api_key
 
         objection_text = request.objection.strip()
         if not objection_text:
@@ -242,10 +242,19 @@ async def process_objection(request: ObjectionRequest, current_user: dict = Depe
 
         logger.info(f"Processing objection: {objection_text[:100]}...")
 
+        # Check if user has API key configured
+        user_api_key = await get_user_api_key(current_user["id"])
+        if not user_api_key:
+            raise HTTPException(
+                status_code=403,
+                detail="API ключ не настроен. Перейдите в Настройки и добавьте ваш Polza.ai API ключ."
+            )
+
         # Initialize services
         embedding_service = EmbeddingService()
         qdrant_service = QdrantService(collection_name="books_objections")
         llm_service = LLMService()
+        llm_service.set_api_key(user_api_key)  # Use user's API key
 
         # Get embedding for the objection
         logger.info("Generating embedding for objection...")

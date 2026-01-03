@@ -74,6 +74,40 @@
   margin: 0;
 }
 
+.empty-graph-container {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+  min-height: 400px;
+}
+
+.empty-graph-message {
+  text-align: center;
+  padding: 40px;
+  color: #a0a0a0;
+}
+
+.empty-graph-icon {
+  font-size: 80px;
+  margin-bottom: 20px;
+  opacity: 0.3;
+}
+
+.empty-graph-message h3 {
+  color: #e0e0e0;
+  font-size: 24px;
+  margin: 0 0 12px 0;
+  font-weight: 500;
+}
+
+.empty-graph-message p {
+  color: #888;
+  font-size: 16px;
+  margin: 0;
+  max-width: 400px;
+}
+
 .graph-container {
   position: relative;
   flex: 0 0 auto;
