@@ -61,7 +61,7 @@ function GrammarChecker() {
       <div className="grammar-checker-header">
         <h2>📝 Проверка грамматики и орфографии</h2>
         <p className="grammar-checker-subtitle">
-          Проверьте текст на орфографические и грамматические ошибки с помощью GPT-4o-mini
+          Проверьте текст на орфографические и грамматические ошибки с помощью YandexGPT-5.1-Pro
         </p>
       </div>
 
@@ -143,4 +143,5 @@ function GrammarChecker() {
 }
 
 export default GrammarChecker;
+
 

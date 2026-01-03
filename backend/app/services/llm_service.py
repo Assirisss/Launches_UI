@@ -85,12 +85,25 @@ class LLMService:
 
         messages = []
 
-        # Add system prompt if provided
+        # For YandexGPT models, some may not support system role
+        # If model is YandexGPT, include system prompt in user message
+        is_yandex = "yandex" in model_name.lower()
+        
         if system_prompt and system_prompt.strip():
-            messages.append({"role": "system", "content": system_prompt})
-            logger.debug(f"LLMService: System prompt added ({len(system_prompt)} chars)")
-
-        messages.append({"role": "user", "content": prompt})
+            if is_yandex:
+                # For YandexGPT, combine system and user prompts
+                combined_prompt = f"{system_prompt}\n\n{prompt}"
+                messages.append({"role": "user", "content": combined_prompt})
+                logger.info(f"LLMService: YandexGPT - System prompt combined with user prompt "
+                          f"(system: {len(system_prompt)} chars, user: {len(prompt)} chars, total: {len(combined_prompt)} chars)")
+            else:
+                messages.append({"role": "system", "content": system_prompt})
+                messages.append({"role": "user", "content": prompt})
+                logger.info(f"LLMService: System prompt added ({len(system_prompt)} chars), user prompt ({len(prompt)} chars)")
+        else:
+            # No system prompt, just user prompt
+            messages.append({"role": "user", "content": prompt})
+            logger.info(f"LLMService: User prompt only ({len(prompt)} chars)")
 
         payload = {
             "model": model_name,
@@ -101,22 +114,52 @@ class LLMService:
         if max_tokens:
             payload["max_tokens"] = max_tokens
 
+        # Log payload for debugging (without sensitive data)
+        logger.info(f"LLMService: Sending request to {self.api_url}/chat/completions")
+        logger.info(f"LLMService: Model: {model_name}, Messages count: {len(messages)}")
+        logger.info(f"LLMService: Total prompt length: {sum(len(m.get('content', '')) for m in messages)} chars")
+        logger.debug(f"LLMService: Payload (without API key): {payload}")
+
         async with httpx.AsyncClient(timeout=120.0) as client:
-            response = await client.post(
-                f"{self.api_url}/chat/completions",
-                headers={
-                    "Authorization": f"Bearer {self.api_key}",
-                    "Content-Type": "application/json",
-                },
-                json=payload,
-            )
-            response.raise_for_status()
-            data = response.json()
+            try:
+                response = await client.post(
+                    f"{self.api_url}/chat/completions",
+                    headers={
+                        "Authorization": f"Bearer {self.api_key}",
+                        "Content-Type": "application/json",
+                    },
+                    json=payload,
+                )
+                response.raise_for_status()
+                data = response.json()
+            except httpx.HTTPStatusError as e:
+                # Log detailed error information
+                error_detail = "Unknown error"
+                try:
+                    error_data = e.response.json()
+                    error_detail = error_data.get("error", {}).get("message", str(e.response.text))
+                    logger.error(f"LLMService: API error response: {error_data}")
+                except:
+                    error_detail = str(e.response.text)
+                    logger.error(f"LLMService: API error (non-JSON): {error_detail}")
+                
+                logger.error(f"LLMService: HTTP {e.response.status_code} error: {error_detail}")
+                raise ValueError(f"API error ({e.response.status_code}): {error_detail}")
+            except httpx.RequestError as e:
+                logger.error(f"LLMService: Request error: {e}")
+                raise ValueError(f"Request error: {str(e)}")
+
+            # Log response usage if available
+            if "usage" in data:
+                usage = data["usage"]
+                logger.info(f"LLMService: API usage - prompt_tokens: {usage.get('prompt_tokens', 0)}, "
+                          f"completion_tokens: {usage.get('completion_tokens', 0)}, "
+                          f"total_tokens: {usage.get('total_tokens', 0)}")
 
             # Extract text from response
             if "choices" in data and len(data["choices"]) > 0:
                 result = data["choices"][0]["message"]["content"]
-                logger.debug(f"LLMService: Response received ({len(result)} chars)")
+                logger.info(f"LLMService: Response received ({len(result)} chars)")
                 return result
             else:
                 logger.error(f"LLMService: Invalid response from API: {data}")

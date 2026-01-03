@@ -12,6 +12,7 @@ import OfferCollection from './components/OfferCollection'
 import Library from './components/Library'
 import ObjectionHandler from './components/ObjectionHandler'
 import Settings from './components/Settings'
+import Materials from './components/Materials'
 import LoginPage from './components/LoginPage'
 import RegisterPage from './components/RegisterPage'
 import ProtectedRoute from './components/ProtectedRoute'
@@ -62,6 +63,13 @@ function Sidebar() {
         >
           <span className="nav-icon">📚</span>
           <span className="nav-text">Библиотека</span>
+        </Link>
+        <Link
+          to="/materials"
+          className={`nav-item ${location.pathname.startsWith('/materials') ? 'active' : ''}`}
+        >
+          <span className="nav-icon">📎</span>
+          <span className="nav-text">Материалы</span>
         </Link>
         <Link
           to="/expert-work"
@@ -135,6 +143,7 @@ function App() {
                     <Route path="/objections" element={<ObjectionHandler />} />
                     <Route path="/tools/*" element={<Tools />} />
                     <Route path="/offers" element={<OfferCollection />} />
+                    <Route path="/materials" element={<Materials />} />
                     <Route path="/settings" element={<Settings />} />
                     <Route path="/" element={<ExpertSelection />} />
                     {/* Старые маршруты для обратной совместимости */}

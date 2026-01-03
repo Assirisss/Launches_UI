@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 from fastapi import APIRouter, HTTPException, status, Depends
 from pydantic import BaseModel
+import httpx
 
 from backend.app.core.dependencies import get_current_user
 
@@ -35,7 +36,7 @@ class GrammarCheckResponse(BaseModel):
 
 @router.post("/grammar/check", response_model=GrammarCheckResponse)
 async def check_grammar(request: GrammarCheckRequest, current_user: dict = Depends(get_current_user)):
-    """Check grammar and spelling in text using GPT-4o-mini."""
+    """Check grammar and spelling in text using YandexGPT-5.1-Pro."""
     if not LLM_SERVICE_AVAILABLE:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -66,29 +67,91 @@ async def check_grammar(request: GrammarCheckRequest, current_user: dict = Depen
 
 Твоя задача:
 1. Исправить ВСЕ орфографические и грамматические ошибки в тексте
-2. НЕ изменять стиль, структуру предложений или лексику (только явные ошибки)
-3. Сохранить исходное форматирование (абзацы, переносы строк)
+2. НЕ изменять стиль, структуру предложений или лексику, если это не требуется для устранения ошибки. Не добавляй и не убирай предложения.
+3. Сохранить исходное форматирование (абзацы, переносы строк, списки).
 
-Формат ответа:
+Формат ответа (строго соблюдай структуру):
+
 ИСПРАВЛЕННЫЙ ТЕКСТ:
-[здесь полный исправленный текст]
+[здесь полный исправленный текст без комментариев]
 
 СПИСОК ИЗМЕНЕНИЙ:
-1. До - после
-2.
+1. [Ошибка] → [Исправление]. 
+2. [Ошибка] → [Исправление].
 
 Если ошибок НЕТ — напиши: Ошибок не обнаружено."""
 
+        # Validate text is not empty
+        text_to_check = request.text.strip()
+        if not text_to_check:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Text is empty or contains only whitespace"
+            )
+        
+        logger.info(f"Grammar check: text length: {len(text_to_check)} chars")
+        
         # User prompt with the text to check
-        user_prompt = f"Проверь и исправь следующий текст:\n\n{request.text}"
+        user_prompt = f"Проверь и исправь следующий текст:\n\n{text_to_check}"
 
-        # Call LLM with gpt-4o-mini model
-        response = await llm_service.generate_text(
-            prompt=user_prompt,
-            system_prompt=system_prompt,
-            override_model="gpt-4o-mini",
-            temperature=0.3
-        )
+        # Call LLM with YandexGPT-5.1-Pro model
+        # Try YandexGPT first, fallback to gpt-4o-mini if it fails
+        model_name = "yandex/yandexgpt-5-1-pro"
+        response = None
+        last_error = None
+        
+        try:
+            logger.info(f"Calling LLM with model: {model_name}, temperature: 0.2")
+            logger.info(f"User prompt length: {len(user_prompt)} chars, System prompt length: {len(system_prompt)} chars")
+            response = await llm_service.generate_text(
+                prompt=user_prompt,
+                system_prompt=system_prompt,
+                override_model=model_name,
+                temperature=0.2
+            )
+            logger.info(f"LLM response received, length: {len(response) if response else 0}")
+        except Exception as e:
+            last_error = e
+            logger.warning(f"Failed to use model {model_name}: {type(e).__name__}: {e}", exc_info=True)
+            # Try fallback to gpt-4o-mini
+            logger.info("Trying fallback model: openai/gpt-4o-mini")
+            try:
+                response = await llm_service.generate_text(
+                    prompt=user_prompt,
+                    system_prompt=system_prompt,
+                    override_model="openai/gpt-4o-mini",
+                    temperature=0.2
+                )
+                logger.info(f"Fallback model succeeded, response length: {len(response) if response else 0}")
+            except Exception as fallback_error:
+                logger.error(f"Fallback model also failed: {type(fallback_error).__name__}: {fallback_error}", exc_info=True)
+                # Get detailed error message
+                error_detail = str(fallback_error)
+                if isinstance(fallback_error, httpx.HTTPStatusError):
+                    try:
+                        error_data = fallback_error.response.json()
+                        error_detail = error_data.get("error", {}).get("message", str(fallback_error.response.text))
+                    except:
+                        error_detail = str(fallback_error.response.text)
+                elif isinstance(last_error, httpx.HTTPStatusError):
+                    try:
+                        error_data = last_error.response.json()
+                        error_detail = error_data.get("error", {}).get("message", str(last_error.response.text))
+                    except:
+                        error_detail = str(last_error.response.text)
+                
+                raise HTTPException(
+                    status_code=status.HTTP_502_BAD_GATEWAY,
+                    detail=f"Ошибка API модели: {error_detail}. Проверьте, что модель доступна в вашем API ключе."
+                )
+
+        # Check if we got a response
+        if response is None:
+            logger.error("LLM service returned None response")
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Модель не вернула ответ. Попробуйте еще раз или используйте другую модель."
+            )
 
         # Parse response
         corrected_text = ""
@@ -131,11 +194,25 @@ async def check_grammar(request: GrammarCheckRequest, current_user: dict = Depen
             has_errors=has_errors
         )
 
+    except HTTPException:
+        # Re-raise HTTP exceptions as-is
+        raise
     except Exception as e:
-        logger.error(f"Error checking grammar: {e}", exc_info=True)
+        # Log full error details
+        import traceback
+        error_trace = traceback.format_exc()
+        logger.error(f"Error checking grammar: {e}\n{error_trace}")
+        
+        # Provide more detailed error message
+        error_message = str(e)
+        if "API" in error_message or "model" in error_message.lower():
+            detail = f"Ошибка API модели: {error_message}"
+        else:
+            detail = f"Ошибка при проверке грамматики: {error_message}"
+        
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to check grammar: {str(e)}"
+            detail=detail
         )
 
 
