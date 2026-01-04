@@ -47,11 +47,17 @@ COPY --from=frontend-builder /app/frontend/dist ./static
 # Install the application itself
 RUN poetry install --no-dev
 
+# Create non-root user for security
+RUN useradd -m -u 1000 appuser && \
+    chown -R appuser:appuser /app
+
+# Switch to non-root user
+USER appuser
+
 # Expose port (default FastAPI port)
 EXPOSE 8000
 
 # Run the application
-# For production: remove --reload
-# For development: add --reload flag
-CMD ["poetry", "run", "uvicorn", "backend.app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Production mode: with workers for parallel request handling
+CMD ["poetry", "run", "uvicorn", "backend.app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2"]
 

@@ -4,8 +4,9 @@ services:
     build:
       context: ./lightrag
       dockerfile: Dockerfile
-    ports:
-      - "${LIGHTRAG_PORT:-9621}:9621"
+    # Используем expose вместо ports - сервис доступен только внутри Docker сети
+    expose:
+      - "9621"
     volumes:
       - ./lightrag/data/rag_storage:/app/data/rag_storage
       - ./lightrag/data/inputs:/app/data/inputs
@@ -33,8 +34,10 @@ services:
     ports:
       - "${LAUNCHES_UI_PORT:-8000}:8000"
     volumes:
-      - .:/app
+      # НЕ монтируем .:/app в production - это перезапишет собранный frontend!
+      # Монтируем только необходимые директории с данными
       - ./telegram_sessions:/app/telegram_sessions
+      - ./materials:/app/materials
     environment:
       - LIGHTRAG_URL=http://lightrag:9621
       - QDRANT_URL=http://qdrant:6333
@@ -68,9 +71,10 @@ services:
   qdrant:
     container_name: qdrant
     image: qdrant/qdrant:latest
-    ports:
-      - "${QDRANT_PORT:-6333}:6333"
-      - "${QDRANT_GRPC_PORT:-6334}:6334"
+    # Используем expose вместо ports - доступен только внутри Docker сети
+    expose:
+      - "6333"
+      - "6334"
     volumes:
       - ./qdrant/data:/qdrant/storage
     environment:
@@ -89,8 +93,9 @@ services:
   postgres:
     container_name: postgres
     image: postgres:16-alpine
-    ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+    # Используем expose вместо ports - доступен только внутри Docker сети
+    expose:
+      - "5432"
     environment:
       - POSTGRES_USER=${POSTGRES_USER:-launches_user}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-launches_password}
