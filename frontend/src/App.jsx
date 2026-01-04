@@ -13,6 +13,7 @@ import Library from './components/Library'
 import ObjectionHandler from './components/ObjectionHandler'
 import Settings from './components/Settings'
 import Materials from './components/Materials'
+import AdminPanel from './components/AdminPanel'
 import LoginPage from './components/LoginPage'
 import RegisterPage from './components/RegisterPage'
 import ProtectedRoute from './components/ProtectedRoute'
@@ -27,11 +28,6 @@ setupAxiosInterceptors();
 function Sidebar() {
   const location = useLocation()
   const user = authAPI.getUser()
-
-  const handleLogout = () => {
-    authAPI.logout();
-    window.location.href = '/login';
-  }
 
   return (
     <aside className="sidebar">
@@ -49,27 +45,6 @@ function Sidebar() {
         >
           <span className="nav-icon">👤</span>
           <span className="nav-text">Подбор Эксперта</span>
-        </Link>
-        <Link
-          to="/offers"
-          className={`nav-item ${location.pathname.startsWith('/offers') ? 'active' : ''}`}
-        >
-          <span className="nav-icon">💼</span>
-          <span className="nav-text">Оффера</span>
-        </Link>
-        <Link
-          to="/library"
-          className={`nav-item ${location.pathname.startsWith('/library') ? 'active' : ''}`}
-        >
-          <span className="nav-icon">📚</span>
-          <span className="nav-text">Библиотека</span>
-        </Link>
-        <Link
-          to="/materials"
-          className={`nav-item ${location.pathname.startsWith('/materials') ? 'active' : ''}`}
-        >
-          <span className="nav-icon">📎</span>
-          <span className="nav-text">Материалы</span>
         </Link>
         <Link
           to="/expert-work"
@@ -93,23 +68,29 @@ function Sidebar() {
           <span className="nav-text">Инструменты</span>
         </Link>
         <Link
+          to="/materials"
+          className={`nav-item ${location.pathname.startsWith('/materials') ? 'active' : ''}`}
+        >
+          <span className="nav-icon">📎</span>
+          <span className="nav-text">Материалы</span>
+        </Link>
+        <Link
           to="/settings"
           className={`nav-item ${location.pathname === '/settings' ? 'active' : ''}`}
         >
           <span className="nav-icon">⚙️</span>
           <span className="nav-text">Настройки</span>
         </Link>
+        {user?.role === 'admin' && (
+          <Link
+            to="/admin"
+            className={`nav-item ${location.pathname === '/admin' ? 'active' : ''}`}
+          >
+            <span className="nav-icon">👑</span>
+            <span className="nav-text">Admin Panel</span>
+          </Link>
+        )}
       </nav>
-
-      <div className="sidebar-footer">
-        <div className="user-info">
-          <span className="user-name">{user?.username || 'Пользователь'}</span>
-          <span className="user-role">{user?.role || 'user'}</span>
-        </div>
-        <button className="logout-button" onClick={handleLogout}>
-          Выйти
-        </button>
-      </div>
     </aside>
   )
 }
@@ -145,6 +126,7 @@ function App() {
                     <Route path="/offers" element={<OfferCollection />} />
                     <Route path="/materials" element={<Materials />} />
                     <Route path="/settings" element={<Settings />} />
+                    <Route path="/admin" element={<AdminPanel />} />
                     <Route path="/" element={<ExpertSelection />} />
                     {/* Старые маршруты для обратной совместимости */}
                     <Route path="/lightrag" element={<LightRAGWebUI />} />

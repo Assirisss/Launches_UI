@@ -322,15 +322,8 @@ function ExpertDetail() {
 
   useEffect(() => {
     loadExpert();
-    const saved = localStorage.getItem('offerSettings');
-    if (saved) {
-      try {
-        const loadedSettings = JSON.parse(saved);
-        setOfferSettings(loadedSettings);
-      } catch (e) {
-        console.error('Error loading offer settings:', e);
-      }
-    }
+    // Настройки оффера теперь загружаются через API в OfferSettings компоненте
+    // и передаются через onSave callback
   }, [expertId]);
 
   const loadExpert = async () => {
@@ -589,10 +582,10 @@ function ExpertDetail() {
       };
       
       // Добавляем кастомный промпт из настроек, если есть
-      if (offerSettings && offerSettings.offerPrompt) {
-        requestData.system_prompt = offerSettings.offerPrompt;
+      if (offerSettings && offerSettings.systemPrompt) {
+        requestData.system_prompt = offerSettings.systemPrompt;
       }
-      
+
       // Добавляем пользовательский промпт из настроек, если есть
       if (offerSettings && offerSettings.userPrompt) {
         requestData.user_prompt = offerSettings.userPrompt;

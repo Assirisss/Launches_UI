@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import './ExpertDetail.css';
+import { getSetting, saveSetting, deleteSetting } from '../api/settings';
+import { getSystemPrompt } from '../api/admin';
 
 const DEFAULT_OFFER_PROMPT = `Ты - копирайтер для Telegram. Твоя задача - написать оффер (предложение о сотрудничестве) эксперту от продюсера/агента.
 Оффер должен быть:
@@ -22,62 +24,103 @@ const DEFAULT_USER_PROMPT = `Напиши оффер следующему экс
 
 Напиши оффер от продюсера/агента эксперту, который покажет выгоды сотрудничества и заинтересует эксперта. Используй информацию из анализа эксперта, чтобы сделать оффер более персонализированным и релевантным. Оффер должен быть обращен к эксперту (используй "ты", "вас" и т.д.).`;
 
-const STORAGE_KEY = 'offerSettings';
-
 function OfferSettings({ isOpen, onClose, onSave }) {
   const [offerPrompt, setOfferPrompt] = useState(DEFAULT_OFFER_PROMPT);
   const [userPrompt, setUserPrompt] = useState(DEFAULT_USER_PROMPT);
   const [errors, setErrors] = useState({});
 
-  // Загрузка настроек из localStorage
+  // Загрузка настроек из API
   useEffect(() => {
     if (isOpen) {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        try {
-          const settings = JSON.parse(saved);
-          if (settings.offerPrompt) {
-            setOfferPrompt(settings.offerPrompt);
-          }
-          if (settings.userPrompt) {
-            setUserPrompt(settings.userPrompt);
-          }
-        } catch (e) {
-          console.error('Error loading offer settings:', e);
-        }
-      }
+      loadSettings();
     }
   }, [isOpen]);
 
+  const loadSettings = async () => {
+    try {
+      // 1. Сначала пытаемся загрузить user settings (персональные настройки пользователя)
+      const userSettings = await getSetting('offer');
+
+      if (userSettings && userSettings.systemPrompt) {
+        // Если у пользователя есть свои настройки - используем их
+        setOfferPrompt(userSettings.systemPrompt || DEFAULT_OFFER_PROMPT);
+        setUserPrompt(userSettings.userPrompt || DEFAULT_USER_PROMPT);
+        return;
+      }
+
+      // 2. Если нет user settings, пытаемся загрузить system prompts (из админки)
+      try {
+        const systemPrompts = await getSystemPrompt('offer');
+        if (systemPrompts && systemPrompts.systemPrompt) {
+          setOfferPrompt(systemPrompts.systemPrompt || DEFAULT_OFFER_PROMPT);
+          setUserPrompt(systemPrompts.userPrompt || DEFAULT_USER_PROMPT);
+          return;
+        }
+      } catch (e) {
+        // Если админских настроек нет (404) или нет доступа (403) - это нормально
+        // Просто используем hardcoded defaults
+        console.log('System prompts not found, using defaults');
+      }
+
+      // 3. Если нет ни user settings, ни system prompts - используем hardcoded defaults
+      setOfferPrompt(DEFAULT_OFFER_PROMPT);
+      setUserPrompt(DEFAULT_USER_PROMPT);
+
+    } catch (e) {
+      console.error('Error loading offer settings:', e);
+      // В случае ошибки используем defaults
+      setOfferPrompt(DEFAULT_OFFER_PROMPT);
+      setUserPrompt(DEFAULT_USER_PROMPT);
+    }
+  };
+
   const validate = () => {
     const newErrors = {};
-    
+
     if (!offerPrompt || !offerPrompt.trim()) {
       newErrors.offerPrompt = 'Промпт не может быть пустым';
     }
-    
+
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!validate()) {
       return;
     }
 
     const settings = {
-      offerPrompt,
-      userPrompt,
+      systemPrompt: offerPrompt,
+      userPrompt: userPrompt,
     };
 
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
-    onSave(settings);
-    onClose();
+    try {
+      // Сохраняем в user settings через API
+      await saveSetting('offer', settings);
+      onSave(settings);
+      onClose();
+    } catch (e) {
+      console.error('Error saving offer settings:', e);
+      alert('Ошибка при сохранении настроек. Проверьте подключение к серверу.');
+    }
   };
 
-  const handleReset = () => {
-    setOfferPrompt(DEFAULT_OFFER_PROMPT);
-    setUserPrompt(DEFAULT_USER_PROMPT);
+  const handleReset = async () => {
+    try {
+      // Удаляем user settings из API
+      await deleteSetting('offer');
+      console.log('User offer settings deleted, reloading defaults');
+
+      // Перезагружаем настройки (будут загружены system prompts или defaults)
+      await loadSettings();
+    } catch (e) {
+      console.error('Error deleting offer settings:', e);
+      // Даже если удаление не удалось, просто устанавливаем defaults локально
+      setOfferPrompt(DEFAULT_OFFER_PROMPT);
+      setUserPrompt(DEFAULT_USER_PROMPT);
+    }
+
     setErrors({});
   };
 
@@ -89,7 +132,7 @@ function OfferSettings({ isOpen, onClose, onSave }) {
       document.body.style.top = `-${scrollY}px`;
       document.body.style.width = '100%';
       document.body.style.overflow = 'hidden';
-      
+
       return () => {
         document.body.style.position = '';
         document.body.style.top = '';
@@ -103,7 +146,7 @@ function OfferSettings({ isOpen, onClose, onSave }) {
   // Обработка Escape - закрытие без сохранения
   useEffect(() => {
     if (!isOpen) return;
-    
+
     const handleEscape = (e) => {
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -111,7 +154,7 @@ function OfferSettings({ isOpen, onClose, onSave }) {
         onClose();
       }
     };
-    
+
     window.addEventListener('keydown', handleEscape);
     return () => window.removeEventListener('keydown', handleEscape);
   }, [isOpen, onClose]);
@@ -201,4 +244,3 @@ function OfferSettings({ isOpen, onClose, onSave }) {
 }
 
 export default OfferSettings;
-

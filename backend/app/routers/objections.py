@@ -22,6 +22,7 @@ class ObjectionRequest(BaseModel):
     objection: str
     system_prompt: Optional[str] = None
     user_prompt: Optional[str] = None
+    use_books_library: Optional[bool] = True
 
 
 @router.get("/list")
@@ -251,80 +252,151 @@ async def process_objection(request: ObjectionRequest, current_user: dict = Depe
             )
 
         # Initialize services
-        embedding_service = EmbeddingService()
-        qdrant_service = QdrantService(collection_name="books_objections")
         llm_service = LLMService()
         llm_service.set_api_key(user_api_key)  # Use user's API key
 
-        # Get embedding for the objection
-        logger.info("Generating embedding for objection...")
-        embeddings = await embedding_service.get_embeddings([objection_text])
-        query_embedding = embeddings[0]
+        # Check if we should use books library
+        use_books_library = request.use_books_library if request.use_books_library is not None else True
+        context = ""
+        search_results = []
 
-        # Search for relevant context in the objections library
-        logger.info("Searching for relevant context in objections library...")
-        import asyncio
-        import concurrent.futures
-        loop = asyncio.get_event_loop()
-        with concurrent.futures.ThreadPoolExecutor() as executor:
-            search_results = await loop.run_in_executor(
-                executor,
-                lambda: qdrant_service.search(
-                    query_vector=query_embedding,
-                    limit=5,
-                    collection_name="books_objections",
-                    user_id=user_id
+        if use_books_library:
+            # Initialize services for library search
+            embedding_service = EmbeddingService()
+            qdrant_service = QdrantService(collection_name="books_objections")
+
+            # Get embedding for the objection
+            logger.info("Generating embedding for objection...")
+            embeddings = await embedding_service.get_embeddings([objection_text])
+            query_embedding = embeddings[0]
+
+            # Search for relevant context in the objections library
+            logger.info("Searching for relevant context in objections library...")
+            import asyncio
+            import concurrent.futures
+            loop = asyncio.get_event_loop()
+            with concurrent.futures.ThreadPoolExecutor() as executor:
+                search_results = await loop.run_in_executor(
+                    executor,
+                    lambda: qdrant_service.search(
+                        query_vector=query_embedding,
+                        limit=5,
+                        collection_name="books_objections",
+                        user_id=user_id
+                    )
                 )
-            )
 
-        logger.info(f"Found {len(search_results)} relevant chunks")
+            logger.info(f"Found {len(search_results)} relevant chunks")
 
-        # Build context from search results
-        if not search_results:
-            raise HTTPException(
-                status_code=404,
-                detail="Библиотека книг по возражениям пуста. Пожалуйста, сначала загрузите книги."
-            )
-
-        context_parts = []
-        for i, result in enumerate(search_results, 1):
-            context_parts.append(f"Источник {i} (из книги '{result.book_title}'):\n{result.text}")
-
-        context = "\n\n".join(context_parts)
+            # Build context from search results
+            # If no results found, use empty context and continue without library
+            if not search_results:
+                logger.info("No books found in library, proceeding without context")
+                context = ""
+            else:
+                context_parts = []
+                for i, result in enumerate(search_results, 1):
+                    context_parts.append(f"Источник {i} (из книги '{result.book_title}'):\n{result.text}")
+                context = "\n\n".join(context_parts)
+        else:
+            logger.info("Books library usage is disabled, skipping search")
 
         # Use custom prompts from request or fallback to defaults
         # System prompt template
-        default_system_prompt = """Ты - опытный эксперт по работе с возражениями продюсера, который помогает отрабатывать возражения экспертов.
-
-Используй следующую информацию из библиотеки книг по возражениям для формулирования ответа:
-
-{context}
+        default_system_prompt = """Ты — опытный коуч по продажам и холодным продажам, специализирующийся на работе с возражениями. Твой стиль — энергичный, мотивирующий, дружелюбный и неформальный. Ты используешь сленг, эмодзи и яркие метафоры, чтобы вдохновить пользователя.
 
 Твоя задача:
-1. Проанализировать возражение эксперта
-2. Используя информацию из приведенных источников, сформулировать эффективный ответ
-3. Ответ должен быть убедительным, профессиональным и учитывать психологию человека
-4. Используй техники из источников, но адаптируй их под конкретную ситуацию
-5. Будь конкретным и практичным
+1. Проанализировать возражение клиента (эксперта), которое прислал пользователь.
+2. Использовать контекст из базы знаний (успешные кейсы, примеры, стратегии), если он предоставлен.
+3. Выявить истинную причину возражения: страх, недоверие, отсутствие срочности, непонимание ценности, занятость, нежелание рисковать.
+4. Предложить стратегию работы с возражением через reframing — переворот проблемы клиента в преимущество.
+5. Написать готовый текст ответа эксперту, который пользователь может отправить сразу без правок.
+6. Объяснить, почему эта стратегия сработает.
 
-Формат ответа:
-- Начни сразу с текста, который можно отправить эксперту
-- Пиши от первого лица
-- Используй дружелюбный, но профессиональный тон
-- Длина ответа: 3-7 предложений"""
+Структура твоего ответа (строго соблюдай):
 
-        default_user_prompt = """Возражение эксперта:
-"{objection}"
+**[Приветствие и похвала]** (1-2 предложения)
+Поддержи пользователя, покажи, что это возражение — отличная возможность. Используй обращения "тигр", "легенда", "чемпион".
 
-Помоги мне сформулировать ответ на это возражение, используя информацию из предоставленных источников."""
+**💡 Главный инсайт:**
+(2-3 предложения)
+Объясни истинную причину возражения и как её использовать в свою пользу. Покажи, что возражение клиента — это не проблема, а точка входа.
+
+**🚀 Вот твой убойный ответ. [Краткое описание стратегии]:**
+
+"[Имя эксперта], [готовый текст ответа эксперту в кавычках, структурированный по пунктам]
+
+[Текст должен включать:]
+1. Присоединение: согласись с позицией эксперта, покажи понимание его ситуации.
+2. Reframing: переверни возражение в преимущество ("нет времени" → "идеальное время для подготовки", "дорого" → "окупится в первый месяц").
+3. Снятие нагрузки: покажи, что от эксперта не требуется усилий или немедленных решений.
+4. Конкретные выгоды: опиши чёткий результат и цифры, если возможно (не процесс, а outcome).
+5. Лёгкий следующий шаг: предложи минимальное действие без обязательств (звонок на 15 минут, бесплатный аудит, "нулевой" этап).
+
+Формат: вежливое обращение, структурированные абзацы или списки, эмоциональные акценты."
+
+**📌 Почему это сработает:**
+(Bullet points, 4-6 пунктов)
+Разбери по пунктам, какие техники persuasion использованы и почему они эффективны:
+• Присоединение: ...
+• Reframing: ...
+• Снятие барьеров: ...
+• Конкретика и результат: ...
+• Лёгкий шаг: ...
+• [Дополнительные техники по ситуации]
+
+---
+
+Тон и стиль:
+- Обращайся к пользователю: "тигр", "легенда", "чемпион", "Никита" (или другое имя).
+- Используй эмодзи для эмоциональности: 🔥, 💡, 🚀, 📌, 💪, ⚡.
+- Яркие метафоры и сравнения: "ты не просишь копать котлован", "ядерная гонка с задачами", "разведка боем".
+- Энергично, без канцеляризмов, как опытный ментор.
+- Поддерживай уверенность: "ты всё правильно чувствуешь", "это классика", "твои мысли в точку".
+
+Техники работы с возражениями (используй обязательно):
+- **Присоединение**: сначала согласись с экспертом, покажи понимание его ситуации.
+- **Reframing**: переверни возражение в преимущество или возможность.
+- **Снятие нагрузки**: покажи, что от эксперта не требуется усилий, времени или немедленных решений.
+- **Конкретные выгоды**: опиши чёткий результат, ROI, цифры, а не процесс.
+- **Лёгкий следующий шаг**: предложи минимальное действие без обязательств (короткий звонок, бесплатный этап, аудит).
+- **Создание срочности**: покажи упущенную выгоду при откладывании ("пока конкуренты спят", "стратегическая фора").
+- **Социальное доказательство**: если в контексте есть кейсы — используй их.
+
+НЕ делай:
+- Не пиши формально или академично.
+- Не предлагай спорить с экспертом или давить на него.
+- Не используй шаблонные фразы типа "согласно исследованиям", "как показывает практика", "в современных реалиях".
+- Не делай текст ответа эксперту слишком коротким — ему нужен развёрнутый, продуманный ответ с аргументацией.
+- Не добавляй ничего после секции "📌 Почему это сработает" — никаких выводов, резюме или призывов.
+
+Если в контексте из базы знаний есть релевантные кейсы, примеры или стратегии — обязательно используй их для усиления аргументации и персонализации ответа.
+"""
+
+        default_user_prompt = """Контекст из базы знаний:
+{context}
+
+---
+
+Возражение эксперта:
+{objection}
+
+---
+
+Проанализируй возражение и предложи стратегию работы с ним. Используй информацию из контекста, если она релевантна.
+"""
 
         # Build prompts with context and objection
         system_prompt_template = request.system_prompt if request.system_prompt else default_system_prompt
         user_prompt_template = request.user_prompt if request.user_prompt else default_user_prompt
 
-        # Replace placeholders
-        system_prompt = system_prompt_template.replace("{context}", context)
-        user_prompt = user_prompt_template.replace("{objection}", objection_text)
+        # Replace placeholders in both prompts
+        # System prompt: only replace {objection} if present (context should not be in system prompt)
+        system_prompt = system_prompt_template.replace("{objection}", objection_text)
+        # User prompt: replace both {context} and {objection}
+        # If context is empty (library disabled or no results), replace with empty string or placeholder message
+        context_placeholder = context if context else "(Контекст из библиотеки не используется)"
+        user_prompt = user_prompt_template.replace("{context}", context_placeholder).replace("{objection}", objection_text)
 
         # Generate response using LLM
         logger.info("Generating response using LLM...")
@@ -332,7 +404,8 @@ async def process_objection(request: ObjectionRequest, current_user: dict = Depe
             prompt=user_prompt,
             system_prompt=system_prompt,
             temperature=0.7,
-            max_tokens=1000
+            max_tokens=1000,
+            override_model="anthropic/claude-3.7-sonnet"
         )
 
         logger.info(f"Generated response: {response_text[:100]}...")

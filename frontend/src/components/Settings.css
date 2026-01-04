@@ -171,3 +171,83 @@
   opacity: 0.6;
   cursor: not-allowed;
 }
+
+/* Library Button */
+.settings-library-button {
+  width: 100%;
+  padding: 12px 24px;
+  background: #2a2a2a;
+  border: 1px solid #444;
+  border-radius: 8px;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s;
+  margin-top: 12px;
+}
+
+.settings-library-button:hover {
+  background: #333;
+  border-color: #555;
+}
+
+/* User Info */
+.settings-user-info {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.settings-user-field {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  background: #2a2a2a;
+  border: 1px solid #444;
+  border-radius: 8px;
+}
+
+.settings-user-field label {
+  color: #888;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.settings-user-value {
+  color: #fff;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.settings-user-role {
+  padding: 4px 12px;
+  background: #3b82f6;
+  border-radius: 6px;
+  font-size: 12px;
+  text-transform: uppercase;
+}
+
+/* Logout Button */
+.settings-logout-button {
+  width: 100%;
+  padding: 12px 24px;
+  background: #ef4444;
+  border: none;
+  border-radius: 8px;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.1s;
+}
+
+.settings-logout-button:hover {
+  background: #dc2626;
+}
+
+.settings-logout-button:active {
+  transform: scale(0.98);
+}

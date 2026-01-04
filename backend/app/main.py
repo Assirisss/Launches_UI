@@ -17,6 +17,7 @@ from backend.app.routers.objections import router as objections_router
 from backend.app.routers.auth import router as auth_router
 from backend.app.routers.settings import router as settings_router
 from backend.app.routers.materials import router as materials_router
+from backend.app.routers.admin import router as admin_router
 
 # Try to import grammar router
 try:
@@ -33,6 +34,7 @@ from backend.app.services.user_service import init_users_table
 from backend.app.services.offer_service import init_offers_table
 from backend.app.services.user_settings_service import init_db as init_settings_db
 from backend.app.services.material_service import init_materials_table
+from backend.app.services.system_prompts_service import init_db as init_system_prompts_db
 
 
 @asynccontextmanager
@@ -52,6 +54,8 @@ async def lifespan(app: FastAPI):
     await init_settings_db()
     # Initialize materials table
     await init_materials_table()
+    # Initialize system prompts table (admin defaults)
+    await init_system_prompts_db()
     yield
     # Shutdown
     print("Shutting down Launches UI API...")
@@ -109,6 +113,8 @@ app.include_router(health_router)
 app.include_router(auth_router, prefix=settings.api_v1_prefix)
 # Settings router - for user-specific settings
 app.include_router(settings_router, prefix=settings.api_v1_prefix)
+# Admin router - for admin-only system configuration
+app.include_router(admin_router, prefix=settings.api_v1_prefix)
 # Books router - mount twice for compatibility (old frontend uses /books, new uses /api/v1/books)
 app.include_router(books_router)  # Without prefix for backward compatibility
 app.include_router(books_router, prefix=settings.api_v1_prefix)  # With prefix for new API

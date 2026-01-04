@@ -673,12 +673,13 @@ class SaveTranscriptionRequest(BaseModel):
 
 
 @router.post("/transcriptions/save")
-async def save_transcription(request: SaveTranscriptionRequest):
+async def save_transcription(request: SaveTranscriptionRequest, current_user: dict = Depends(get_current_user)):
     """
     Save transcription to Qdrant
 
     Args:
         request: Transcription data
+        current_user: Current authenticated user
 
     Returns:
         Transcription ID and success message
@@ -686,20 +687,23 @@ async def save_transcription(request: SaveTranscriptionRequest):
     try:
         transcription_id = str(uuid.uuid4())
         qdrant = get_qdrant_service()
+        user_id = current_user["id"]
 
         qdrant.save_transcription(
             transcription_id=transcription_id,
             text=request.text,
             filename=request.filename,
             file_size=request.file_size,
+            user_id=user_id,
         )
 
+        logger.info(f"Transcription saved: {transcription_id} for user {user_id}")
         return {
             "transcription_id": transcription_id,
             "message": "Transcription saved successfully"
         }
     except Exception as e:
-        logger.error(f"Error saving transcription: {str(e)}")
+        logger.error(f"Error saving transcription: {str(e)}", exc_info=True)
         raise HTTPException(status_code=500, detail=f"Error saving transcription: {str(e)}")
 
 
