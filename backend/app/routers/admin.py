@@ -1,7 +1,7 @@
 """Admin router for system-wide configuration."""
 import logging
 from typing import Dict, Any
-from fastapi import APIRouter, HTTPException, Depends, status
+from fastapi import APIRouter, HTTPException, Depends, status, UploadFile, File
 from pydantic import BaseModel
 
 from backend.app.core.dependencies import get_current_user
@@ -10,6 +10,12 @@ from backend.app.services.system_prompts_service import (
     save_system_prompt,
     get_all_system_prompts,
     delete_system_prompt
+)
+from backend.app.services.material_service import (
+    create_material,
+    delete_system_material,
+    list_system_materials,
+    get_material_file_path
 )
 
 router = APIRouter(prefix="/admin", tags=["Admin"])
@@ -191,4 +197,150 @@ async def delete_prompt(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Error deleting system prompt: {str(e)}"
+        )
+
+
+# === System Materials Endpoints ===
+
+@router.post("/materials")
+async def upload_system_material(
+    file: UploadFile = File(...),
+    admin_user: dict = Depends(require_admin)
+):
+    """
+    Upload a system material that will be visible to all users.
+
+    Admin only.
+
+    Args:
+        file: File to upload
+
+    Returns:
+        Created material information
+    """
+    try:
+        # Read file content
+        file_content = await file.read()
+        file_size = len(file_content)
+
+        # Use admin user ID for system materials
+        admin_user_id = admin_user.get("user_id", "system")
+
+        # Get file path for storage
+        file_path = get_material_file_path(
+            material_id="temp",  # Will be replaced by actual material_id
+            filename=file.filename,
+            user_id=admin_user_id
+        )
+
+        # Create material record first
+        material = await create_material(
+            name=file.filename,
+            filename=file.filename,
+            file_path=str(file_path.relative_to(file_path.parent.parent)),  # Store relative path
+            file_size=file_size,
+            user_id=admin_user_id,
+            mime_type=file.content_type,
+            is_system=True  # Mark as system material
+        )
+
+        # Now get the correct file path with the actual material_id
+        actual_file_path = get_material_file_path(
+            material_id=material["id"],
+            filename=file.filename,
+            user_id=admin_user_id
+        )
+
+        # Save file to disk
+        with open(actual_file_path, "wb") as f:
+            f.write(file_content)
+
+        # Update the file_path in the material record
+        from backend.app.services.material_service import get_pool
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            await conn.execute(
+                "UPDATE materials SET file_path = $1 WHERE id = $2",
+                str(actual_file_path.relative_to(actual_file_path.parent.parent)),
+                material["id"]
+            )
+
+        logger.info(f"Admin {admin_user_id} uploaded system material: {file.filename}")
+
+        return {
+            "message": "System material uploaded successfully",
+            "material": material
+        }
+
+    except Exception as e:
+        logger.error(f"Error uploading system material: {e}", exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Error uploading system material: {str(e)}"
+        )
+
+
+@router.get("/materials")
+async def get_system_materials(admin_user: dict = Depends(require_admin)):
+    """
+    Get all system materials.
+
+    Admin only.
+
+    Returns:
+        List of all system materials
+    """
+    try:
+        materials = await list_system_materials()
+        return {
+            "materials": materials,
+            "count": len(materials)
+        }
+    except Exception as e:
+        logger.error(f"Error getting system materials: {e}", exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Error getting system materials: {str(e)}"
+        )
+
+
+@router.delete("/materials/{material_id}")
+async def delete_system_material_endpoint(
+    material_id: str,
+    admin_user: dict = Depends(require_admin)
+):
+    """
+    Delete a system material.
+
+    Admin only.
+
+    Args:
+        material_id: ID of the material to delete
+
+    Returns:
+        Success message
+    """
+    try:
+        success = await delete_system_material(material_id)
+
+        if not success:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"System material with ID '{material_id}' not found"
+            )
+
+        logger.info(f"Admin {admin_user.get('user_id')} deleted system material: {material_id}")
+
+        return {
+            "message": "System material deleted successfully",
+            "material_id": material_id
+        }
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error deleting system material {material_id}: {e}", exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Error deleting system material: {str(e)}"
         )

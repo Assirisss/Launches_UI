@@ -594,10 +594,11 @@ function ExpertDetail() {
       // Добавляем данные анализа эксперта, если они есть
       if (expertAnalysis) {
         requestData.expert_analysis = {
-          general_info: expertAnalysis.general_info,
-          training: expertAnalysis.training,
-          offer: expertAnalysis.offer,
-          offer_insights: expertAnalysis.offer_insights
+          profile: expertAnalysis.profile,
+          products: expertAnalysis.products,
+          strengths: expertAnalysis.strengths,
+          style: expertAnalysis.style,
+          context: expertAnalysis.context
         };
       }
       
@@ -763,9 +764,9 @@ function ExpertDetail() {
                   className="expert-detail-parse-button"
                   onClick={handleParseTelegram}
                   disabled={parsing}
-                  title="Парсить посты из Telegram канала за последний месяц"
+                  title="Парсить посты из Telegram канала за последние 6 месяцев"
                 >
-                  {parsing ? '⏳ Парсинг...' : '📥 Парсить посты за месяц'}
+                  {parsing ? '⏳ Парсинг...' : '📥 Парсить посты за 6 месяцев'}
                 </button>
                 <button
                   className="expert-detail-view-posts-button"
@@ -888,30 +889,37 @@ function ExpertDetail() {
                   
                   <div className="expert-analysis-cards">
                     <div className="expert-analysis-card">
-                      <h5 className="expert-analysis-card-title">ℹ️ Общая информация</h5>
+                      <h5 className="expert-analysis-card-title">👤 Профиль эксперта</h5>
                       <div className="expert-analysis-card-content">
-                        {expertAnalysis.general_info || 'Информация не найдена'}
+                        {expertAnalysis.profile || 'Информация не найдена'}
                       </div>
                     </div>
-                    
+
                     <div className="expert-analysis-card">
-                      <h5 className="expert-analysis-card-title">🎓 Обучение</h5>
+                      <h5 className="expert-analysis-card-title">🛍️ Продуктовая линейка</h5>
                       <div className="expert-analysis-card-content">
-                        {expertAnalysis.training || 'Информация не найдена'}
+                        {expertAnalysis.products || 'Информация не найдена'}
                       </div>
                     </div>
-                    
+
                     <div className="expert-analysis-card">
-                      <h5 className="expert-analysis-card-title">💼 Оффер</h5>
+                      <h5 className="expert-analysis-card-title">💪 Сильные стороны</h5>
                       <div className="expert-analysis-card-content">
-                        {expertAnalysis.offer || 'Информация не найдена'}
+                        {expertAnalysis.strengths || 'Информация не найдена'}
                       </div>
                     </div>
-                    
+
                     <div className="expert-analysis-card">
-                      <h5 className="expert-analysis-card-title">💡 Что будет полезно знать при создании оффера</h5>
+                      <h5 className="expert-analysis-card-title">🎨 Стиль и ценности</h5>
                       <div className="expert-analysis-card-content">
-                        {expertAnalysis.offer_insights || 'Информация не найдена'}
+                        {expertAnalysis.style || 'Информация не найдена'}
+                      </div>
+                    </div>
+
+                    <div className="expert-analysis-card">
+                      <h5 className="expert-analysis-card-title">🎯 Контекст для оффера</h5>
+                      <div className="expert-analysis-card-content">
+                        {expertAnalysis.context || 'Информация не найдена'}
                       </div>
                     </div>
                   </div>

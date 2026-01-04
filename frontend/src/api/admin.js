@@ -51,11 +51,53 @@ export async function deleteSystemPrompt(blockName) {
   return response.data;
 }
 
+/**
+ * Upload a system material that will be visible to all users
+ * Admin only
+ * @param {File} file - File to upload
+ * @returns {Promise<Object>} Response with created material
+ */
+export async function uploadSystemMaterial(file) {
+  const formData = new FormData();
+  formData.append('file', file);
+
+  const response = await axiosInstance.post(`${BASE_URL}/materials`, formData, {
+    headers: {
+      'Content-Type': 'multipart/form-data',
+    },
+  });
+  return response.data;
+}
+
+/**
+ * Get all system materials
+ * Admin only
+ * @returns {Promise<Array>} List of all system materials
+ */
+export async function getSystemMaterials() {
+  const response = await axiosInstance.get(`${BASE_URL}/materials`);
+  return response.data.materials;
+}
+
+/**
+ * Delete a system material
+ * Admin only
+ * @param {string} materialId - ID of the material to delete
+ * @returns {Promise<Object>} Response with message
+ */
+export async function deleteSystemMaterial(materialId) {
+  const response = await axiosInstance.delete(`${BASE_URL}/materials/${materialId}`);
+  return response.data;
+}
+
 export const adminAPI = {
   getAllSystemPrompts,
   getSystemPrompt,
   saveSystemPrompt,
   deleteSystemPrompt,
+  uploadSystemMaterial,
+  getSystemMaterials,
+  deleteSystemMaterial,
 };
 
 export default adminAPI;

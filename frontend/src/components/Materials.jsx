@@ -157,10 +157,24 @@ function Materials() {
       ) : (
         <div className="materials-list">
           {materials.map((material) => (
-            <div key={material.id} className="material-item">
+            <div key={material.id} className={`material-item ${material.is_system ? 'material-item-system' : 'material-item-user'}`}>
               <div className="material-info">
-                <div className="material-name">{material.name}</div>
+                <div className="material-name">
+                  {material.name}
+                  {material.is_system ? (
+                    <span className="material-system-badge" title="Системный материал (доступен всем пользователям)">
+                      🌐 Системный
+                    </span>
+                  ) : (
+                    <span className="material-user-badge" title="Ваш личный материал">
+                      👤 Личный
+                    </span>
+                  )}
+                </div>
                 <div className="material-details">
+                  <span className="material-source">
+                    {material.is_system ? '📋 Программный файл' : '📎 Ваш файл'}
+                  </span>
                   <span className="material-filename">{material.filename}</span>
                   <span className="material-size">{formatFileSize(material.file_size)}</span>
                   <span className="material-date">{formatDate(material.created_at)}</span>
@@ -177,7 +191,8 @@ function Materials() {
                 <button
                   className="material-button material-button-delete"
                   onClick={() => handleDelete(material.id)}
-                  title="Удалить"
+                  title={material.is_system ? "Системные материалы может удалить только администратор" : "Удалить"}
+                  disabled={material.is_system}
                 >
                   🗑️ Удалить
                 </button>

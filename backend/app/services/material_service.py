@@ -35,10 +35,28 @@ async def init_materials_table():
                     file_size BIGINT NOT NULL,
                     mime_type VARCHAR(255),
                     user_id VARCHAR(255) NOT NULL,
+                    is_system BOOLEAN DEFAULT FALSE,
                     created_at TIMESTAMP NOT NULL,
                     updated_at TIMESTAMP NOT NULL
                 )
             """)
+
+            # Add is_system column if it doesn't exist (migration)
+            try:
+                await conn.execute("""
+                    ALTER TABLE materials ADD COLUMN IF NOT EXISTS is_system BOOLEAN DEFAULT FALSE
+                """)
+            except Exception as e:
+                logger.warning(f"Column is_system might already exist: {e}")
+
+            # Update existing records to set is_system = FALSE where it's NULL
+            try:
+                await conn.execute("""
+                    UPDATE materials SET is_system = FALSE WHERE is_system IS NULL
+                """)
+                logger.info("Updated existing materials to set is_system = FALSE")
+            except Exception as e:
+                logger.warning(f"Error updating existing materials: {e}")
 
             # Create index on user_id for faster queries
             await conn.execute("""
@@ -57,7 +75,8 @@ async def create_material(
     file_path: str,
     file_size: int,
     user_id: str,
-    mime_type: Optional[str] = None
+    mime_type: Optional[str] = None,
+    is_system: bool = False
 ) -> dict:
     """Create a new material record."""
     material_id = str(uuid.uuid4())
@@ -68,15 +87,15 @@ async def create_material(
         async with pool.acquire() as conn:
             await conn.execute(
                 """
-                INSERT INTO materials (id, name, filename, file_path, file_size, mime_type, user_id, created_at, updated_at)
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+                INSERT INTO materials (id, name, filename, file_path, file_size, mime_type, user_id, is_system, created_at, updated_at)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
                 """,
-                material_id, name, filename, file_path, file_size, mime_type, user_id, now, now
+                material_id, name, filename, file_path, file_size, mime_type, user_id, is_system, now, now
             )
 
             # Fetch the created material
             row = await conn.fetchrow(
-                "SELECT id, name, filename, file_path, file_size, mime_type, user_id, created_at, updated_at FROM materials WHERE id = $1",
+                "SELECT id, name, filename, file_path, file_size, mime_type, user_id, is_system, created_at, updated_at FROM materials WHERE id = $1",
                 material_id
             )
             if row:
@@ -88,6 +107,7 @@ async def create_material(
                     "file_size": row["file_size"],
                     "mime_type": row["mime_type"],
                     "user_id": row["user_id"],
+                    "is_system": row["is_system"],
                     "created_at": row["created_at"],
                     "updated_at": row["updated_at"],
                 }
@@ -98,12 +118,12 @@ async def create_material(
 
 
 async def get_material(material_id: str, user_id: str) -> Optional[dict]:
-    """Get a material by ID for a specific user."""
+    """Get a material by ID for a specific user (includes system materials)."""
     try:
         pool = await get_pool()
         async with pool.acquire() as conn:
             row = await conn.fetchrow(
-                "SELECT id, name, filename, file_path, file_size, mime_type, user_id, created_at, updated_at FROM materials WHERE id = $1 AND user_id = $2",
+                "SELECT id, name, filename, file_path, file_size, mime_type, user_id, is_system, created_at, updated_at FROM materials WHERE id = $1 AND (user_id = $2 OR is_system = true)",
                 material_id, user_id
             )
             if row:
@@ -115,6 +135,7 @@ async def get_material(material_id: str, user_id: str) -> Optional[dict]:
                     "file_size": row["file_size"],
                     "mime_type": row["mime_type"],
                     "user_id": row["user_id"],
+                    "is_system": row["is_system"],
                     "created_at": row["created_at"],
                     "updated_at": row["updated_at"],
                 }
@@ -125,12 +146,12 @@ async def get_material(material_id: str, user_id: str) -> Optional[dict]:
 
 
 async def list_materials(user_id: str) -> List[dict]:
-    """List all materials for a specific user."""
+    """List all materials for a specific user (includes both user materials and system materials)."""
     try:
         pool = await get_pool()
         async with pool.acquire() as conn:
             rows = await conn.fetch(
-                "SELECT id, name, filename, file_path, file_size, mime_type, user_id, created_at, updated_at FROM materials WHERE user_id = $1 ORDER BY created_at DESC",
+                "SELECT id, name, filename, file_path, file_size, mime_type, user_id, is_system, created_at, updated_at FROM materials WHERE user_id = $1 OR is_system = true ORDER BY created_at DESC",
                 user_id
             )
             return [
@@ -142,6 +163,7 @@ async def list_materials(user_id: str) -> List[dict]:
                     "file_size": row["file_size"],
                     "mime_type": row["mime_type"],
                     "user_id": row["user_id"],
+                    "is_system": row["is_system"],
                     "created_at": row["created_at"],
                     "updated_at": row["updated_at"],
                 }
@@ -153,27 +175,32 @@ async def list_materials(user_id: str) -> List[dict]:
 
 
 async def delete_material(material_id: str, user_id: str) -> bool:
-    """Delete a material and its file."""
+    """Delete a material and its file. Users can only delete their own materials, not system materials."""
     try:
         pool = await get_pool()
         async with pool.acquire() as conn:
             # Get material info before deleting
             row = await conn.fetchrow(
-                "SELECT file_path FROM materials WHERE id = $1 AND user_id = $2",
+                "SELECT file_path, is_system FROM materials WHERE id = $1 AND user_id = $2",
                 material_id, user_id
             )
-            
+
             if not row:
                 return False
-            
+
+            # Prevent deletion of system materials by regular users
+            if row["is_system"]:
+                logger.warning(f"User {user_id} attempted to delete system material {material_id}")
+                return False
+
             file_path = row["file_path"]
-            
+
             # Delete from database
             result = await conn.execute(
-                "DELETE FROM materials WHERE id = $1 AND user_id = $2",
+                "DELETE FROM materials WHERE id = $1 AND user_id = $2 AND is_system = false",
                 material_id, user_id
             )
-            
+
             # Delete file from filesystem
             if result == "DELETE 1":
                 try:
@@ -183,9 +210,9 @@ async def delete_material(material_id: str, user_id: str) -> bool:
                         logger.info(f"Deleted material file: {full_path}")
                 except Exception as e:
                     logger.warning(f"Failed to delete material file {file_path}: {e}")
-                
+
                 return True
-            
+
             return False
     except Exception as e:
         logger.error(f"Error deleting material: {e}")
@@ -197,11 +224,80 @@ def get_material_file_path(material_id: str, filename: str, user_id: str) -> Pat
     # Store files in user-specific directories: materials/{user_id}/{material_id}_{filename}
     user_dir = MATERIALS_DIR / user_id
     user_dir.mkdir(parents=True, exist_ok=True)
-    
+
     # Sanitize filename to avoid path traversal
-    safe_filename = "".join(c for c in filename if c.isalnum() or c in ".-_ ") 
+    safe_filename = "".join(c for c in filename if c.isalnum() or c in ".-_ ")
     safe_filename = safe_filename.strip()
-    
+
     file_path = user_dir / f"{material_id}_{safe_filename}"
     return file_path
+
+
+async def delete_system_material(material_id: str) -> bool:
+    """Delete a system material (admin only). Deletes both database record and file."""
+    try:
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            # Get material info before deleting
+            row = await conn.fetchrow(
+                "SELECT file_path, is_system FROM materials WHERE id = $1 AND is_system = true",
+                material_id
+            )
+
+            if not row:
+                logger.warning(f"System material {material_id} not found")
+                return False
+
+            file_path = row["file_path"]
+
+            # Delete from database
+            result = await conn.execute(
+                "DELETE FROM materials WHERE id = $1 AND is_system = true",
+                material_id
+            )
+
+            # Delete file from filesystem
+            if result == "DELETE 1":
+                try:
+                    full_path = MATERIALS_DIR / file_path
+                    if full_path.exists():
+                        full_path.unlink()
+                        logger.info(f"Deleted system material file: {full_path}")
+                except Exception as e:
+                    logger.warning(f"Failed to delete system material file {file_path}: {e}")
+
+                return True
+
+            return False
+    except Exception as e:
+        logger.error(f"Error deleting system material: {e}")
+        raise
+
+
+async def list_system_materials() -> List[dict]:
+    """List all system materials (admin only)."""
+    try:
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            rows = await conn.fetch(
+                "SELECT id, name, filename, file_path, file_size, mime_type, user_id, is_system, created_at, updated_at FROM materials WHERE is_system = true ORDER BY created_at DESC"
+            )
+            return [
+                {
+                    "id": row["id"],
+                    "name": row["name"],
+                    "filename": row["filename"],
+                    "file_path": row["file_path"],
+                    "file_size": row["file_size"],
+                    "mime_type": row["mime_type"],
+                    "user_id": row["user_id"],
+                    "is_system": row["is_system"],
+                    "created_at": row["created_at"],
+                    "updated_at": row["updated_at"],
+                }
+                for row in rows
+            ]
+    except Exception as e:
+        logger.error(f"Error listing system materials: {e}")
+        raise
 

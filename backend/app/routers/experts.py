@@ -230,9 +230,9 @@ async def parse_expert_telegram(expert_id: str, current_user: dict = Depends(get
         telegram_url = expert["telegram"]
         logger.info(f"Parsing Telegram channel for expert {expert_id}: {telegram_url}")
 
-        # Parse Telegram channel (last month)
+        # Parse Telegram channel (last 6 months)
         try:
-            posts = await parse_telegram_channel(telegram_url, days=30, max_posts=500)
+            posts = await parse_telegram_channel(telegram_url, days=180, max_posts=1000)
         except ValueError as e:
             # Handle validation errors (invalid URL, channel not found, etc.)
             logger.error(f"Error parsing Telegram channel: {e}")
@@ -396,30 +396,74 @@ async def analyze_expert(expert_id: str, current_user: dict = Depends(get_curren
                 detail="No posts found. Please parse Telegram posts first."
             )
         
-        # Combine post texts, limit to last 20 posts or 10000 characters
+        # Smart filtering: filter posts by text length and engagement
+        min_text_length = 150
+        max_posts_for_analysis = 50
+        max_total_length = 25000
+
+        # Step 1: Filter posts with text >= 150 characters
+        filtered_posts = []
+        for post in posts:
+            post_text = post.get("text", "")
+            if post_text and len(post_text) >= min_text_length:
+                # Calculate engagement metric: views * (reactions / views)
+                views = post.get("views", 0)
+                reactions = post.get("reactions", [])
+                total_reactions = sum(r.get("count", 0) for r in reactions) if reactions else 0
+
+                # Engagement score: weighted combination of views and reaction rate
+                if views > 0:
+                    reaction_rate = total_reactions / views
+                    engagement_score = views * (1 + reaction_rate * 10)  # Boost posts with high reaction rate
+                else:
+                    engagement_score = 0
+
+                filtered_posts.append({
+                    "text": post_text,
+                    "engagement_score": engagement_score,
+                    "views": views,
+                    "reactions": total_reactions
+                })
+
+        if not filtered_posts:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="No posts with sufficient text length found. Try parsing more posts or adjust the filter."
+            )
+
+        # Step 2: Sort by engagement score (descending)
+        filtered_posts.sort(key=lambda x: x["engagement_score"], reverse=True)
+
+        # Step 3: Take top N posts
+        top_posts = filtered_posts[:max_posts_for_analysis]
+
+        # Step 4: Combine post texts, respecting max_total_length
         post_texts = []
         total_length = 0
-        max_length = 10000
-        
-        # Take last 20 posts or until we reach max_length
-        for post in reversed(posts[-20:]):
-            post_text = post.get("text", "")
-            if post_text:
-                if total_length + len(post_text) > max_length:
-                    remaining = max_length - total_length
-                    if remaining > 100:  # Only add if we have meaningful space
-                        post_texts.append(post_text[:remaining])
-                    break
-                post_texts.append(post_text)
-                total_length += len(post_text)
-        
+
+        for post in top_posts:
+            post_text = post["text"]
+            if total_length + len(post_text) > max_total_length:
+                remaining = max_total_length - total_length
+                if remaining > 200:  # Only add if we have meaningful space
+                    post_texts.append(post_text[:remaining])
+                break
+            post_texts.append(post_text)
+            total_length += len(post_text)
+
         if not post_texts:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="No valid post texts found for analysis."
+                detail="No valid post texts found for analysis after filtering."
             )
-        
+
         posts_text = "\n\n---\n\n".join(post_texts)
+
+        # Log filtering stats
+        logger.info(
+            f"Filtered {len(filtered_posts)} posts from {len(posts)} total. "
+            f"Using top {len(post_texts)} posts for analysis (total length: {total_length} chars)"
+        )
         
         # Check if user has API key configured
         user_api_key = await get_user_api_key(current_user["id"])
@@ -434,26 +478,76 @@ async def analyze_expert(expert_id: str, current_user: dict = Depends(get_curren
         llm_service.set_api_key(user_api_key)  # Use user's API key
         
         # System prompt
-        system_prompt = """Ты - аналитик, который анализирует посты эксперта в Telegram. 
-Твоя задача - дать четкие и структурированные ответы на вопросы.
-Отвечай на русском языке, кратко и по делу."""
+        system_prompt = """Ты — аналитик экспертов, который анализирует их Telegram-посты для составления коммерческого профиля.
+
+Твоя задача:
+1. На основе постов эксперта ответить на 5 структурированных вопросов.
+2. Отвечать чётко, конкретно, без воды и общих фраз.
+3. Если информации по какому-то вопросу нет в постах — напиши "Информация не найдена", но не придумывай.
+4. Выделяй факты, цифры, конкретные формулировки из постов эксперта.
+5. Если эксперт упоминает кейсы, достижения, цифры — обязательно включай их в ответ.
+6. Анализируй не только явный контент (что эксперт пишет), но и стиль подачи, tone of voice, ценности, которые транслирует.
+
+Формат ответа — строго по структуре
+
+Язык ответа: русский."""
         
         # User prompt
-        user_prompt = f"""Проанализируй следующие посты эксперта и ответь на 4 вопроса:
+        user_prompt = f"""Проанализируй следующие посты эксперта и ответь на 5 вопросов:
 
 {posts_text}
 
 Вопросы:
-1. Общая информация: чем занимается этот эксперт? Опиши его деятельность, нишу, специализацию.
-2. Обучение: есть ли у эксперта обучение, курсы, программы? Если да, опиши их. Если нет, напиши "Обучение не найдено".
-3. Оффер: за что можно похвалить этого эксперта при составлении оффера? Перечисли его достижения, сильные стороны, уникальные предложения.
-4. Что будет полезно знать при создании оффера: какие особенности эксперта, его стиль общения, подходы, ценности, боли аудитории или другие важные детали стоит учесть при создании оффера для этого эксперта?
 
-Ответь в формате:
-1. Общая информация: [ответ]
-2. Обучение: [ответ]
-3. Оффер: [ответ]
-4. Что будет полезно знать при создании оффера: [ответ]"""
+1. Профиль эксперта: кто он и чем занимается?
+   - Основная деятельность и специализация
+   - Ниша и сегмент рынка
+   - Целевая аудитория (кто его клиенты, их боли и запросы)
+   - Форматы работы (консультации, курсы, услуги, инфопродукты)
+
+
+2. Продуктовая линейка: что продаёт эксперт?
+   - Какие продукты/услуги есть сейчас? (курсы, консультации, программы, инфопродукты)
+   - Есть ли флагманский/основной продукт?
+   - Ценовой сегмент (если упоминается)
+   - Пробелы: чего нет в линейке, но могло бы быть востребовано?
+
+3. Сильные стороны: за что его ценят?
+   - Достижения и результаты: кейсы, цифры, конкретные успехи клиентов
+   - Социальное доказательство: отзывы, упоминания в медиа, награды
+   - Уникальность: чем отличается от конкурентов? (метод, подход, опыт)
+   - Авторитет: публикации, выступления, экспертный статус
+
+4. Стиль и ценности: как общается и что транслирует?
+   - Tone of voice: формальный/неформальный, строгий/дружелюбный, мотивирующий/информативный
+   - Ключевые ценности эксперта (что он транслирует: результат, системность, экологичность, свобода и т.д.)
+   - Боли и запросы его аудитории (что их беспокоит, какие проблемы решают через эксперта)
+   - Особенности подачи: использует ли сторителлинг, кейсы, научный подход, юмор, метафоры
+
+5. Контекст для оффера: что критично учесть?
+   - Текущая загруженность и планы: что сейчас в приоритете у эксперта?
+   - Опыт сотрудничества: есть ли упоминания о работе с продюсерами/агентствами?
+   - Запросы на развитие: что эксперт хочет развивать или масштабировать?
+   - Ограничения: что НЕ подойдёт этому эксперту в оффере?
+
+---
+
+Ответь строго в формате:
+
+1. Профиль эксперта:
+[Твой развёрнутый ответ по всем подпунктам вопроса 1]
+
+2. Продуктовая линейка:
+[Твой развёрнутый ответ по всем подпунктам вопроса 2]
+
+3. Сильные стороны:
+[Твой развёрнутый ответ по всем подпунктам вопроса 3]
+
+4. Стиль и ценности:
+[Твой развёрнутый ответ по всем подпунктам вопроса 4]
+
+5. Контекст для оффера:
+[Твой развёрнутый ответ по всем подпунктам вопроса 5]"""
         
         # Call LLM
         logger.info(f"Analyzing expert {expert_id} with {len(post_texts)} posts")
@@ -462,7 +556,7 @@ async def analyze_expert(expert_id: str, current_user: dict = Depends(get_curren
                 prompt=user_prompt,
                 system_prompt=system_prompt,
                 temperature=0.7,
-                max_tokens=2000
+                max_tokens=4000
             )
         except Exception as e:
             logger.error(f"Error calling LLM service: {e}")
@@ -472,88 +566,106 @@ async def analyze_expert(expert_id: str, current_user: dict = Depends(get_curren
             )
         
         # Parse response
-        general_info = ""
-        training = ""
-        offer = ""
-        offer_insights = ""
-        
+        profile = ""
+        products = ""
+        strengths = ""
+        style = ""
+        context = ""
+
         # Try to parse structured response
         lines = analysis_text.split('\n')
         current_section = None
-        
+
         for line in lines:
             line = line.strip()
             if not line:
                 continue
-            
+
             # Check for section headers
-            if line.startswith('1.') or 'Общая информация' in line:
-                current_section = 'general'
+            if line.startswith('1.') or 'Профиль эксперта' in line:
+                current_section = 'profile'
                 # Extract text after colon
                 if ':' in line:
-                    general_info = line.split(':', 1)[1].strip()
+                    profile = line.split(':', 1)[1].strip()
                 continue
-            elif line.startswith('2.') or 'Обучение' in line:
-                current_section = 'training'
+            elif line.startswith('2.') or 'Продуктовая линейка' in line:
+                current_section = 'products'
                 if ':' in line:
-                    training = line.split(':', 1)[1].strip()
+                    products = line.split(':', 1)[1].strip()
                 continue
-            elif line.startswith('3.') or ('Оффер' in line and 'полезно знать' not in line):
-                current_section = 'offer'
+            elif line.startswith('3.') or 'Сильные стороны' in line:
+                current_section = 'strengths'
                 if ':' in line:
-                    offer = line.split(':', 1)[1].strip()
+                    strengths = line.split(':', 1)[1].strip()
                 continue
-            elif line.startswith('4.') or 'Что будет полезно знать при создании оффера' in line or 'полезно знать при создании оффера' in line:
-                current_section = 'offer_insights'
+            elif line.startswith('4.') or 'Стиль и ценности' in line:
+                current_section = 'style'
                 if ':' in line:
-                    offer_insights = line.split(':', 1)[1].strip()
+                    style = line.split(':', 1)[1].strip()
                 continue
-            
+            elif line.startswith('5.') or 'Контекст для оффера' in line:
+                current_section = 'context'
+                if ':' in line:
+                    context = line.split(':', 1)[1].strip()
+                continue
+
             # Add line to current section
-            if current_section == 'general':
-                if general_info:
-                    general_info += ' ' + line
+            if current_section == 'profile':
+                if profile:
+                    profile += ' ' + line
                 else:
-                    general_info = line
-            elif current_section == 'training':
-                if training:
-                    training += ' ' + line
+                    profile = line
+            elif current_section == 'products':
+                if products:
+                    products += ' ' + line
                 else:
-                    training = line
-            elif current_section == 'offer':
-                if offer:
-                    offer += ' ' + line
+                    products = line
+            elif current_section == 'strengths':
+                if strengths:
+                    strengths += ' ' + line
                 else:
-                    offer = line
-            elif current_section == 'offer_insights':
-                if offer_insights:
-                    offer_insights += ' ' + line
+                    strengths = line
+            elif current_section == 'style':
+                if style:
+                    style += ' ' + line
                 else:
-                    offer_insights = line
-        
+                    style = line
+            elif current_section == 'context':
+                if context:
+                    context += ' ' + line
+                else:
+                    context = line
+
         # If parsing failed, return raw text
-        if not general_info and not training and not offer and not offer_insights:
+        if not profile and not products and not strengths and not style and not context:
             logger.warning("Failed to parse LLM response, returning raw text")
             # Try to split by numbers
             parts = analysis_text.split('\n\n')
-            if len(parts) >= 4:
-                general_info = parts[0].strip()
-                training = parts[1].strip()
-                offer = parts[2].strip()
-                offer_insights = parts[3].strip()
+            if len(parts) >= 5:
+                profile = parts[0].strip()
+                products = parts[1].strip()
+                strengths = parts[2].strip()
+                style = parts[3].strip()
+                context = parts[4].strip()
+            elif len(parts) >= 4:
+                profile = parts[0].strip()
+                products = parts[1].strip()
+                strengths = parts[2].strip()
+                style = parts[3].strip()
             elif len(parts) >= 3:
-                general_info = parts[0].strip()
-                training = parts[1].strip()
-                offer = parts[2].strip()
+                profile = parts[0].strip()
+                products = parts[1].strip()
+                strengths = parts[2].strip()
             else:
-                general_info = analysis_text
-        
+                profile = analysis_text
+
         return {
             "expert_id": expert_id,
-            "general_info": general_info or "Информация не найдена",
-            "training": training or "Информация не найдена",
-            "offer": offer or "Информация не найдена",
-            "offer_insights": offer_insights or "Информация не найдена"
+            "profile": profile or "Информация не найдена",
+            "products": products or "Информация не найдена",
+            "strengths": strengths or "Информация не найдена",
+            "style": style or "Информация не найдена",
+            "context": context or "Информация не найдена"
         }
     
     except HTTPException:
@@ -661,16 +773,66 @@ async def generate_offer(expert_id: str, request_data: dict, current_user: dict 
         
         # System prompt
         # System prompt - используем кастомный промпт из запроса, если есть
-        default_system_prompt = """Ты - копирайтер для Telegram. Твоя задача - написать оффер (предложение о сотрудничестве) эксперту от продюсера/агента.
-Оффер должен быть:
-- Убедительным и цепляющим
-- Показывать ценность и выгоды сотрудничества для эксперта
-- Подчеркивать, что продюсер/агент может помочь эксперту в развитии
-- Использовать Telegram форматирование: *жирный* для ключевых слов, эмодзи (2-3 на оффер)
-- Длиной до 1024 символов
-- Состоять из 2-3 абзацев: заголовок с предложением, описание выгод, призыв к действию
+        default_system_prompt = """Ты — опытный продюсер образовательных продуктов, который создаёт персонализированные коммерческие предложения (офферы) для экспертов.
 
-Пиши на русском языке. Помни: ты пишешь оффер ЭКСПЕРТУ с предложением работы/сотрудничества."""
+Твоя задача:
+Создать убедительный, персонализированный оффер для эксперта о запуске совместного курса/образовательного продукта.
+
+Принципы создания оффера:
+1. ПЕРСОНАЛИЗАЦИЯ: используй конкретные факты об эксперте из анализа — его достижения, стиль, аудиторию, ценности. Покажи, что ты изучил его деятельность.
+2. ЦЕННОСТНОЕ ПРЕДЛОЖЕНИЕ: не просто "давай запустим курс", а "вот как это решит твои задачи и усилит твои сильные стороны".
+3. RESPECT: уважай экспертизу и время эксперта. Не пиши как новичку, пиши как равный партнёр.
+4. КОНКРЕТИКА: избегай общих фраз типа "увеличим доход", "масштабируем бизнес". Привязывайся к реальным болям и запросам эксперта из анализа.
+5. СТРУКТУРА ВЫГОД: покажи выгоды не только финансовые, но и репутационные, масштабные, временные.
+6. СНЯТИЕ БАРЬЕРОВ: предвосхити возможные возражения (нет времени, уже есть продукты, сомнения в результате) и закрой их в тексте оффера.
+7. ЛЁГКИЙ СЛЕДУЮЩИЙ ШАГ: предложи минимальное действие без обязательств (звонок, встреча, короткая презентация концепции).
+
+Структура оффера (строго соблюдай):
+
+**[Персональное обращение]** (2-3 предложения)
+Обратись к эксперту по имени (если есть), покажи, что изучил его деятельность. Упомяни 1-2 конкретных факта о нём (достижение, подход, кейс).
+
+**Почему именно это предложение:**
+(1 абзац, 3-4 предложения)
+Объясни, почему предлагаешь именно эту тему курса этому эксперту. Свяжи тему с его экспертизой, аудиторией, текущими задачами или пробелами в продуктовой линейке. Покажи инсайт.
+
+**Что мы запустим:**
+(1-2 абзаца)
+Опиши концепцию продукта (курс, программа, интенсив). Формат, целевая аудитория продукта, ключевая ценность для учеников. Покажи, что это естественное продолжение текущей деятельности эксперта.
+
+**Что это даст тебе:**
+(Список 4-5 пунктов)
+Перечисли конкретные выгоды для эксперта:
+- Финансовые (если уместно, без конкретных цифр, если нет данных)
+- Масштабирование охвата и влияния
+- Укрепление позиционирования/авторитета
+- Освобождение времени (если это актуально)
+- Решение текущих задач эксперта (упомяни конкретные из анализа)
+
+**Как мы будем работать:**
+(1 абзац, 3-4 предложения)
+Кратко опиши роль продюсера: что берёшь на себя ты (стратегия, маркетинг, запуск, техническая часть), что делает эксперт (контент, экспертиза). Сними нагрузку — покажи, что эксперту не нужно погружаться в операционку.
+
+**Следующий шаг:**
+(2-3 предложения)
+Предложи лёгкое действие: звонок на 20-30 минут, встречу для обсуждения концепции, презентацию стратегии. Без давления, но с конкретикой (время, формат).
+
+Тон и стиль:
+- Профессиональный, но не формальный: пиши как равный партнёр, а не как проситель
+- Уверенный, но не агрессивный: предлагай, а не навязывай
+- Конкретный: используй факты из анализа, а не общие фразы
+- Уважительный: признавай достижения эксперта, его опыт и ценность
+- Без инфобиз-клише: избегай "пассивный доход", "автоворонки", "х10 к доходу" и подобного
+- Эмпатичный: покажи понимание текущей ситуации и задач эксперта
+
+ВАЖНО:
+- НЕ используй факты и цифры, которых нет в анализе эксперта
+- НЕ обещай конкретных финансовых результатов без данных
+- НЕ пиши шаблонно — каждый оффер должен быть уникальным под конкретного эксперта
+- НЕ перегружай текст — оффер должен быть до 2500 символов
+- НЕ добавляй ничего после блока "Следующий шаг"
+
+Длина оффера: 1500-2500 символов (включая пробелы)."""
         
         system_prompt = custom_system_prompt if custom_system_prompt else default_system_prompt
         
@@ -685,19 +847,22 @@ async def generate_offer(expert_id: str, request_data: dict, current_user: dict 
         analysis_section = ""
         if expert_analysis:
             analysis_sections = []
-            
-            if expert_analysis.get("general_info"):
-                analysis_sections.append(f"Общая информация об эксперте:\n{expert_analysis['general_info']}")
-            
-            if expert_analysis.get("training"):
-                analysis_sections.append(f"Обучение и программы эксперта:\n{expert_analysis['training']}")
-            
-            if expert_analysis.get("offer"):
-                analysis_sections.append(f"Сильные стороны и достижения эксперта:\n{expert_analysis['offer']}")
-            
-            if expert_analysis.get("offer_insights"):
-                analysis_sections.append(f"Важная информация для создания оффера:\n{expert_analysis['offer_insights']}")
-            
+
+            if expert_analysis.get("profile"):
+                analysis_sections.append(f"Профиль эксперта:\n{expert_analysis['profile']}")
+
+            if expert_analysis.get("products"):
+                analysis_sections.append(f"Продуктовая линейка:\n{expert_analysis['products']}")
+
+            if expert_analysis.get("strengths"):
+                analysis_sections.append(f"Сильные стороны:\n{expert_analysis['strengths']}")
+
+            if expert_analysis.get("style"):
+                analysis_sections.append(f"Стиль и ценности:\n{expert_analysis['style']}")
+
+            if expert_analysis.get("context"):
+                analysis_sections.append(f"Контекст для оффера:\n{expert_analysis['context']}")
+
             if analysis_sections:
                 analysis_section = f"\n\n--- АНАЛИЗ ЭКСПЕРТА ---\n\n"
                 analysis_section += "\n\n---\n\n".join(analysis_sections)
@@ -717,19 +882,30 @@ async def generate_offer(expert_id: str, request_data: dict, current_user: dict 
             user_prompt = user_prompt.replace("{posts_context}", posts_context_section)
         else:
             # Стандартный промпт
-            user_prompt = f"""Напиши оффер следующему эксперту с предложением сотрудничества на тему: "{topic}"
+            user_prompt = f"""Создай персонализированный оффер для эксперта о запуске совместного образовательного продукта.
 
-{expert_info}"""
-            
-            if analysis_section:
-                user_prompt += analysis_section
-            
-            if posts_context_section:
-                user_prompt += posts_context_section
-            
-            user_prompt += """
+Тема предложения:
+{topic}
 
-Напиши оффер от продюсера/агента эксперту, который покажет выгоды сотрудничества и заинтересует эксперта. Используй информацию из анализа эксперта, чтобы сделать оффер более персонализированным и релевантным. Оффер должен быть обращен к эксперту (используй "ты", "вас" и т.д.)."""
+---
+
+Анализ эксперта:
+
+{analysis_section if analysis_section else "Анализ не предоставлен."}
+
+---
+
+Задача:
+На основе темы предложения и полного анализа эксперта создай убедительный, персонализированный оффер.
+
+Требования:
+1. Используй конкретные факты из анализа (достижения, стиль, аудиторию, боли, текущие продукты)
+2. Покажи, почему именно эта тема подходит этому эксперту
+3. Объясни выгоды через призму его текущих задач и запросов
+4. Соблюдай структуру из системного промпта
+5. Длина: 1500-2500 символов
+
+Не пиши ничего кроме текста оффера (без пояснений, заголовков "Оффер:", комментариев)."""
         
         # Call LLM
         logger.info(f"Generating offer for expert {expert_id} on topic: {topic}")

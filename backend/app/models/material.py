@@ -12,16 +12,18 @@ class MaterialCreate(BaseModel):
 
 class MaterialResponse(BaseModel):
     """Model for material response."""
-    
+
     id: str = Field(..., description="Material unique identifier")
     name: str = Field(..., description="Material name")
     filename: str = Field(..., description="Original filename")
     file_path: str = Field(..., description="Path to stored file")
     file_size: int = Field(..., description="File size in bytes")
     mime_type: Optional[str] = Field(None, description="File MIME type")
+    user_id: str = Field(..., description="User ID who owns this material")
+    is_system: bool = Field(default=False, description="Whether this is a system-wide material")
     created_at: datetime = Field(..., description="Creation timestamp")
     updated_at: datetime = Field(..., description="Last update timestamp")
-    
+
     class Config:
         from_attributes = True
 
