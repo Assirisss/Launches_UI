@@ -50,6 +50,8 @@ RUN poetry install --no-dev
 # Expose port (default FastAPI port)
 EXPOSE 8000
 
-# Run the application with reload for development
-CMD ["poetry", "run", "uvicorn", "backend.app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+# Run the application
+# For production: remove --reload
+# For development: add --reload flag
+CMD ["poetry", "run", "uvicorn", "backend.app.main:app", "--host", "0.0.0.0", "--port", "8000"]
 

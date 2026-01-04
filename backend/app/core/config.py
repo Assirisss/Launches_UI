@@ -11,10 +11,15 @@ class Settings(BaseSettings):
     debug: bool = os.getenv("DEBUG", "false").lower() == "true"
 
     # CORS settings
-    cors_origins: list[str] = os.getenv(
-        "CORS_ORIGINS",
-        "http://localhost:3000,http://localhost:5173,http://localhost:8000"
-    ).split(",")
+    # ВАЖНО: Для production ОБЯЗАТЕЛЬНО укажите реальные домены в .env!
+    # Пример: CORS_ORIGINS=https://yourdomain.com,https://www.yourdomain.com
+    cors_origins: list[str] = [
+        origin.strip()
+        for origin in os.getenv(
+            "CORS_ORIGINS",
+            "http://localhost:3000,http://localhost:5173,http://localhost:8000"
+        ).split(",")
+    ]
 
     # JWT settings
     jwt_secret: str = os.getenv("JWT_SECRET", "your-secret-key-change-in-production")
