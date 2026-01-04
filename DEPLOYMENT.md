@@ -106,15 +106,16 @@ POSTGRES_PASSWORD=ваш_очень_сложный_пароль_123ABC!@#
 # Используйте команду: openssl rand -hex 32
 JWT_SECRET=ваш_уникальный_jwt_секрет_минимум_32_символа
 
-# 3. POLZA.AI API KEY
-POLZA_AI_API_KEY=ak_ваш_реальный_ключ_здесь
-
-# 4. TELEGRAM API (получите на https://my.telegram.org/apps)
+# 3. TELEGRAM API (получите на https://my.telegram.org/apps)
 TELEGRAM_API_ID=ваш_telegram_id
 TELEGRAM_API_HASH=ваш_telegram_hash
 
-# 5. CORS - УКАЖИТЕ ВАШ ДОМЕН!
+# 4. CORS - УКАЖИТЕ ВАШ ДОМЕН!
 CORS_ORIGINS=https://yourdomain.com,https://www.yourdomain.com
+
+# ВАЖНО: POLZA.AI API ключ НЕ нужен в .env!
+# Каждый пользователь вводит свой ключ в настройках приложения
+# (Настройки -> API ключ) после регистрации
 ```
 
 ### 3.3 Команды для генерации секретов
@@ -214,6 +215,7 @@ http://your-server-ip:8000
 2. Нажмите "Регистрация"
 3. Заполните данные
 4. Первый пользователь автоматически получит права администратора
+5. После входа перейдите в **Настройки** и добавьте свой **Polza.AI API ключ**
 
 ---
 

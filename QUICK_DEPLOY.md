@@ -3,9 +3,10 @@
 ## 📝 Чеклист перед деплоем
 
 - [ ] Docker и Docker Compose установлены на сервере
-- [ ] Есть API ключ от Polza.AI
 - [ ] Есть Telegram API ID и HASH (получить на https://my.telegram.org/apps)
 - [ ] Есть домен (опционально, но рекомендуется)
+
+**Примечание:** Polza.AI API ключ НЕ нужен для деплоя! Каждый пользователь вводит свой ключ в настройках приложения после регистрации.
 
 ---
 
@@ -41,15 +42,15 @@ POSTGRES_PASSWORD=ваш_сложный_пароль
 # 2. JWT Secret (скопируйте из .env.production)
 JWT_SECRET=результат_openssl_rand_hex_32
 
-# 3. Polza.AI ключ
-POLZA_AI_API_KEY=ak_ваш_ключ
-
-# 4. Telegram API
+# 3. Telegram API
 TELEGRAM_API_ID=ваш_id
 TELEGRAM_API_HASH=ваш_hash
 
-# 5. CORS для вашего домена!
+# 4. CORS для вашего домена!
 CORS_ORIGINS=https://yourdomain.com,https://www.yourdomain.com
+
+# ВАЖНО: Polza.AI API ключ НЕ нужен в .env!
+# Каждый пользователь вводит свой ключ в Настройках после регистрации
 ```
 
 ---
@@ -80,6 +81,7 @@ curl http://localhost:8000/health
 http://your-server-ip:8000
 
 # 3. Зарегистрируйте первого пользователя (станет админом)
+# 4. Войдите и добавьте свой Polza.AI API ключ в Настройках
 ```
 
 ---
