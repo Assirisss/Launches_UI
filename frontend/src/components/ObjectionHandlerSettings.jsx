@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import './ObjectionHandler.css';
 import { getSetting, saveSetting, deleteSetting } from '../api/settings';
+import { getSystemPrompt } from '../api/admin';
 
 const DEFAULT_SYSTEM_PROMPT = `Ты — опытный коуч по продажам и холодным продажам, специализирующийся на работе с возражениями. Твой стиль — энергичный, мотивирующий, дружелюбный и неформальный. Ты используешь сленг, эмодзи и яркие метафоры, чтобы вдохновить пользователя.
 
@@ -102,23 +103,56 @@ function ObjectionHandlerSettings({ isOpen, onClose, onSave }) {
     }));
   };
 
-  // Загрузка настроек из API
+  // Загрузка настроек из API (вынесена из useEffect для использования в handleReset)
+  const loadSettings = async () => {
+    try {
+      // 1. Сначала пытаемся загрузить user settings (персональные настройки пользователя)
+      const userSettings = await getSetting('objection_handler');
+
+      if (userSettings && userSettings.systemPrompt) {
+        // Если у пользователя есть свои настройки - используем их
+        if (userSettings.systemPrompt) setSystemPrompt(userSettings.systemPrompt);
+        if (userSettings.userPrompt) setUserPrompt(userSettings.userPrompt);
+        if (userSettings.useBooksLibrary !== undefined) {
+          setUseBooksLibrary(userSettings.useBooksLibrary);
+        }
+        return;
+      }
+
+      // 2. Если нет user settings, пытаемся загрузить system prompts (из админки)
+      try {
+        const systemPrompts = await getSystemPrompt('objection_handler');
+        if (systemPrompts && systemPrompts.systemPrompt) {
+          if (systemPrompts.systemPrompt) setSystemPrompt(systemPrompts.systemPrompt);
+          if (systemPrompts.userPrompt) setUserPrompt(systemPrompts.userPrompt);
+          if (systemPrompts.useBooksLibrary !== undefined) {
+            setUseBooksLibrary(systemPrompts.useBooksLibrary);
+          }
+          return;
+        }
+      } catch (e) {
+        // Если админских настроек нет (404) или нет доступа (403) - это нормально
+        // Просто используем hardcoded defaults
+        console.log('System prompts not found, using defaults');
+      }
+
+      // 3. Если нет ни user settings, ни system prompts - используем hardcoded defaults
+      setSystemPrompt(DEFAULT_SYSTEM_PROMPT);
+      setUserPrompt(DEFAULT_USER_PROMPT);
+      setUseBooksLibrary(true);
+
+    } catch (e) {
+      console.error('Error loading objection handler settings:', e);
+      // В случае ошибки используем defaults
+      setSystemPrompt(DEFAULT_SYSTEM_PROMPT);
+      setUserPrompt(DEFAULT_USER_PROMPT);
+      setUseBooksLibrary(true);
+    }
+  };
+
+  // Загрузка настроек при открытии
   useEffect(() => {
     if (isOpen) {
-      const loadSettings = async () => {
-        try {
-          const settings = await getSetting('objection_handler');
-          if (settings) {
-            if (settings.systemPrompt) setSystemPrompt(settings.systemPrompt);
-            if (settings.userPrompt) setUserPrompt(settings.userPrompt);
-            if (settings.useBooksLibrary !== undefined) {
-              setUseBooksLibrary(settings.useBooksLibrary);
-            }
-          }
-        } catch (e) {
-          console.error('Error loading settings:', e);
-        }
-      };
       loadSettings();
     }
   }, [isOpen]);
@@ -171,19 +205,21 @@ function ObjectionHandlerSettings({ isOpen, onClose, onSave }) {
   };
 
   const handleReset = async () => {
-    // Удаление сохраненных настроек из API
     try {
+      // Удаляем user settings из API
       await deleteSetting('objection_handler');
-      console.log('Настройки сброшены и удалены из API');
+      console.log('User objection_handler settings deleted, reloading defaults');
+
+      // Перезагружаем настройки (будут загружены system prompts или defaults)
+      await loadSettings();
     } catch (e) {
-      console.error('Ошибка при удалении настроек из API:', e);
-      // Продолжаем работу даже если удаление не удалось
+      console.error('Error deleting objection_handler settings:', e);
+      // Даже если удаление не удалось, просто устанавливаем defaults локально
+      setSystemPrompt(DEFAULT_SYSTEM_PROMPT);
+      setUserPrompt(DEFAULT_USER_PROMPT);
+      setUseBooksLibrary(true);
     }
-    
-    // Сброс локального состояния на дефолтные значения
-    setSystemPrompt(DEFAULT_SYSTEM_PROMPT);
-    setUserPrompt(DEFAULT_USER_PROMPT);
-    setUseBooksLibrary(true);
+
     setErrors({});
   };
 

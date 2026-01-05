@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import './PostWriter.css';
-import { getSetting, saveSetting } from '../api/settings';
+import { getSetting, saveSetting, deleteSetting } from '../api/settings';
+import { getSystemPrompt } from '../api/admin';
 
 const DEFAULT_SYSTEM_PROMPT = `Ты копирайтер для Telegram. Пиши посты до 1024 символов.
 
@@ -107,34 +108,87 @@ function PostWriterSettings({ isOpen, onClose, onSave }) {
     }));
   };
 
-  // Загрузка настроек из API
+  // Загрузка настроек из API (вынесена из useEffect для использования в handleReset)
+  const loadSettings = async () => {
+    try {
+      // 1. Сначала пытаемся загрузить user settings (персональные настройки пользователя)
+      const userSettings = await getSetting('post_writer');
+
+      if (userSettings && userSettings.systemPrompt) {
+        // Если у пользователя есть свои настройки - используем их
+        if (userSettings.systemPrompt) setSystemPrompt(userSettings.systemPrompt);
+        if (userSettings.promptTemplate) setPromptTemplate(userSettings.promptTemplate);
+        if (userSettings.regeneratePrompt) setRegeneratePrompt(userSettings.regeneratePrompt);
+        if (userSettings.regenerateTemplate) setRegenerateTemplate(userSettings.regenerateTemplate);
+        if (userSettings.showLogs !== undefined) setShowLogs(userSettings.showLogs);
+        if (userSettings.useBooksLibrary !== undefined) setUseBooksLibrary(userSettings.useBooksLibrary);
+        if (userSettings.useKnowledgeGraph !== undefined) setUseKnowledgeGraph(userSettings.useKnowledgeGraph);
+        if (userSettings.availableModels) {
+          // Объединяем дефолтные модели с сохраненными
+          const defaultModelsMap = new Map(DEFAULT_MODELS.map(m => [m.value, m]));
+          const savedModels = userSettings.availableModels.map(m => ({
+            ...m,
+            isDefault: defaultModelsMap.has(m.value)
+          }));
+          setModels(savedModels);
+        }
+        return;
+      }
+
+      // 2. Если нет user settings, пытаемся загрузить system prompts (из админки)
+      try {
+        const systemPrompts = await getSystemPrompt('post_writer');
+        if (systemPrompts && systemPrompts.systemPrompt) {
+          if (systemPrompts.systemPrompt) setSystemPrompt(systemPrompts.systemPrompt);
+          if (systemPrompts.promptTemplate) setPromptTemplate(systemPrompts.promptTemplate);
+          if (systemPrompts.regeneratePrompt) setRegeneratePrompt(systemPrompts.regeneratePrompt);
+          if (systemPrompts.regenerateTemplate) setRegenerateTemplate(systemPrompts.regenerateTemplate);
+          if (systemPrompts.showLogs !== undefined) setShowLogs(systemPrompts.showLogs);
+          if (systemPrompts.useBooksLibrary !== undefined) setUseBooksLibrary(systemPrompts.useBooksLibrary);
+          if (systemPrompts.useKnowledgeGraph !== undefined) setUseKnowledgeGraph(systemPrompts.useKnowledgeGraph);
+          if (systemPrompts.availableModels) {
+            const defaultModelsMap = new Map(DEFAULT_MODELS.map(m => [m.value, m]));
+            const savedModels = systemPrompts.availableModels.map(m => ({
+              ...m,
+              isDefault: defaultModelsMap.has(m.value)
+            }));
+            setModels(savedModels);
+          }
+          return;
+        }
+      } catch (e) {
+        // Если админских настроек нет (404) или нет доступа (403) - это нормально
+        // Просто используем hardcoded defaults
+        console.log('System prompts not found, using defaults');
+      }
+
+      // 3. Если нет ни user settings, ни system prompts - используем hardcoded defaults
+      setSystemPrompt(DEFAULT_SYSTEM_PROMPT);
+      setPromptTemplate(DEFAULT_PROMPT_TEMPLATE);
+      setRegeneratePrompt(DEFAULT_REGENERATE_PROMPT);
+      setRegenerateTemplate(DEFAULT_REGENERATE_TEMPLATE);
+      setShowLogs(true);
+      setUseBooksLibrary(true);
+      setUseKnowledgeGraph(true);
+      setModels(DEFAULT_MODELS);
+
+    } catch (e) {
+      console.error('Error loading post writer settings:', e);
+      // В случае ошибки используем defaults
+      setSystemPrompt(DEFAULT_SYSTEM_PROMPT);
+      setPromptTemplate(DEFAULT_PROMPT_TEMPLATE);
+      setRegeneratePrompt(DEFAULT_REGENERATE_PROMPT);
+      setRegenerateTemplate(DEFAULT_REGENERATE_TEMPLATE);
+      setShowLogs(true);
+      setUseBooksLibrary(true);
+      setUseKnowledgeGraph(true);
+      setModels(DEFAULT_MODELS);
+    }
+  };
+
+  // Загрузка настроек при открытии
   useEffect(() => {
     if (isOpen) {
-      const loadSettings = async () => {
-        try {
-          const settings = await getSetting('post_writer');
-          if (settings) {
-            if (settings.systemPrompt) setSystemPrompt(settings.systemPrompt);
-            if (settings.promptTemplate) setPromptTemplate(settings.promptTemplate);
-            if (settings.regeneratePrompt) setRegeneratePrompt(settings.regeneratePrompt);
-            if (settings.regenerateTemplate) setRegenerateTemplate(settings.regenerateTemplate);
-            if (settings.showLogs !== undefined) setShowLogs(settings.showLogs);
-            if (settings.useBooksLibrary !== undefined) setUseBooksLibrary(settings.useBooksLibrary);
-            if (settings.useKnowledgeGraph !== undefined) setUseKnowledgeGraph(settings.useKnowledgeGraph);
-            if (settings.availableModels) {
-              // Объединяем дефолтные модели с сохраненными
-              const defaultModelsMap = new Map(DEFAULT_MODELS.map(m => [m.value, m]));
-              const savedModels = settings.availableModels.map(m => ({
-                ...m,
-                isDefault: defaultModelsMap.has(m.value)
-              }));
-              setModels(savedModels);
-            }
-          }
-        } catch (e) {
-          console.error('Error loading settings:', e);
-        }
-      };
       loadSettings();
     }
   }, [isOpen]);
@@ -189,15 +243,27 @@ function PostWriterSettings({ isOpen, onClose, onSave }) {
     }
   };
 
-  const handleReset = () => {
-    setSystemPrompt(DEFAULT_SYSTEM_PROMPT);
-    setPromptTemplate(DEFAULT_PROMPT_TEMPLATE);
-    setRegeneratePrompt(DEFAULT_REGENERATE_PROMPT);
-    setRegenerateTemplate(DEFAULT_REGENERATE_TEMPLATE);
-    setShowLogs(true);
-    setUseBooksLibrary(true);
-    setUseKnowledgeGraph(true);
-    setModels(DEFAULT_MODELS);
+  const handleReset = async () => {
+    try {
+      // Удаляем user settings из API
+      await deleteSetting('post_writer');
+      console.log('User post_writer settings deleted, reloading defaults');
+
+      // Перезагружаем настройки (будут загружены system prompts или defaults)
+      await loadSettings();
+    } catch (e) {
+      console.error('Error deleting post_writer settings:', e);
+      // Даже если удаление не удалось, просто устанавливаем defaults локально
+      setSystemPrompt(DEFAULT_SYSTEM_PROMPT);
+      setPromptTemplate(DEFAULT_PROMPT_TEMPLATE);
+      setRegeneratePrompt(DEFAULT_REGENERATE_PROMPT);
+      setRegenerateTemplate(DEFAULT_REGENERATE_TEMPLATE);
+      setShowLogs(true);
+      setUseBooksLibrary(true);
+      setUseKnowledgeGraph(true);
+      setModels(DEFAULT_MODELS);
+    }
+
     setErrors({});
   };
 
