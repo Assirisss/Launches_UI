@@ -5,7 +5,7 @@ import TelegramPreview from './TelegramPreview';
 import './ObjectionHandler.css';
 import { getSetting } from '../api/settings';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+const API_BASE_URL = import.meta.env.VITE_API_URL || '';
 
 function ObjectionHandler() {
   const [objection, setObjection] = useState('');

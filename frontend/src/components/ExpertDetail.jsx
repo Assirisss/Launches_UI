@@ -5,7 +5,7 @@ import TelegramPreview from './TelegramPreview';
 import OfferSettings from './OfferSettings';
 import './ExpertDetail.css';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+const API_BASE_URL = import.meta.env.VITE_API_URL || '';
 
 // Editable Field Component
 function EditableField({ 

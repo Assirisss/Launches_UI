@@ -3,7 +3,7 @@ import axios from 'axios';
 import TelegramPreview from './TelegramPreview';
 import './OfferCollection.css';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+const API_BASE_URL = import.meta.env.VITE_API_URL || '';
 
 function OfferCollection() {
   const [offers, setOffers] = useState([]);

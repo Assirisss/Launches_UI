@@ -3,8 +3,8 @@ import axios from 'axios';
 import TranscriptionProgress from './TranscriptionProgress';
 import './UnifiedTranscriber.css';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
-const WS_BASE_URL = import.meta.env.VITE_WS_URL || 'ws://localhost:8000';
+const API_BASE_URL = import.meta.env.VITE_API_URL || '';
+const WS_BASE_URL = import.meta.env.VITE_WS_URL || `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}`;
 
 const UnifiedTranscriber = () => {
   // State
