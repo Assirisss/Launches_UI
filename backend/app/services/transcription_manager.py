@@ -57,14 +57,26 @@ class TranscriptionManager:
 
     async def add_websocket(self, task_id: str, websocket: WebSocket) -> bool:
         """Добавить WebSocket к задаче."""
-        if task_id not in self.tasks:
-            logger.warning(f"Task {task_id} not found")
-            return False
-
-        async with self._lock:
-            self.tasks[task_id].websockets.add(websocket)
-            logger.info(f"WebSocket connected to task {task_id}")
-            return True
+        # Проверяем существование задачи с небольшой задержкой для race condition
+        max_retries = 3
+        retry_delay = 0.1
+        
+        for attempt in range(max_retries):
+            if task_id in self.tasks:
+                async with self._lock:
+                    if task_id in self.tasks:  # Двойная проверка под блокировкой
+                        self.tasks[task_id].websockets.add(websocket)
+                        logger.info(f"WebSocket connected to task {task_id} (attempt {attempt + 1})")
+                        return True
+            
+            if attempt < max_retries - 1:
+                logger.debug(f"Task {task_id} not found, retrying in {retry_delay}s (attempt {attempt + 1}/{max_retries})")
+                await asyncio.sleep(retry_delay)
+        
+        # Логируем все доступные задачи для отладки
+        available_tasks = list(self.tasks.keys())
+        logger.warning(f"Task {task_id} not found after {max_retries} attempts. Available tasks: {available_tasks}")
+        return False
 
     async def remove_websocket(self, task_id: str, websocket: WebSocket):
         """Удалить WebSocket из задачи."""

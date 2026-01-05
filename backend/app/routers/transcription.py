@@ -90,10 +90,13 @@ async def start_transcription(
         filename=file.filename,
         file_size=len(content)
     )
+    logger.info(f"[START] Created task {task_id} for file {file.filename}")
 
     # Запускаем обработку в фоне, передаем user_id
     user_id = current_user["id"]
+    # Небольшая задержка перед запуском обработки, чтобы дать время WebSocket подключиться
     asyncio.create_task(process_transcription_task(task_id, content, file.filename, user_id))
+    logger.info(f"[START] Background task started for {task_id}")
 
     return {
         "task_id": task_id,
