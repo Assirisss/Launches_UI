@@ -20,6 +20,7 @@ from pypdf import PdfReader
 
 from backend.app.models.document import SearchResult
 from backend.app.services import ChunkingService, EmbeddingService, QdrantService
+from backend.app.services.embedding_service import get_user_embedding_api_key
 from backend.app.core.dependencies import get_current_user
 
 router = APIRouter(prefix="/books", tags=["Books"])
@@ -39,8 +40,10 @@ def get_chunking_service() -> ChunkingService:
     return chunking_service
 
 
-def get_embedding_service() -> EmbeddingService:
-    """Get or create embedding service"""
+def get_embedding_service(api_key: str = None) -> EmbeddingService:
+    """Get embedding service with optional API key"""
+    if api_key:
+        return EmbeddingService(api_key=api_key)
     global embedding_service
     if embedding_service is None:
         embedding_service = EmbeddingService()
@@ -144,9 +147,12 @@ async def upload_book(
         book_id = str(uuid.uuid4())
         user_id = current_user["id"]
 
+        # Get API key from user settings
+        api_key = await get_user_embedding_api_key(user_id)
+
         # Get services
         chunking = get_chunking_service()
-        embedding = get_embedding_service()
+        embedding = get_embedding_service(api_key=api_key)
         qdrant = get_qdrant_service()
 
         # Split into chunks
@@ -250,8 +256,11 @@ async def search_books(
     try:
         user_id = current_user["id"]
 
+        # Get API key from user settings
+        api_key = await get_user_embedding_api_key(user_id)
+
         # Get services
-        embedding = get_embedding_service()
+        embedding = get_embedding_service(api_key=api_key)
         qdrant = get_qdrant_service()
 
         # Generate embedding for query

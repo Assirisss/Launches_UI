@@ -1,9 +1,34 @@
 """Service for generating embeddings using Polza.AI"""
 
 import os
+import logging
 import httpx
 from typing import List, Optional
 from tenacity import retry, stop_after_attempt, wait_exponential
+
+logger = logging.getLogger(__name__)
+
+
+async def get_user_embedding_api_key(user_id: str) -> Optional[str]:
+    """
+    Get user's Polza API key from settings for embeddings.
+
+    Args:
+        user_id: User ID to get the key for
+
+    Returns:
+        API key string or None if not set
+    """
+    from backend.app.services.user_settings_service import get_user_setting
+
+    try:
+        settings = await get_user_setting(user_id, "polza_api_key")
+        if settings and settings.get("api_key"):
+            return settings["api_key"]
+    except Exception as e:
+        logger.error(f"Error getting user API key for embeddings: {e}")
+
+    return None
 
 
 class EmbeddingService:
