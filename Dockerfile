@@ -58,6 +58,8 @@ USER appuser
 EXPOSE 8000
 
 # Run the application
-# Production mode: with workers for parallel request handling
-CMD ["poetry", "run", "uvicorn", "backend.app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2"]
+# Note: Using 1 worker to avoid issues with in-memory task storage (TranscriptionManager)
+# For WebSocket connections and task tracking, single worker is required
+# If you need multiple workers, consider using Redis for task storage
+CMD ["poetry", "run", "uvicorn", "backend.app.main:app", "--host", "0.0.0.0", "--port", "8000"]
 
