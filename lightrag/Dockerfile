@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
-# Frontend build stage
-FROM oven/bun:1 AS frontend-builder
+# Frontend build stage - using node instead of bun for better Linux compatibility
+FROM node:20-alpine AS frontend-builder
 
 WORKDIR /app
 
@@ -9,11 +9,10 @@ WORKDIR /app
 COPY lightrag_webui/ ./lightrag_webui/
 
 # Build frontend assets for inclusion in the API package
-RUN --mount=type=cache,target=/root/.bun/install/cache \
-    mkdir -p /app/lightrag/api/webui \
+RUN mkdir -p /app/lightrag/api/webui \
     && cd lightrag_webui \
-    && bun install --frozen-lockfile \
-    && bun run build
+    && npm install \
+    && npm run build-no-bun
 
 # Python build stage - using uv for faster package installation
 FROM ghcr.io/astral-sh/uv:python3.12-bookworm-slim AS builder
