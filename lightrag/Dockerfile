@@ -10,7 +10,8 @@ COPY lightrag_webui/ ./lightrag_webui/
 
 # Build frontend assets for inclusion in the API package
 RUN --mount=type=cache,target=/root/.bun/install/cache \
-    cd lightrag_webui \
+    mkdir -p /app/lightrag/api/webui \
+    && cd lightrag_webui \
     && bun install --frozen-lockfile \
     && bun run build
 
