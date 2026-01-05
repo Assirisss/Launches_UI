@@ -9,6 +9,8 @@ WORKDIR /app
 COPY lightrag_webui/ ./lightrag_webui/
 
 # Build frontend assets for inclusion in the API package
+# Increase Node.js memory limit for large builds
+ENV NODE_OPTIONS="--max-old-space-size=1536"
 RUN mkdir -p /app/lightrag/api/webui \
     && cd lightrag_webui \
     && npm install \
