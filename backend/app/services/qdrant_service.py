@@ -97,16 +97,31 @@ class QdrantService:
 
             if name not in collection_names:
                 logger.info(f"Creating Qdrant collection '{name}' (vector_size={self.vector_size})")
-                client.create_collection(
-                    collection_name=name,
-                    vectors_config=VectorParams(size=self.vector_size, distance=Distance.COSINE),
-                )
-                logger.info(f"Collection '{name}' created successfully")
+                try:
+                    client.create_collection(
+                        collection_name=name,
+                        vectors_config=VectorParams(size=self.vector_size, distance=Distance.COSINE),
+                    )
+                    logger.info(f"Collection '{name}' created successfully")
+                except Exception as create_error:
+                    # Если коллекция уже существует (409 Conflict) - это нормально
+                    # Может произойти в случае race condition между проверкой и созданием
+                    error_str = str(create_error)
+                    if "already exists" in error_str.lower() or "409" in error_str or "Conflict" in error_str:
+                        logger.debug(f"Collection '{name}' already exists (created by another process)")
+                    else:
+                        # Другие ошибки пробрасываем дальше
+                        raise
             else:
                 logger.debug(f"Collection '{name}' already exists")
         except Exception as e:
-            logger.error(f"Error ensuring collection '{name}': {e}", exc_info=True)
-            raise
+            # Если это ошибка "уже существует" - это не критично
+            error_str = str(e)
+            if "already exists" in error_str.lower() or "409" in error_str or "Conflict" in error_str:
+                logger.debug(f"Collection '{name}' already exists (expected)")
+            else:
+                logger.error(f"Error ensuring collection '{name}': {e}", exc_info=True)
+                raise
 
     def insert_chunks(
         self,
