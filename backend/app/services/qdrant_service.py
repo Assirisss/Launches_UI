@@ -91,14 +91,22 @@ class QdrantService:
         name = collection_name or self.collection_name
         client = self._get_client()
 
-        collections = client.get_collections().collections
-        collection_names = [col.name for col in collections]
+        try:
+            collections = client.get_collections().collections
+            collection_names = [col.name for col in collections]
 
-        if name not in collection_names:
-            client.create_collection(
-                collection_name=name,
-                vectors_config=VectorParams(size=self.vector_size, distance=Distance.COSINE),
-            )
+            if name not in collection_names:
+                logger.info(f"Creating Qdrant collection '{name}' (vector_size={self.vector_size})")
+                client.create_collection(
+                    collection_name=name,
+                    vectors_config=VectorParams(size=self.vector_size, distance=Distance.COSINE),
+                )
+                logger.info(f"Collection '{name}' created successfully")
+            else:
+                logger.debug(f"Collection '{name}' already exists")
+        except Exception as e:
+            logger.error(f"Error ensuring collection '{name}': {e}", exc_info=True)
+            raise
 
     def insert_chunks(
         self,
@@ -426,3 +434,20 @@ class QdrantService:
             return True
         except Exception:
             return False
+
+    def init_default_collections(self) -> None:
+        """Initialize default Qdrant collections on application startup"""
+        default_collections = [
+            "books_posts",
+            "books_objections",
+            "books_offers",
+            "transcriptions"
+        ]
+        
+        logger.info("Initializing default Qdrant collections...")
+        for collection_name in default_collections:
+            try:
+                self.ensure_collection(collection_name)
+            except Exception as e:
+                logger.error(f"Failed to initialize collection '{collection_name}': {e}", exc_info=True)
+        logger.info("Default Qdrant collections initialization completed")
