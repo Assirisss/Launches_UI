@@ -121,8 +121,9 @@ async def list_transcriptions(
         Список транскрипций пользователя
     """
     try:
-        from main import qdrant
+        from backend.app.services.qdrant_service import QdrantService
 
+        qdrant = QdrantService(collection_name="transcriptions")
         user_id = current_user["id"]
         transcriptions = qdrant.get_transcriptions(
             limit=limit,

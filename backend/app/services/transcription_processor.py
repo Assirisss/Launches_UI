@@ -459,8 +459,9 @@ class TranscriptionProcessor:
         """Сохранить результат в Qdrant."""
         try:
             # Импортируем Qdrant сервис
-            from main import qdrant
+            from backend.app.services.qdrant_service import QdrantService
 
+            qdrant = QdrantService(collection_name="transcriptions")
             transcription_id = str(uuid.uuid4())
 
             qdrant.save_transcription(
@@ -473,6 +474,6 @@ class TranscriptionProcessor:
             logger.info(f"Saved to Qdrant with ID: {transcription_id}")
             return transcription_id
         except Exception as e:
-            logger.error(f"Failed to save to Qdrant: {e}")
+            logger.error(f"Failed to save to Qdrant: {e}", exc_info=True)
             # Не критичная ошибка - продолжаем
             return None
