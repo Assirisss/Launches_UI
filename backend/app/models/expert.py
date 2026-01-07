@@ -37,7 +37,7 @@ class ExpertUpdate(BaseModel):
 
 class ExpertResponse(BaseModel):
     """Model for expert response."""
-    
+
     id: str = Field(..., description="Expert unique identifier")
     name: str = Field(..., description="Expert name")
     description: Optional[str] = Field(None, description="Expert description")
@@ -46,8 +46,27 @@ class ExpertResponse(BaseModel):
     niche: Optional[str] = Field(None, description="Expert niche")
     priority: Optional[Priority] = Field(None, description="Expert priority: Низкий, Средний, Высокий")
     telegram_posts: Optional[str] = Field(None, description="Parsed Telegram posts in JSON format")
+    # Analysis fields
+    analysis_profile: Optional[str] = Field(None, description="Expert profile analysis")
+    analysis_products: Optional[str] = Field(None, description="Expert products analysis")
+    analysis_strengths: Optional[str] = Field(None, description="Expert strengths analysis")
+    analysis_style: Optional[str] = Field(None, description="Expert style analysis")
+    analysis_context: Optional[str] = Field(None, description="Expert context analysis")
+    analyzed_at: Optional[datetime] = Field(None, description="Last analysis timestamp")
+    # Offer fields
+    last_offer_text: Optional[str] = Field(None, description="Last generated offer text")
+    last_offer_topic: Optional[str] = Field(None, description="Last offer topic")
+    last_offer_created_at: Optional[datetime] = Field(None, description="Last offer creation timestamp")
+    # System fields
     created_at: datetime = Field(..., description="Creation timestamp")
     updated_at: datetime = Field(..., description="Last update timestamp")
-    
+
     class Config:
         from_attributes = True
+
+
+class OfferSaveRequest(BaseModel):
+    """Model for saving manual offer."""
+
+    offer_text: str = Field(..., min_length=1, description="Offer text")
+    topic: str = Field(..., min_length=1, max_length=500, description="Offer topic")

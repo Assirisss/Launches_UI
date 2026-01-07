@@ -100,6 +100,44 @@ async def init_database():
                                    WHERE table_name='experts' AND column_name='user_id') THEN
                         ALTER TABLE experts ADD COLUMN user_id VARCHAR(255);
                     END IF;
+                    -- Новые поля для анализа эксперта
+                    IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                                   WHERE table_name='experts' AND column_name='analysis_profile') THEN
+                        ALTER TABLE experts ADD COLUMN analysis_profile TEXT;
+                    END IF;
+                    IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                                   WHERE table_name='experts' AND column_name='analysis_products') THEN
+                        ALTER TABLE experts ADD COLUMN analysis_products TEXT;
+                    END IF;
+                    IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                                   WHERE table_name='experts' AND column_name='analysis_strengths') THEN
+                        ALTER TABLE experts ADD COLUMN analysis_strengths TEXT;
+                    END IF;
+                    IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                                   WHERE table_name='experts' AND column_name='analysis_style') THEN
+                        ALTER TABLE experts ADD COLUMN analysis_style TEXT;
+                    END IF;
+                    IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                                   WHERE table_name='experts' AND column_name='analysis_context') THEN
+                        ALTER TABLE experts ADD COLUMN analysis_context TEXT;
+                    END IF;
+                    IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                                   WHERE table_name='experts' AND column_name='analyzed_at') THEN
+                        ALTER TABLE experts ADD COLUMN analyzed_at TIMESTAMP;
+                    END IF;
+                    -- Новые поля для оффера
+                    IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                                   WHERE table_name='experts' AND column_name='last_offer_text') THEN
+                        ALTER TABLE experts ADD COLUMN last_offer_text TEXT;
+                    END IF;
+                    IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                                   WHERE table_name='experts' AND column_name='last_offer_topic') THEN
+                        ALTER TABLE experts ADD COLUMN last_offer_topic VARCHAR(500);
+                    END IF;
+                    IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                                   WHERE table_name='experts' AND column_name='last_offer_created_at') THEN
+                        ALTER TABLE experts ADD COLUMN last_offer_created_at TIMESTAMP;
+                    END IF;
                 END $$;
             """)
 
@@ -146,7 +184,11 @@ async def create_expert(
 
             # Fetch the created expert
             row = await conn.fetchrow(
-                "SELECT id, name, description, telegram, youtube, niche, priority, telegram_posts, user_id, created_at, updated_at FROM experts WHERE id = $1",
+                """SELECT id, name, description, telegram, youtube, niche, priority, telegram_posts,
+                          analysis_profile, analysis_products, analysis_strengths, analysis_style, analysis_context, analyzed_at,
+                          last_offer_text, last_offer_topic, last_offer_created_at,
+                          user_id, created_at, updated_at
+                   FROM experts WHERE id = $1""",
                 expert_id
             )
             if row:
@@ -159,6 +201,18 @@ async def create_expert(
                     "niche": row["niche"],
                     "priority": row["priority"],
                     "telegram_posts": row["telegram_posts"],
+                    # Поля анализа эксперта
+                    "analysis_profile": row["analysis_profile"],
+                    "analysis_products": row["analysis_products"],
+                    "analysis_strengths": row["analysis_strengths"],
+                    "analysis_style": row["analysis_style"],
+                    "analysis_context": row["analysis_context"],
+                    "analyzed_at": row["analyzed_at"],
+                    # Поля оффера
+                    "last_offer_text": row["last_offer_text"],
+                    "last_offer_topic": row["last_offer_topic"],
+                    "last_offer_created_at": row["last_offer_created_at"],
+                    # Системные поля
                     "user_id": row["user_id"],
                     "created_at": row["created_at"],
                     "updated_at": row["updated_at"],
@@ -175,7 +229,11 @@ async def get_expert(expert_id: str, user_id: str) -> Optional[dict]:
         pool = await get_pool()
         async with pool.acquire() as conn:
             row = await conn.fetchrow(
-                "SELECT id, name, description, telegram, youtube, niche, priority, telegram_posts, user_id, created_at, updated_at FROM experts WHERE id = $1 AND user_id = $2",
+                """SELECT id, name, description, telegram, youtube, niche, priority, telegram_posts,
+                          analysis_profile, analysis_products, analysis_strengths, analysis_style, analysis_context, analyzed_at,
+                          last_offer_text, last_offer_topic, last_offer_created_at,
+                          user_id, created_at, updated_at
+                   FROM experts WHERE id = $1 AND user_id = $2""",
                 expert_id, user_id
             )
             if row:
@@ -188,6 +246,18 @@ async def get_expert(expert_id: str, user_id: str) -> Optional[dict]:
                     "niche": row["niche"],
                     "priority": row["priority"],
                     "telegram_posts": row["telegram_posts"],
+                    # Поля анализа эксперта
+                    "analysis_profile": row["analysis_profile"],
+                    "analysis_products": row["analysis_products"],
+                    "analysis_strengths": row["analysis_strengths"],
+                    "analysis_style": row["analysis_style"],
+                    "analysis_context": row["analysis_context"],
+                    "analyzed_at": row["analyzed_at"],
+                    # Поля оффера
+                    "last_offer_text": row["last_offer_text"],
+                    "last_offer_topic": row["last_offer_topic"],
+                    "last_offer_created_at": row["last_offer_created_at"],
+                    # Системные поля
                     "user_id": row["user_id"],
                     "created_at": row["created_at"],
                     "updated_at": row["updated_at"],
@@ -204,7 +274,11 @@ async def list_experts(user_id: str) -> List[dict]:
         pool = await get_pool()
         async with pool.acquire() as conn:
             rows = await conn.fetch(
-                "SELECT id, name, description, telegram, youtube, niche, priority, telegram_posts, user_id, created_at, updated_at FROM experts WHERE user_id = $1 ORDER BY created_at DESC",
+                """SELECT id, name, description, telegram, youtube, niche, priority, telegram_posts,
+                          analysis_profile, analysis_products, analysis_strengths, analysis_style, analysis_context, analyzed_at,
+                          last_offer_text, last_offer_topic, last_offer_created_at,
+                          user_id, created_at, updated_at
+                   FROM experts WHERE user_id = $1 ORDER BY created_at DESC""",
                 user_id
             )
             return [
@@ -355,5 +429,84 @@ async def update_expert_telegram_posts(expert_id: str, user_id: str, posts: List
             return await get_expert(expert_id, user_id)
     except Exception as e:
         logger.error(f"Error updating expert telegram posts: {e}")
+        raise
+
+
+async def update_expert_analysis(
+    expert_id: str,
+    user_id: str,
+    analysis_data: Dict[str, str]
+) -> Optional[dict]:
+    """Сохранить результат анализа эксперта."""
+    now = datetime.utcnow()
+
+    try:
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            # Update analysis fields and analyzed_at
+            await conn.execute(
+                """
+                UPDATE experts
+                SET analysis_profile = $1,
+                    analysis_products = $2,
+                    analysis_strengths = $3,
+                    analysis_style = $4,
+                    analysis_context = $5,
+                    analyzed_at = $6,
+                    updated_at = $7
+                WHERE id = $8 AND user_id = $9
+                """,
+                analysis_data.get("profile"),
+                analysis_data.get("products"),
+                analysis_data.get("strengths"),
+                analysis_data.get("style"),
+                analysis_data.get("context"),
+                now,
+                now,
+                expert_id,
+                user_id
+            )
+
+            # Return updated expert
+            return await get_expert(expert_id, user_id)
+    except Exception as e:
+        logger.error(f"Error updating expert analysis: {e}")
+        raise
+
+
+async def update_expert_offer(
+    expert_id: str,
+    user_id: str,
+    offer_text: str,
+    topic: str
+) -> Optional[dict]:
+    """Сохранить последний оффер эксперта."""
+    now = datetime.utcnow()
+
+    try:
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            # Update offer fields and last_offer_created_at
+            await conn.execute(
+                """
+                UPDATE experts
+                SET last_offer_text = $1,
+                    last_offer_topic = $2,
+                    last_offer_created_at = $3,
+                    updated_at = $4
+                WHERE id = $5 AND user_id = $6
+                """,
+                offer_text,
+                topic,
+                now,
+                now,
+                expert_id,
+                user_id
+            )
+
+            # Return updated expert
+            return await get_expert(expert_id, user_id)
+    except Exception as e:
+        logger.error(f"Error updating expert offer: {e}")
         raise
 

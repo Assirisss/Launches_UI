@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException, status, Depends
 
 # Handle imports - support both direct import and package import
 try:
-    from backend.app.models.expert import ExpertCreate, ExpertUpdate, ExpertResponse
+    from backend.app.models.expert import ExpertCreate, ExpertUpdate, ExpertResponse, OfferSaveRequest
     from backend.app.services.expert_service import (
         create_expert,
         get_expert,
@@ -16,6 +16,8 @@ try:
         update_expert,
         delete_expert,
         update_expert_telegram_posts,
+        update_expert_analysis,
+        update_expert_offer,
     )
     from backend.app.core.dependencies import get_current_user
 except ImportError:
@@ -23,7 +25,7 @@ except ImportError:
     backend_path = Path(__file__).parent.parent.parent
     if str(backend_path) not in sys.path:
         sys.path.insert(0, str(backend_path))
-    from app.models.expert import ExpertCreate, ExpertUpdate, ExpertResponse
+    from app.models.expert import ExpertCreate, ExpertUpdate, ExpertResponse, OfferSaveRequest
     from app.services.expert_service import (
         create_expert,
         get_expert,
@@ -31,6 +33,8 @@ except ImportError:
         update_expert,
         delete_expert,
         update_expert_telegram_posts,
+        update_expert_analysis,
+        update_expert_offer,
     )
     from app.core.dependencies import get_current_user
 
@@ -659,13 +663,25 @@ async def analyze_expert(expert_id: str, current_user: dict = Depends(get_curren
             else:
                 profile = analysis_text
 
-        return {
-            "expert_id": expert_id,
+        # Prepare analysis data
+        analysis_data = {
             "profile": profile or "Информация не найдена",
             "products": products or "Информация не найдена",
             "strengths": strengths or "Информация не найдена",
             "style": style or "Информация не найдена",
             "context": context or "Информация не найдена"
+        }
+
+        # Save analysis to database
+        await update_expert_analysis(
+            expert_id=expert_id,
+            user_id=current_user["id"],
+            analysis_data=analysis_data
+        )
+
+        return {
+            "expert_id": expert_id,
+            **analysis_data
         }
     
     except HTTPException:
@@ -925,7 +941,15 @@ async def generate_offer(expert_id: str, request_data: dict, current_user: dict 
         
         # Clean up the response (remove any extra formatting)
         offer_text = offer_text.strip()
-        
+
+        # Save offer to database
+        await update_expert_offer(
+            expert_id=expert_id,
+            user_id=current_user["id"],
+            offer_text=offer_text,
+            topic=topic
+        )
+
         return {
             "expert_id": expert_id,
             "offer": offer_text
@@ -938,4 +962,37 @@ async def generate_offer(expert_id: str, request_data: dict, current_user: dict 
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to generate offer: {str(e)}"
+        )
+
+
+@router.post("/{expert_id}/save-offer", response_model=dict)
+async def save_manual_offer(
+    expert_id: str,
+    request: OfferSaveRequest,
+    current_user: dict = Depends(get_current_user)
+):
+    """Сохранить ручной оффер для эксперта."""
+    try:
+        # Проверить существование эксперта
+        expert = await get_expert(expert_id, current_user["id"])
+        if not expert:
+            raise HTTPException(status_code=404, detail="Expert not found")
+
+        # Сохранить оффер
+        await update_expert_offer(
+            expert_id=expert_id,
+            user_id=current_user["id"],
+            offer_text=request.offer_text,
+            topic=request.topic
+        )
+
+        return {"message": "Offer saved successfully"}
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error saving manual offer: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to save offer: {str(e)}"
         )
