@@ -35,6 +35,7 @@ from backend.app.services.offer_service import init_offers_table
 from backend.app.services.user_settings_service import init_db as init_settings_db
 from backend.app.services.material_service import init_materials_table
 from backend.app.services.system_prompts_service import init_db as init_system_prompts_db
+from backend.app.services.qdrant_service import QdrantService
 
 
 @asynccontextmanager
@@ -56,6 +57,14 @@ async def lifespan(app: FastAPI):
     await init_materials_table()
     # Initialize system prompts table (admin defaults)
     await init_system_prompts_db()
+    # Initialize Qdrant collections (books_posts, books_objections, books_offers, transcriptions)
+    try:
+        qdrant_service = QdrantService()
+        qdrant_service.init_default_collections()
+        logger.info("Qdrant collections initialized successfully")
+    except Exception as e:
+        logger.error(f"Failed to initialize Qdrant collections: {e}", exc_info=True)
+        # Don't fail startup if Qdrant is unavailable, but log the error
     yield
     # Shutdown
     print("Shutting down Launches UI API...")

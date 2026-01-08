@@ -63,7 +63,14 @@ def get_telegram_client() -> TelegramClient:
         except ValueError:
             raise ValueError(f"TELEGRAM_API_ID must be a valid integer, got: {api_id}")
         
-        _client = TelegramClient(session_name, api_id_int, api_hash)
+        # Убеждаемся, что путь к сессии правильный
+        # В Docker сессии хранятся в /app/telegram_sessions
+        session_dir = os.getenv("TELEGRAM_SESSIONS_DIR", "/app/telegram_sessions")
+        os.makedirs(session_dir, exist_ok=True)
+        session_path = os.path.join(session_dir, session_name)
+        
+        logger.info(f"Initializing Telegram client with session: {session_path}")
+        _client = TelegramClient(session_path, api_id_int, api_hash)
         logger.info("Telegram client initialized")
     
     return _client
@@ -161,13 +168,27 @@ async def parse_telegram_channel(telegram_url: str, days: int = 30, max_posts: i
         try:
             await client.connect()
             if not await client.is_user_authorized():
+                logger.error("Telegram client is not authorized")
                 raise ValueError(
                     "Telegram client is not authorized. "
-                    "Please run the authentication script first or set up the session file."
+                    "Please run the authentication script first or set up the session file. "
+                    "Run: python scripts/telegram_auth.py"
                 )
+        except ValueError:
+            # Пробрасываем ValueError как есть
+            raise
         except Exception as e:
-            logger.error(f"Failed to connect to Telegram: {e}")
-            raise ValueError(f"Failed to connect to Telegram: {str(e)}")
+            error_msg = str(e)
+            logger.error(f"Failed to connect to Telegram: {error_msg}")
+            
+            # Улучшенная обработка ошибки "The key is not registered"
+            if "key is not registered" in error_msg.lower() or "not registered" in error_msg.lower():
+                raise ValueError(
+                    "Telegram session is not authorized or invalid. "
+                    "Please run the authentication script: python scripts/telegram_auth.py"
+                )
+            
+            raise ValueError(f"Failed to connect to Telegram: {error_msg}")
     
     # Calculate date threshold
     date_threshold = datetime.utcnow() - timedelta(days=days)

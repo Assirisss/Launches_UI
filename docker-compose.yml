@@ -31,8 +31,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    ports:
-      - "${LAUNCHES_UI_PORT:-8000}:8000"
+    expose:
+      - "8000"
     volumes:
       # НЕ монтируем .:/app в production - это перезапишет собранный frontend!
       # Монтируем только необходимые директории с данными
@@ -50,7 +50,7 @@ services:
       - POSTGRES_DB=${POSTGRES_DB:-launches_db}
       - TELEGRAM_API_ID=${TELEGRAM_API_ID:-}
       - TELEGRAM_API_HASH=${TELEGRAM_API_HASH:-}
-      - TELEGRAM_SESSION_NAME=${TELEGRAM_SESSION_NAME:-telegram_session}
+      - TELEGRAM_SESSION_NAME=${TELEGRAM_SESSION_NAME:-Test}
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
       interval: 30s
@@ -112,6 +112,33 @@ services:
     networks:
       - launches-network
 
+  nginx:
+    image: nginx:alpine
+    container_name: nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+      - certbot-webroot:/var/www/certbot:ro
+    depends_on:
+      - launches-ui
+    networks:
+      - launches-network
+    restart: unless-stopped
+
+  certbot:
+    image: certbot/certbot:latest
+    container_name: certbot
+    volumes:
+      - /etc/letsencrypt:/etc/letsencrypt
+      - certbot-webroot:/var/www/certbot
+    entrypoint: "/bin/sh -c 'trap exit TERM; while :; do certbot renew; sleep 12h & wait $${!}; done;'"
+    networks:
+      - launches-network
+
+
 networks:
   launches-network:
     driver: bridge
@@ -122,4 +149,6 @@ volumes:
   lightrag-inputs:
     driver: local
   postgres_data:
+    driver: local
+  certbot-webroot:    # ← Добавь эту строку
     driver: local

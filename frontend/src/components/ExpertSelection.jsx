@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import './ExpertSelection.css';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+const API_BASE_URL = import.meta.env.VITE_API_URL || '';
 
 function ExpertSelection() {
   const navigate = useNavigate();
@@ -12,14 +12,19 @@ function ExpertSelection() {
   const [error, setError] = useState(null);
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingExpert, setEditingExpert] = useState(null);
-  const [formData, setFormData] = useState({ 
-    name: '', 
-    description: '', 
-    telegram: '', 
-    youtube: '', 
-    niche: '', 
-    priority: '' 
+  const [formData, setFormData] = useState({
+    name: '',
+    description: '',
+    telegram: '',
+    youtube: '',
+    niche: '',
+    priority: ''
   });
+
+  // Sorting and filtering state
+  const [sortBy, setSortBy] = useState(null); // null (default), 'priority', 'priority-desc'
+  const [selectedNiches, setSelectedNiches] = useState([]);
+  const [showNicheFilter, setShowNicheFilter] = useState(false);
 
   // Load experts on component mount
   useEffect(() => {
@@ -149,11 +154,95 @@ function ExpertSelection() {
     navigate(`/expert-selection/${expertId}`);
   };
 
+  // Handle reset to default sorting
+  const handleResetSort = () => {
+    setSortBy(null);
+    setSelectedNiches([]);
+    setShowNicheFilter(false);
+  };
+
+  const handleNicheClick = () => {
+    // Toggle niche filter popup
+    setShowNicheFilter(!showNicheFilter);
+  };
+
+  const handlePriorityClick = () => {
+    // Cycle: null → priority (↓) → priority-desc (↑) → null
+    setShowNicheFilter(false);
+    if (sortBy === null) {
+      setSortBy('priority');
+    } else if (sortBy === 'priority') {
+      setSortBy('priority-desc');
+    } else {
+      setSortBy(null);
+    }
+  };
+
+  // Get unique niches from all experts
+  const getUniqueNiches = () => {
+    const niches = experts
+      .map(expert => expert.niche)
+      .filter(niche => niche && niche.trim() !== '');
+    return [...new Set(niches)].sort();
+  };
+
+  // Toggle niche selection
+  const toggleNiche = (niche) => {
+    setSelectedNiches(prev =>
+      prev.includes(niche)
+        ? prev.filter(n => n !== niche)
+        : [...prev, niche]
+    );
+  };
+
+  // Get filtered and sorted experts
+  const getFilteredAndSortedExperts = () => {
+    let result = [...experts];
+
+    // Apply niche filter
+    if (selectedNiches.length > 0) {
+      result = result.filter(expert =>
+        selectedNiches.includes(expert.niche)
+      );
+    }
+
+    // Apply sorting
+    if (sortBy === 'priority') {
+      // Ascending: Высокий → Средний → Низкий
+      const priorityOrder = { 'Высокий': 1, 'Средний': 2, 'Низкий': 3 };
+      result.sort((a, b) => {
+        const priorityA = priorityOrder[a.priority] || 999;
+        const priorityB = priorityOrder[b.priority] || 999;
+        return priorityA - priorityB;
+      });
+    } else if (sortBy === 'priority-desc') {
+      // Descending: Низкий → Средний → Высокий
+      const priorityOrder = { 'Высокий': 3, 'Средний': 2, 'Низкий': 1 };
+      result.sort((a, b) => {
+        const priorityA = priorityOrder[a.priority] || 0;
+        const priorityB = priorityOrder[b.priority] || 0;
+        return priorityA - priorityB;
+      });
+    }
+
+    return result;
+  };
+
+  const displayedExperts = getFilteredAndSortedExperts();
+
   return (
     <div className="expert-selection-container">
       <div className="expert-selection-header">
         <h2>👤 Подбор Эксперта</h2>
         <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+          <button
+            className="expert-reset-sort-button"
+            onClick={handleResetSort}
+            title="Сбросить сортировку и фильтры"
+            disabled={sortBy === null && selectedNiches.length === 0}
+          >
+            ↻
+          </button>
           <button
             className="expert-offers-library-button"
             onClick={() => navigate('/offers')}
@@ -161,7 +250,7 @@ function ExpertSelection() {
           >
             💼 Коллекция офферов
           </button>
-          <button 
+          <button
             className="expert-add-button"
             onClick={handleAddExpert}
           >
@@ -191,15 +280,30 @@ function ExpertSelection() {
             <table className="expert-table">
               <thead>
                 <tr>
-                  <th className="expert-table-header">Имя</th>
-                  <th className="expert-table-header">Ниша</th>
-                  <th className="expert-table-header">Приоритет</th>
+                  <th className="expert-table-header">
+                    Имя
+                  </th>
+                  <th
+                    className="expert-table-header expert-table-header-clickable"
+                    onClick={handleNicheClick}
+                    style={{ position: 'relative' }}
+                    title="Фильтровать по нише"
+                  >
+                    Ниша {selectedNiches.length > 0 && `(${selectedNiches.length})`}
+                  </th>
+                  <th
+                    className="expert-table-header expert-table-header-clickable"
+                    onClick={handlePriorityClick}
+                    title="Сортировать по приоритету (клик для переключения)"
+                  >
+                    Приоритет {sortBy === 'priority' ? '↓' : sortBy === 'priority-desc' ? '↑' : ''}
+                  </th>
                   <th className="expert-table-header">Описание</th>
                   <th className="expert-table-header expert-table-actions">Действия</th>
                 </tr>
               </thead>
               <tbody>
-                {experts.map((expert) => (
+                {displayedExperts.map((expert) => (
                   <tr 
                     key={expert.id} 
                     className="expert-table-row expert-table-row-clickable"
@@ -245,6 +349,52 @@ function ExpertSelection() {
           </div>
         )}
       </div>
+
+      {/* Niche Filter Popup */}
+      {showNicheFilter && (
+        <div className="expert-filter-overlay" onClick={() => setShowNicheFilter(false)}>
+          <div className="expert-filter-popup" onClick={(e) => e.stopPropagation()}>
+            <div className="expert-filter-header">
+              <h4>Фильтр по нише</h4>
+              <button className="expert-filter-close" onClick={() => setShowNicheFilter(false)}>×</button>
+            </div>
+            <div className="expert-filter-content">
+              {getUniqueNiches().length === 0 ? (
+                <p className="expert-filter-empty">Нет доступных ниш</p>
+              ) : (
+                <>
+                  <div className="expert-filter-actions">
+                    <button
+                      className="expert-filter-action-btn"
+                      onClick={() => setSelectedNiches(getUniqueNiches())}
+                    >
+                      Выбрать все
+                    </button>
+                    <button
+                      className="expert-filter-action-btn"
+                      onClick={() => setSelectedNiches([])}
+                    >
+                      Сбросить
+                    </button>
+                  </div>
+                  <div className="expert-filter-list">
+                    {getUniqueNiches().map(niche => (
+                      <label key={niche} className="expert-filter-checkbox-label">
+                        <input
+                          type="checkbox"
+                          checked={selectedNiches.includes(niche)}
+                          onChange={() => toggleNiche(niche)}
+                        />
+                        <span>{niche}</span>
+                      </label>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Add/Edit Modal */}
       {showAddModal && (

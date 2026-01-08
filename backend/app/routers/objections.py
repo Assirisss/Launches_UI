@@ -88,8 +88,12 @@ async def upload_objection_book_file(
             sys.path.insert(0, str(backend_path))
 
         from backend.app.services.chunking_service import ChunkingService
-        from backend.app.services.embedding_service import EmbeddingService
+        from backend.app.services.embedding_service import EmbeddingService, get_user_embedding_api_key
         from backend.app.services.qdrant_service import QdrantService
+
+        # Get API key from user settings
+        user_id = current_user["id"]
+        api_key = await get_user_embedding_api_key(user_id)
 
         # Read file content
         content = await file.read()
@@ -124,7 +128,7 @@ async def upload_objection_book_file(
 
         # Get services
         chunking = ChunkingService(chunk_size=1024, overlap=50)
-        embedding = EmbeddingService()
+        embedding = EmbeddingService(api_key=api_key)
         qdrant = QdrantService(collection_name="books_objections")
 
         # Split into chunks
@@ -262,7 +266,7 @@ async def process_objection(request: ObjectionRequest, current_user: dict = Depe
 
         if use_books_library:
             # Initialize services for library search
-            embedding_service = EmbeddingService()
+            embedding_service = EmbeddingService(api_key=user_api_key)
             qdrant_service = QdrantService(collection_name="books_objections")
 
             # Get embedding for the objection

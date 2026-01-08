@@ -15,6 +15,7 @@ import httpx
 
 from backend.app.services import LLMService, EmbeddingService, QdrantService
 from backend.app.services.llm_service import get_user_api_key
+from backend.app.services.embedding_service import get_user_embedding_api_key
 from backend.app.core.dependencies import get_current_user
 
 router = APIRouter(prefix="/posts", tags=["Posts"])
@@ -28,8 +29,10 @@ qdrant_service = None
 llm_service = None
 
 
-def get_embedding_service() -> EmbeddingService:
-    """Get or create embedding service"""
+def get_embedding_service(api_key: str = None) -> EmbeddingService:
+    """Get embedding service with optional API key"""
+    if api_key:
+        return EmbeddingService(api_key=api_key)
     global embedding_service
     if embedding_service is None:
         embedding_service = EmbeddingService()
@@ -130,7 +133,7 @@ async def generate_post(request: PostGenerateRequest, current_user: dict = Depen
         if use_books:
             add_log("Поиск техник написания постов в библиотеке книг...", "info")
             try:
-                embedding = get_embedding_service()
+                embedding = get_embedding_service(api_key=user_api_key)
                 qdrant = get_qdrant_service()
 
                 # Check if collection exists

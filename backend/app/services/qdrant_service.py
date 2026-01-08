@@ -91,14 +91,37 @@ class QdrantService:
         name = collection_name or self.collection_name
         client = self._get_client()
 
-        collections = client.get_collections().collections
-        collection_names = [col.name for col in collections]
+        try:
+            collections = client.get_collections().collections
+            collection_names = [col.name for col in collections]
 
-        if name not in collection_names:
-            client.create_collection(
-                collection_name=name,
-                vectors_config=VectorParams(size=self.vector_size, distance=Distance.COSINE),
-            )
+            if name not in collection_names:
+                logger.info(f"Creating Qdrant collection '{name}' (vector_size={self.vector_size})")
+                try:
+                    client.create_collection(
+                        collection_name=name,
+                        vectors_config=VectorParams(size=self.vector_size, distance=Distance.COSINE),
+                    )
+                    logger.info(f"Collection '{name}' created successfully")
+                except Exception as create_error:
+                    # Если коллекция уже существует (409 Conflict) - это нормально
+                    # Может произойти в случае race condition между проверкой и созданием
+                    error_str = str(create_error)
+                    if "already exists" in error_str.lower() or "409" in error_str or "Conflict" in error_str:
+                        logger.debug(f"Collection '{name}' already exists (created by another process)")
+                    else:
+                        # Другие ошибки пробрасываем дальше
+                        raise
+            else:
+                logger.debug(f"Collection '{name}' already exists")
+        except Exception as e:
+            # Если это ошибка "уже существует" - это не критично
+            error_str = str(e)
+            if "already exists" in error_str.lower() or "409" in error_str or "Conflict" in error_str:
+                logger.debug(f"Collection '{name}' already exists (expected)")
+            else:
+                logger.error(f"Error ensuring collection '{name}': {e}", exc_info=True)
+                raise
 
     def insert_chunks(
         self,
@@ -426,3 +449,20 @@ class QdrantService:
             return True
         except Exception:
             return False
+
+    def init_default_collections(self) -> None:
+        """Initialize default Qdrant collections on application startup"""
+        default_collections = [
+            "books_posts",
+            "books_objections",
+            "books_offers",
+            "transcriptions"
+        ]
+        
+        logger.info("Initializing default Qdrant collections...")
+        for collection_name in default_collections:
+            try:
+                self.ensure_collection(collection_name)
+            except Exception as e:
+                logger.error(f"Failed to initialize collection '{collection_name}': {e}", exc_info=True)
+        logger.info("Default Qdrant collections initialization completed")

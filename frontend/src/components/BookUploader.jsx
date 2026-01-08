@@ -2,7 +2,7 @@ import React, { useState, useCallback, useEffect } from 'react'
 import axios from 'axios'
 import './BookUploader.css'
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000'
+const API_BASE_URL = import.meta.env.VITE_API_URL || ''
 
 const UPLOAD_STAGES = {
   IDLE: 'idle',

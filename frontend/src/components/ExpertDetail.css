@@ -864,6 +864,48 @@
   cursor: not-allowed;
 }
 
+.analysis-status,
+.offer-status {
+  padding: 12px 16px;
+  background: #d4edda;
+  border: 1px solid #c3e6cb;
+  border-radius: 6px;
+  color: #155724;
+  font-size: 14px;
+  font-weight: 500;
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.expert-detail-offer-manual-controls {
+  display: flex;
+  justify-content: flex-start;
+  gap: 12px;
+  margin-bottom: 20px;
+  padding: 16px;
+  background: #2a2a2a;
+  border-radius: 8px;
+  border: 1px solid #3a3a3a;
+}
+
+.expert-detail-offer-save-btn {
+  padding: 12px 24px;
+  background: #28a745;
+  color: #ffffff;
+  border: none;
+  border-radius: 6px;
+  font-size: 16px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.expert-detail-offer-save-btn:hover {
+  background: #218838;
+}
+
 .expert-detail-offer-wrapper {
   display: grid;
   grid-template-columns: 1fr 1fr;

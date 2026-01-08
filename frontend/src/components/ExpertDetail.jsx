@@ -5,7 +5,7 @@ import TelegramPreview from './TelegramPreview';
 import OfferSettings from './OfferSettings';
 import './ExpertDetail.css';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+const API_BASE_URL = import.meta.env.VITE_API_URL || '';
 
 // Editable Field Component
 function EditableField({ 
@@ -319,6 +319,8 @@ function ExpertDetail() {
   const [generatingOffer, setGeneratingOffer] = useState(false);
   const [offerSettingsOpen, setOfferSettingsOpen] = useState(false);
   const [offerSettings, setOfferSettings] = useState(null);
+  const [analysisDate, setAnalysisDate] = useState(null);
+  const [offerDate, setOfferDate] = useState(null);
 
   useEffect(() => {
     loadExpert();
@@ -331,7 +333,28 @@ function ExpertDetail() {
     setError(null);
     try {
       const response = await axios.get(`${API_BASE_URL}/api/v1/experts/${expertId}`);
-      setExpert(response.data);
+      const expertData = response.data;
+      setExpert(expertData);
+
+      // Автоматически загружать сохраненный анализ
+      if (expertData.analysis_profile) {
+        setExpertAnalysis({
+          expert_id: expertData.id,
+          profile: expertData.analysis_profile,
+          products: expertData.analysis_products,
+          strengths: expertData.analysis_strengths,
+          style: expertData.analysis_style,
+          context: expertData.analysis_context
+        });
+        setAnalysisDate(expertData.analyzed_at);
+      }
+
+      // Автоматически загружать сохраненный оффер
+      if (expertData.last_offer_text) {
+        setOfferText(expertData.last_offer_text);
+        setOfferTopic(expertData.last_offer_topic || '');
+        setOfferDate(expertData.last_offer_created_at);
+      }
     } catch (err) {
       console.error('Error loading expert:', err);
       const errorMsg = err.response?.data?.detail || err.message || 'Ошибка загрузки эксперта';
@@ -532,22 +555,23 @@ function ExpertDetail() {
 
   const handleAnalyzeExpert = async () => {
     setAnalyzingExpert(true);
-    setExpertAnalysis(null);
-    
+
     try {
       // Check if posts exist
       const postsResponse = await axios.get(`${API_BASE_URL}/api/v1/experts/${expertId}/telegram-posts`);
       const { posts_count } = postsResponse.data;
-      
+
       if (posts_count === 0 || !postsResponse.data.posts || postsResponse.data.posts.length === 0) {
         alert('Сначала спарсите посты. Нажмите "Парсить посты за месяц" сначала.');
+        setAnalyzingExpert(false);
         return;
       }
-      
+
       // Call analyze endpoint
       const response = await axios.post(`${API_BASE_URL}/api/v1/experts/${expertId}/analyze`);
       setExpertAnalysis(response.data);
-      
+      setAnalysisDate(new Date().toISOString());
+
     } catch (err) {
       console.error('Error analyzing expert:', err);
       const errorMsg = err.response?.data?.detail || err.message || 'Ошибка анализа эксперта';
@@ -617,6 +641,9 @@ function ExpertDetail() {
       } else {
         throw new Error('Неожиданный формат ответа от сервера');
       }
+
+      // Установить дату
+      setOfferDate(new Date().toISOString());
     } catch (err) {
       console.error('Error generating offer:', err);
       let errorMessage = 'Неизвестная ошибка';
@@ -639,6 +666,29 @@ function ExpertDetail() {
       alert(`Ошибка: ${errorMessage}`);
     } finally {
       setGeneratingOffer(false);
+    }
+  };
+
+  const handleSaveManualOffer = async () => {
+    if (!offerText.trim()) {
+      alert('Оффер пустой');
+      return;
+    }
+
+    try {
+      await axios.post(
+        `${API_BASE_URL}/api/v1/experts/${expertId}/save-offer`,
+        {
+          offer_text: offerText,
+          topic: offerTopic || 'Ручной оффер'
+        }
+      );
+
+      setOfferDate(new Date().toISOString());
+      alert('Оффер сохранен!');
+    } catch (error) {
+      console.error('Error saving manual offer:', error);
+      alert('Ошибка сохранения оффера');
     }
   };
 
@@ -790,9 +840,17 @@ function ExpertDetail() {
                   disabled={analyzingExpert}
                   title="Анализ эксперта: общая информация, обучение, оффер"
                 >
-                  {analyzingExpert ? '⏳ Анализ...' : '🤖 Анализ эксперта'}
+                  {analyzingExpert
+                    ? '⏳ Анализ...'
+                    : (expertAnalysis ? '🔄 Обновить анализ' : '🤖 Анализ эксперта')
+                  }
                 </button>
               </div>
+              {expertAnalysis && analysisDate && (
+                <div className="analysis-status">
+                  ✅ Анализ выполнен {new Date(analysisDate).toLocaleString('ru-RU')}
+                </div>
+              )}
               {parseMessage && (
                 <div className={`expert-detail-parse-message expert-detail-parse-message-${parseMessage.type}`}>
                   {parseMessage.type === 'success' ? '✓' : '✕'} {parseMessage.text}
@@ -954,7 +1012,13 @@ function ExpertDetail() {
                     </button>
                   </div>
                 </div>
-                
+
+                {offerText && offerDate && (
+                  <div className="offer-status">
+                    💾 Оффер сохранен {new Date(offerDate).toLocaleString('ru-RU')}
+                  </div>
+                )}
+
                 {offerMode === 'ai' && (
                   <div className="expert-detail-offer-ai-controls">
                     {!expertAnalysis && (
@@ -981,7 +1045,18 @@ function ExpertDetail() {
                     </button>
                   </div>
                 )}
-                
+
+                {offerMode === 'manual' && offerText && (
+                  <div className="expert-detail-offer-manual-controls">
+                    <button
+                      className="expert-detail-offer-save-btn"
+                      onClick={handleSaveManualOffer}
+                    >
+                      💾 Сохранить оффер
+                    </button>
+                  </div>
+                )}
+
                 <div className="expert-detail-offer-wrapper">
                   <div className="expert-detail-offer-left">
                     <label htmlFor="offer-textarea">Текст оффера:</label>
