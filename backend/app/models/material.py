@@ -21,6 +21,7 @@ class MaterialResponse(BaseModel):
     mime_type: Optional[str] = Field(None, description="File MIME type")
     user_id: str = Field(..., description="User ID who owns this material")
     is_system: bool = Field(default=False, description="Whether this is a system-wide material")
+    folder_id: Optional[str] = Field(None, description="Folder ID for organization")
     created_at: datetime = Field(..., description="Creation timestamp")
     updated_at: datetime = Field(..., description="Last update timestamp")
 

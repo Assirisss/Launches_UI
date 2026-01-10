@@ -49,6 +49,22 @@ async def init_materials_table():
             except Exception as e:
                 logger.warning(f"Column is_system might already exist: {e}")
 
+            # Add folder_id column if it doesn't exist (migration)
+            try:
+                await conn.execute("""
+                    ALTER TABLE materials ADD COLUMN IF NOT EXISTS folder_id VARCHAR(255)
+                """)
+            except Exception as e:
+                logger.warning(f"Column folder_id might already exist: {e}")
+
+            # Create index on folder_id for faster queries
+            try:
+                await conn.execute("""
+                    CREATE INDEX IF NOT EXISTS idx_materials_folder_id ON materials(folder_id)
+                """)
+            except Exception as e:
+                logger.warning(f"Index idx_materials_folder_id might already exist: {e}")
+
             # Update existing records to set is_system = FALSE where it's NULL
             try:
                 await conn.execute("""
@@ -95,7 +111,7 @@ async def create_material(
 
             # Fetch the created material
             row = await conn.fetchrow(
-                "SELECT id, name, filename, file_path, file_size, mime_type, user_id, is_system, created_at, updated_at FROM materials WHERE id = $1",
+                "SELECT id, name, filename, file_path, file_size, mime_type, user_id, is_system, folder_id, created_at, updated_at FROM materials WHERE id = $1",
                 material_id
             )
             if row:
@@ -123,7 +139,7 @@ async def get_material(material_id: str, user_id: str) -> Optional[dict]:
         pool = await get_pool()
         async with pool.acquire() as conn:
             row = await conn.fetchrow(
-                "SELECT id, name, filename, file_path, file_size, mime_type, user_id, is_system, created_at, updated_at FROM materials WHERE id = $1 AND (user_id = $2 OR is_system = true)",
+                "SELECT id, name, filename, file_path, file_size, mime_type, user_id, is_system, folder_id, created_at, updated_at FROM materials WHERE id = $1 AND (user_id = $2 OR is_system = true)",
                 material_id, user_id
             )
             if row:
@@ -136,6 +152,7 @@ async def get_material(material_id: str, user_id: str) -> Optional[dict]:
                     "mime_type": row["mime_type"],
                     "user_id": row["user_id"],
                     "is_system": row["is_system"],
+                    "folder_id": row.get("folder_id"),
                     "created_at": row["created_at"],
                     "updated_at": row["updated_at"],
                 }
@@ -151,7 +168,7 @@ async def list_materials(user_id: str) -> List[dict]:
         pool = await get_pool()
         async with pool.acquire() as conn:
             rows = await conn.fetch(
-                "SELECT id, name, filename, file_path, file_size, mime_type, user_id, is_system, created_at, updated_at FROM materials WHERE user_id = $1 OR is_system = true ORDER BY created_at DESC",
+                "SELECT id, name, filename, file_path, file_size, mime_type, user_id, is_system, folder_id, created_at, updated_at FROM materials WHERE user_id = $1 OR is_system = true ORDER BY created_at DESC",
                 user_id
             )
             return [
@@ -164,6 +181,7 @@ async def list_materials(user_id: str) -> List[dict]:
                     "mime_type": row["mime_type"],
                     "user_id": row["user_id"],
                     "is_system": row["is_system"],
+                    "folder_id": row.get("folder_id"),
                     "created_at": row["created_at"],
                     "updated_at": row["updated_at"],
                 }
@@ -280,7 +298,7 @@ async def list_system_materials() -> List[dict]:
         pool = await get_pool()
         async with pool.acquire() as conn:
             rows = await conn.fetch(
-                "SELECT id, name, filename, file_path, file_size, mime_type, user_id, is_system, created_at, updated_at FROM materials WHERE is_system = true ORDER BY created_at DESC"
+                "SELECT id, name, filename, file_path, file_size, mime_type, user_id, is_system, folder_id, created_at, updated_at FROM materials WHERE is_system = true ORDER BY created_at DESC"
             )
             return [
                 {
@@ -292,6 +310,7 @@ async def list_system_materials() -> List[dict]:
                     "mime_type": row["mime_type"],
                     "user_id": row["user_id"],
                     "is_system": row["is_system"],
+                    "folder_id": row.get("folder_id"),
                     "created_at": row["created_at"],
                     "updated_at": row["updated_at"],
                 }

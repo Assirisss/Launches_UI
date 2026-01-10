@@ -75,3 +75,16 @@ export const deleteMaterial = async (materialId) => {
   await axiosInstance.delete(`${API_BASE}/${materialId}`);
 };
 
+/**
+ * Move material to folder or remove from folder
+ * @param {string} materialId - Material ID
+ * @param {string|null} folderId - Folder ID (null to remove from folder)
+ * @returns {Promise<Object>}
+ */
+export const moveMaterialToFolder = async (materialId, folderId) => {
+  const response = await axiosInstance.put(`${API_BASE}/${materialId}/folder`, {
+    folder_id: folderId
+  });
+  return response.data;
+};
+

@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import List, Optional
 from fastapi import APIRouter, HTTPException, status, Depends, UploadFile, File, Form
 from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field
 
 # Handle imports - support both direct import and package import
 try:
@@ -19,6 +20,7 @@ try:
         MATERIALS_DIR,
     )
     from backend.app.core.dependencies import get_current_user
+    from backend.app.services import folder_service
 except ImportError:
     # Fallback for direct file import
     backend_path = Path(__file__).parent.parent.parent
@@ -34,6 +36,7 @@ except ImportError:
         MATERIALS_DIR,
     )
     from app.core.dependencies import get_current_user
+    from app.services import folder_service
 
 router = APIRouter(prefix="/materials", tags=["Materials"])
 
@@ -197,5 +200,56 @@ async def delete_material_by_id(material_id: str, current_user: dict = Depends(g
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to delete material: {str(e)}"
+        )
+
+
+class MoveMaterialToFolder(BaseModel):
+    """Request model for moving a material to a folder."""
+    folder_id: Optional[str] = Field(None, description="Folder ID (null to remove from folder)")
+
+
+@router.put("/{material_id}/folder")
+async def move_material_to_folder(
+    material_id: str,
+    request: MoveMaterialToFolder,
+    current_user: dict = Depends(get_current_user)
+):
+    """
+    Move a material to a folder or remove from folder.
+
+    Args:
+        material_id: Material ID
+        request: Request body with folder_id (or null to remove from folder)
+        current_user: Current authenticated user
+
+    Returns:
+        Success message
+    """
+    try:
+        success = await folder_service.move_material_to_folder(
+            material_id=material_id,
+            user_id=current_user["id"],
+            folder_id=request.folder_id
+        )
+
+        if not success:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Material {material_id} or folder not found, or material is system material"
+            )
+
+        action = "removed from folder" if request.folder_id is None else f"moved to folder {request.folder_id}"
+        return {
+            "message": f"Material {material_id} {action}",
+            "material_id": material_id,
+            "folder_id": request.folder_id
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error moving material to folder: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to move material: {str(e)}"
         )
 

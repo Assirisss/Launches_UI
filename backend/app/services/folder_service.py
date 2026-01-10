@@ -311,3 +311,63 @@ async def move_expert_to_folder(
 
         logger.info(f"Update result: {result}, Moved expert {expert_id} to folder {folder_id}")
         return True
+
+
+async def move_material_to_folder(
+    material_id: str,
+    user_id: str,
+    folder_id: Optional[str] = None
+) -> bool:
+    """
+    Move material to a folder or remove from folder (if folder_id is None).
+
+    Args:
+        material_id: Material ID
+        user_id: User ID
+        folder_id: Folder ID or None to remove from folder
+
+    Returns:
+        True if updated, False if material/folder not found
+    """
+    logger.info(f"move_material_to_folder called: material_id={material_id}, user_id={user_id}, folder_id={folder_id}")
+    pool = await get_pool()
+    now = datetime.utcnow()
+
+    async with pool.acquire() as conn:
+        # Check if material exists and belongs to user (or is system material)
+        material = await conn.fetchrow(
+            "SELECT id, is_system FROM materials WHERE id = $1 AND (user_id = $2 OR is_system = true)",
+            material_id, user_id
+        )
+
+        if not material:
+            logger.warning(f"Material {material_id} not found for user {user_id}")
+            return False
+
+        logger.info(f"Material found: {material}")
+
+        # If folder_id is provided, check if it exists and belongs to user
+        if folder_id is not None:
+            folder = await conn.fetchrow(
+                "SELECT id FROM folders WHERE id = $1 AND user_id = $2",
+                folder_id, user_id
+            )
+
+            if not folder:
+                logger.warning(f"Folder {folder_id} not found for user {user_id}")
+                return False
+
+            logger.info(f"Folder found: {folder}")
+
+        # Update material's folder_id (only for user materials, not system materials)
+        if material["is_system"]:
+            logger.warning(f"Cannot move system material {material_id} to folder")
+            return False
+
+        result = await conn.execute(
+            "UPDATE materials SET folder_id = $1, updated_at = $2 WHERE id = $3 AND user_id = $4",
+            folder_id, now, material_id, user_id
+        )
+
+        logger.info(f"Update result: {result}, Moved material {material_id} to folder {folder_id}")
+        return True
