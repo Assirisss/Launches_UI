@@ -605,3 +605,160 @@
   flex: 1;
   font-size: 14px;
 }
+
+/* ==================== Folder Styles ==================== */
+
+.expert-folders-container {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.expert-folder {
+  background: #2a2a2a;
+  border: 1px solid #3a3a3a;
+  border-radius: 8px;
+  overflow: hidden;
+  transition: all 0.3s;
+}
+
+.expert-folder-drag-over {
+  background: #2a3a4a;
+  border: 2px dashed #4A90E2 !important;
+  box-shadow: 0 0 10px rgba(74, 144, 226, 0.3);
+}
+
+.expert-folder-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 20px;
+  background: #2d2d2d;
+  border-bottom: 1px solid #3a3a3a;
+  cursor: pointer;
+  transition: background 0.2s;
+  min-height: 60px;
+}
+
+.expert-folder-header:hover {
+  background: #333;
+}
+
+.expert-folder-header[data-drag-over="true"] {
+  background: #3a4a5a;
+  border: 2px dashed #4A90E2;
+}
+
+.expert-folder-header-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+}
+
+.expert-folder-icon {
+  font-size: 24px;
+  transition: transform 0.2s;
+}
+
+.expert-folder-name {
+  font-size: 16px;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.expert-folder-count {
+  font-size: 14px;
+  color: #888;
+  margin-left: 4px;
+}
+
+.expert-folder-delete-button {
+  padding: 8px 12px;
+  background: transparent;
+  color: #ff6b6b;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 16px;
+  transition: all 0.2s;
+  opacity: 0.7;
+}
+
+.expert-folder-delete-button:hover {
+  opacity: 1;
+  background: rgba(255, 107, 107, 0.1);
+  border-color: #ff6b6b;
+}
+
+.expert-folder-content {
+  padding: 0;
+}
+
+.expert-table-in-folder {
+  margin: 0;
+  border-radius: 0;
+  border: none;
+}
+
+.expert-table-in-folder thead th {
+  background: #262626;
+  border-bottom: 1px solid #3a3a3a;
+}
+
+.expert-table-row[draggable="true"] {
+  cursor: move;
+}
+
+.expert-table-row[draggable="true"]:active {
+  opacity: 0.5;
+}
+
+.expert-add-folder-button {
+  padding: 10px 20px;
+  background: #3a3a3a;
+  color: #ffffff;
+  border: 1px solid #4a4a4a;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+
+.expert-add-folder-button:hover {
+  background: #4a4a4a;
+  border-color: #5a5a5a;
+}
+
+/* Drag and drop visual feedback */
+[draggable="true"] {
+  user-select: none;
+}
+
+.expert-table-wrapper[data-drag-over="true"] {
+  background: rgba(74, 144, 226, 0.1);
+  border: 2px dashed #4A90E2;
+  border-radius: 8px;
+}
+
+/* Responsive design for folders */
+@media (max-width: 768px) {
+  .expert-folder-header {
+    padding: 12px 16px;
+  }
+
+  .expert-folder-name {
+    font-size: 14px;
+  }
+
+  .expert-folder-count {
+    font-size: 12px;
+  }
+
+  .expert-add-folder-button {
+    padding: 8px 16px;
+    font-size: 13px;
+  }
+}

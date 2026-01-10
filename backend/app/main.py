@@ -19,6 +19,7 @@ from backend.app.routers.settings import router as settings_router
 from backend.app.routers.materials import router as materials_router
 from backend.app.routers.admin import router as admin_router
 from backend.app.routers.telegram_auth import router as telegram_auth_router
+from backend.app.routers.folders import router as folders_router
 
 # Try to import grammar router
 try:
@@ -151,6 +152,8 @@ app.include_router(lightrag_router, prefix=settings.api_v1_prefix)
 app.include_router(transcription_router, prefix=settings.api_v1_prefix)
 # Telegram auth router - for per-user Telegram sessions
 app.include_router(telegram_auth_router, prefix=settings.api_v1_prefix)
+# Folders router - for organizing experts into folders
+app.include_router(folders_router, prefix=settings.api_v1_prefix)
 
 
 # Favicon handler - return 204 (No Content) to prevent 404 errors

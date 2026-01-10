@@ -56,6 +56,24 @@ async def init_database():
     try:
         pool = await get_pool()
         async with pool.acquire() as conn:
+            # Create folders table
+            await conn.execute("""
+                CREATE TABLE IF NOT EXISTS folders (
+                    id VARCHAR(255) PRIMARY KEY,
+                    name VARCHAR(255) NOT NULL,
+                    user_id VARCHAR(255) NOT NULL,
+                    color VARCHAR(50),
+                    position INTEGER DEFAULT 0,
+                    created_at TIMESTAMP NOT NULL,
+                    updated_at TIMESTAMP NOT NULL
+                )
+            """)
+
+            # Create index on user_id for folders
+            await conn.execute("""
+                CREATE INDEX IF NOT EXISTS idx_folders_user_id ON folders(user_id)
+            """)
+
             # Create table if it doesn't exist
             await conn.execute("""
                 CREATE TABLE IF NOT EXISTS experts (
@@ -67,8 +85,10 @@ async def init_database():
                     niche VARCHAR(255),
                     priority VARCHAR(50),
                     user_id VARCHAR(255) NOT NULL,
+                    folder_id VARCHAR(255),
                     created_at TIMESTAMP NOT NULL,
-                    updated_at TIMESTAMP NOT NULL
+                    updated_at TIMESTAMP NOT NULL,
+                    FOREIGN KEY (folder_id) REFERENCES folders(id) ON DELETE SET NULL
                 )
             """)
 
@@ -137,6 +157,11 @@ async def init_database():
                     IF NOT EXISTS (SELECT 1 FROM information_schema.columns
                                    WHERE table_name='experts' AND column_name='last_offer_created_at') THEN
                         ALTER TABLE experts ADD COLUMN last_offer_created_at TIMESTAMP;
+                    END IF;
+                    -- Add folder_id column for folder support
+                    IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                                   WHERE table_name='experts' AND column_name='folder_id') THEN
+                        ALTER TABLE experts ADD COLUMN folder_id VARCHAR(255);
                     END IF;
                 END $$;
             """)
@@ -229,7 +254,7 @@ async def get_expert(expert_id: str, user_id: str) -> Optional[dict]:
         pool = await get_pool()
         async with pool.acquire() as conn:
             row = await conn.fetchrow(
-                """SELECT id, name, description, telegram, youtube, niche, priority, telegram_posts,
+                """SELECT id, name, description, telegram, youtube, niche, priority, folder_id, telegram_posts,
                           analysis_profile, analysis_products, analysis_strengths, analysis_style, analysis_context, analyzed_at,
                           last_offer_text, last_offer_topic, last_offer_created_at,
                           user_id, created_at, updated_at
@@ -245,6 +270,7 @@ async def get_expert(expert_id: str, user_id: str) -> Optional[dict]:
                     "youtube": row["youtube"],
                     "niche": row["niche"],
                     "priority": row["priority"],
+                    "folder_id": row["folder_id"],
                     "telegram_posts": row["telegram_posts"],
                     # Поля анализа эксперта
                     "analysis_profile": row["analysis_profile"],
@@ -274,7 +300,7 @@ async def list_experts(user_id: str) -> List[dict]:
         pool = await get_pool()
         async with pool.acquire() as conn:
             rows = await conn.fetch(
-                """SELECT id, name, description, telegram, youtube, niche, priority, telegram_posts,
+                """SELECT id, name, description, telegram, youtube, niche, priority, folder_id, telegram_posts,
                           analysis_profile, analysis_products, analysis_strengths, analysis_style, analysis_context, analyzed_at,
                           last_offer_text, last_offer_topic, last_offer_created_at,
                           user_id, created_at, updated_at
@@ -290,7 +316,17 @@ async def list_experts(user_id: str) -> List[dict]:
                     "youtube": row["youtube"],
                     "niche": row["niche"],
                     "priority": row["priority"],
+                    "folder_id": row["folder_id"],
                     "telegram_posts": row["telegram_posts"],
+                    "analysis_profile": row["analysis_profile"],
+                    "analysis_products": row["analysis_products"],
+                    "analysis_strengths": row["analysis_strengths"],
+                    "analysis_style": row["analysis_style"],
+                    "analysis_context": row["analysis_context"],
+                    "analyzed_at": row["analyzed_at"],
+                    "last_offer_text": row["last_offer_text"],
+                    "last_offer_topic": row["last_offer_topic"],
+                    "last_offer_created_at": row["last_offer_created_at"],
                     "user_id": row["user_id"],
                     "created_at": row["created_at"],
                     "updated_at": row["updated_at"],

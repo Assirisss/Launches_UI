@@ -45,6 +45,7 @@ class ExpertResponse(BaseModel):
     youtube: Optional[str] = Field(None, description="YouTube channel URL")
     niche: Optional[str] = Field(None, description="Expert niche")
     priority: Optional[Priority] = Field(None, description="Expert priority: Низкий, Средний, Высокий")
+    folder_id: Optional[str] = Field(None, description="Folder ID for organization")
     telegram_posts: Optional[str] = Field(None, description="Parsed Telegram posts in JSON format")
     # Analysis fields
     analysis_profile: Optional[str] = Field(None, description="Expert profile analysis")

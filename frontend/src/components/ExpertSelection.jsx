@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import { foldersAPI } from '../api/folders';
 import './ExpertSelection.css';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || '';
@@ -8,10 +9,16 @@ const API_BASE_URL = import.meta.env.VITE_API_URL || '';
 function ExpertSelection() {
   const navigate = useNavigate();
   const [experts, setExperts] = useState([]);
+  const [folders, setFolders] = useState([]);
+  const [expandedFolders, setExpandedFolders] = useState({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingExpert, setEditingExpert] = useState(null);
+  const [showAddFolderModal, setShowAddFolderModal] = useState(false);
+  const [newFolderName, setNewFolderName] = useState('');
+  const [draggedExpert, setDraggedExpert] = useState(null);
+  const [dragOverFolder, setDragOverFolder] = useState(null);
   const [formData, setFormData] = useState({
     name: '',
     description: '',
@@ -26,9 +33,10 @@ function ExpertSelection() {
   const [selectedNiches, setSelectedNiches] = useState([]);
   const [showNicheFilter, setShowNicheFilter] = useState(false);
 
-  // Load experts on component mount
+  // Load experts and folders on component mount
   useEffect(() => {
     loadExperts();
+    loadFolders();
   }, []);
 
   const loadExperts = async () => {
@@ -36,6 +44,8 @@ function ExpertSelection() {
     setError(null);
     try {
       const response = await axios.get(`${API_BASE_URL}/api/v1/experts`);
+      console.log('Loaded experts:', response.data);
+      console.log('First expert folder_id:', response.data[0]?.folder_id);
       setExperts(response.data || []);
     } catch (err) {
       console.error('Error loading experts:', err);
@@ -43,6 +53,113 @@ function ExpertSelection() {
       setError(errorMsg);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadFolders = async () => {
+    try {
+      const foldersData = await foldersAPI.getFolders();
+      setFolders(foldersData || []);
+      // Auto-expand all folders on first load
+      const expanded = {};
+      foldersData.forEach(folder => {
+        expanded[folder.id] = true;
+      });
+      setExpandedFolders(expanded);
+    } catch (err) {
+      console.error('Error loading folders:', err);
+    }
+  };
+
+  const handleAddFolder = async () => {
+    if (!newFolderName.trim()) {
+      setError('Введите название папки');
+      return;
+    }
+
+    try {
+      await foldersAPI.createFolder(newFolderName.trim());
+      setNewFolderName('');
+      setShowAddFolderModal(false);
+      await loadFolders();
+    } catch (err) {
+      console.error('Error creating folder:', err);
+      setError('Ошибка создания папки');
+    }
+  };
+
+  const handleDeleteFolder = async (folderId) => {
+    if (!window.confirm('Удалить папку? Эксперты останутся без папки.')) {
+      return;
+    }
+
+    try {
+      await foldersAPI.deleteFolder(folderId);
+      await Promise.all([loadFolders(), loadExperts()]);
+    } catch (err) {
+      console.error('Error deleting folder:', err);
+      setError('Ошибка удаления папки');
+    }
+  };
+
+  const toggleFolder = (folderId) => {
+    setExpandedFolders(prev => ({
+      ...prev,
+      [folderId]: !prev[folderId]
+    }));
+  };
+
+  // Drag and drop handlers
+  const handleDragStart = (expert) => {
+    setDraggedExpert(expert);
+  };
+
+  const handleDragEnd = () => {
+    setDraggedExpert(null);
+    setDragOverFolder(null);
+  };
+
+  const handleDragOver = (e, folderId = null) => {
+    e.preventDefault();
+    if (folderId && dragOverFolder !== folderId) {
+      setDragOverFolder(folderId);
+    }
+  };
+
+  const handleDragLeave = (e, folderId) => {
+    // Only clear if leaving the folder container itself, not child elements
+    if (e.currentTarget === e.target) {
+      setDragOverFolder(null);
+    }
+  };
+
+  const handleDropOnFolder = async (e, folderId) => {
+    e.preventDefault();
+    setDragOverFolder(null);
+    if (!draggedExpert) return;
+
+    try {
+      await foldersAPI.moveExpertToFolder(draggedExpert.id, folderId);
+      await loadExperts();
+      setDraggedExpert(null);
+    } catch (err) {
+      console.error('Error moving expert to folder:', err);
+      setError('Ошибка перемещения эксперта');
+    }
+  };
+
+  const handleDropOutsideFolder = async (e) => {
+    e.preventDefault();
+    setDragOverFolder(null);
+    if (!draggedExpert || draggedExpert.folder_id === null) return;
+
+    try {
+      await foldersAPI.moveExpertToFolder(draggedExpert.id, null);
+      await loadExperts();
+      setDraggedExpert(null);
+    } catch (err) {
+      console.error('Error removing expert from folder:', err);
+      setError('Ошибка удаления эксперта из папки');
     }
   };
 
@@ -251,6 +368,13 @@ function ExpertSelection() {
             💼 Коллекция офферов
           </button>
           <button
+            className="expert-add-folder-button"
+            onClick={() => setShowAddFolderModal(true)}
+            title="Создать папку для экспертов"
+          >
+            📁 Создать папку
+          </button>
+          <button
             className="expert-add-button"
             onClick={handleAddExpert}
           >
@@ -276,76 +400,185 @@ function ExpertSelection() {
             <p className="expert-empty-hint">Нажмите "Добавить эксперта" чтобы начать</p>
           </div>
         ) : (
-          <div className="expert-table-wrapper">
-            <table className="expert-table">
-              <thead>
-                <tr>
-                  <th className="expert-table-header">
-                    Имя
-                  </th>
-                  <th
-                    className="expert-table-header expert-table-header-clickable"
-                    onClick={handleNicheClick}
-                    style={{ position: 'relative' }}
-                    title="Фильтровать по нише"
-                  >
-                    Ниша {selectedNiches.length > 0 && `(${selectedNiches.length})`}
-                  </th>
-                  <th
-                    className="expert-table-header expert-table-header-clickable"
-                    onClick={handlePriorityClick}
-                    title="Сортировать по приоритету (клик для переключения)"
-                  >
-                    Приоритет {sortBy === 'priority' ? '↓' : sortBy === 'priority-desc' ? '↑' : ''}
-                  </th>
-                  <th className="expert-table-header">Описание</th>
-                  <th className="expert-table-header expert-table-actions">Действия</th>
-                </tr>
-              </thead>
-              <tbody>
-                {displayedExperts.map((expert) => (
-                  <tr 
-                    key={expert.id} 
-                    className="expert-table-row expert-table-row-clickable"
-                    onClick={(e) => handleRowClick(expert.id, e)}
-                  >
-                    <td className="expert-table-cell expert-table-name">
-                      {expert.name}
-                    </td>
-                    <td className="expert-table-cell">
-                      {expert.niche || <span className="expert-empty-text">—</span>}
-                    </td>
-                    <td className="expert-table-cell">
-                      {expert.priority ? (
-                        <span 
-                          className="expert-priority-badge"
-                          data-priority={expert.priority === 'Низкий' ? 'low' : expert.priority === 'Средний' ? 'medium' : 'high'}
+          <div className="expert-folders-container">
+            {/* Folders */}
+            {folders.map((folder) => {
+              const folderExperts = displayedExperts.filter(e => e.folder_id === folder.id);
+              const isExpanded = expandedFolders[folder.id];
+
+              return (
+                <div
+                  key={folder.id}
+                  className={`expert-folder ${dragOverFolder === folder.id ? 'expert-folder-drag-over' : ''}`}
+                  onDragOver={(e) => handleDragOver(e, folder.id)}
+                  onDragLeave={(e) => handleDragLeave(e, folder.id)}
+                  onDrop={(e) => handleDropOnFolder(e, folder.id)}
+                >
+                  <div className="expert-folder-header">
+                    <div className="expert-folder-header-left" onClick={() => toggleFolder(folder.id)}>
+                      <span className="expert-folder-icon">
+                        {isExpanded ? '📂' : '📁'}
+                      </span>
+                      <span className="expert-folder-name">{folder.name}</span>
+                      <span className="expert-folder-count">({folderExperts.length})</span>
+                    </div>
+                    <button
+                      className="expert-folder-delete-button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleDeleteFolder(folder.id);
+                      }}
+                      title="Удалить папку"
+                    >
+                      🗑️
+                    </button>
+                  </div>
+
+                  {isExpanded && folderExperts.length > 0 && (
+                    <div className="expert-folder-content">
+                      <table className="expert-table expert-table-in-folder">
+                        <thead>
+                          <tr>
+                            <th className="expert-table-header">Имя</th>
+                            <th className="expert-table-header">Ниша</th>
+                            <th className="expert-table-header">Приоритет</th>
+                            <th className="expert-table-header">Описание</th>
+                            <th className="expert-table-header expert-table-actions">Действия</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {folderExperts.map((expert) => (
+                            <tr
+                              key={expert.id}
+                              className="expert-table-row expert-table-row-clickable"
+                              draggable
+                              onDragStart={() => handleDragStart(expert)}
+                              onDragEnd={handleDragEnd}
+                              onClick={(e) => handleRowClick(expert.id, e)}
+                            >
+                              <td className="expert-table-cell expert-table-name">
+                                {expert.name}
+                              </td>
+                              <td className="expert-table-cell">
+                                {expert.niche || <span className="expert-empty-text">—</span>}
+                              </td>
+                              <td className="expert-table-cell">
+                                {expert.priority ? (
+                                  <span
+                                    className="expert-priority-badge"
+                                    data-priority={expert.priority === 'Низкий' ? 'low' : expert.priority === 'Средний' ? 'medium' : 'high'}
+                                  >
+                                    {expert.priority}
+                                  </span>
+                                ) : (
+                                  <span className="expert-empty-text">—</span>
+                                )}
+                              </td>
+                              <td className="expert-table-cell expert-table-description">
+                                {expert.description || <span className="expert-empty-text">—</span>}
+                              </td>
+                              <td className="expert-table-cell expert-table-actions-cell" onClick={(e) => e.stopPropagation()}>
+                                <button
+                                  className="expert-action-button expert-delete-button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleDeleteExpert(expert.id);
+                                  }}
+                                  title="Удалить"
+                                >
+                                  🗑️
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+
+            {/* Experts without folder */}
+            {(() => {
+              const expertsWithoutFolder = displayedExperts.filter(e => !e.folder_id);
+              if (expertsWithoutFolder.length === 0) return null;
+
+              return (
+                <div className="expert-table-wrapper" onDragOver={handleDragOver} onDrop={handleDropOutsideFolder}>
+                  <table className="expert-table">
+                    <thead>
+                      <tr>
+                        <th className="expert-table-header">Имя</th>
+                        <th
+                          className="expert-table-header expert-table-header-clickable"
+                          onClick={handleNicheClick}
+                          style={{ position: 'relative' }}
+                          title="Фильтровать по нише"
                         >
-                          {expert.priority}
-                        </span>
-                      ) : (
-                        <span className="expert-empty-text">—</span>
-                      )}
-                    </td>
-                    <td className="expert-table-cell expert-table-description">
-                      {expert.description || <span className="expert-empty-text">—</span>}
-                    </td>
-                    <td className="expert-table-cell expert-table-actions-cell" onClick={(e) => e.stopPropagation()}>
-                      <button
-                        className="expert-action-button expert-delete-button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleDeleteExpert(expert.id);
-                        }}
-                        title="Удалить"
-                      >
-                        🗑️
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                          Ниша {selectedNiches.length > 0 && `(${selectedNiches.length})`}
+                        </th>
+                        <th
+                          className="expert-table-header expert-table-header-clickable"
+                          onClick={handlePriorityClick}
+                          title="Сортировать по приоритету (клик для переключения)"
+                        >
+                          Приоритет {sortBy === 'priority' ? '↓' : sortBy === 'priority-desc' ? '↑' : ''}
+                        </th>
+                        <th className="expert-table-header">Описание</th>
+                        <th className="expert-table-header expert-table-actions">Действия</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {expertsWithoutFolder.map((expert) => (
+                        <tr
+                          key={expert.id}
+                          className="expert-table-row expert-table-row-clickable"
+                          draggable
+                          onDragStart={() => handleDragStart(expert)}
+                          onDragEnd={handleDragEnd}
+                          onClick={(e) => handleRowClick(expert.id, e)}
+                        >
+                          <td className="expert-table-cell expert-table-name">
+                            {expert.name}
+                          </td>
+                          <td className="expert-table-cell">
+                            {expert.niche || <span className="expert-empty-text">—</span>}
+                          </td>
+                          <td className="expert-table-cell">
+                            {expert.priority ? (
+                              <span
+                                className="expert-priority-badge"
+                                data-priority={expert.priority === 'Низкий' ? 'low' : expert.priority === 'Средний' ? 'medium' : 'high'}
+                              >
+                                {expert.priority}
+                              </span>
+                            ) : (
+                              <span className="expert-empty-text">—</span>
+                            )}
+                          </td>
+                          <td className="expert-table-cell expert-table-description">
+                            {expert.description || <span className="expert-empty-text">—</span>}
+                          </td>
+                          <td className="expert-table-cell expert-table-actions-cell" onClick={(e) => e.stopPropagation()}>
+                            <button
+                              className="expert-action-button expert-delete-button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleDeleteExpert(expert.id);
+                              }}
+                              title="Удалить"
+                            >
+                              🗑️
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              );
+            })()}
           </div>
         )}
       </div>
@@ -492,6 +725,40 @@ function ExpertSelection() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Folder Creation Modal */}
+      {showAddFolderModal && (
+        <div className="expert-modal-overlay" onClick={() => setShowAddFolderModal(false)}>
+          <div className="expert-modal-content" onClick={(e) => e.stopPropagation()}>
+            <h3>Создать папку</h3>
+            <div className="expert-form-group">
+              <label htmlFor="folder-name">Название папки</label>
+              <input
+                id="folder-name"
+                type="text"
+                value={newFolderName}
+                onChange={(e) => setNewFolderName(e.target.value)}
+                placeholder="Введите название папки"
+                autoFocus
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleAddFolder();
+                  }
+                }}
+              />
+            </div>
+            <div className="expert-modal-actions">
+              <button type="button" className="expert-cancel-button" onClick={() => setShowAddFolderModal(false)}>
+                Отмена
+              </button>
+              <button type="button" className="expert-save-button" onClick={handleAddFolder}>
+                Создать
+              </button>
+            </div>
           </div>
         </div>
       )}
