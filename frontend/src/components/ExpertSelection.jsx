@@ -19,6 +19,7 @@ function ExpertSelection() {
   const [newFolderName, setNewFolderName] = useState('');
   const [draggedExpert, setDraggedExpert] = useState(null);
   const [dragOverFolder, setDragOverFolder] = useState(null);
+  const [dragOverOutside, setDragOverOutside] = useState(false);
   const [formData, setFormData] = useState({
     name: '',
     description: '',
@@ -117,19 +118,29 @@ function ExpertSelection() {
   const handleDragEnd = () => {
     setDraggedExpert(null);
     setDragOverFolder(null);
+    setDragOverOutside(false);
   };
 
-  const handleDragOver = (e, folderId = null) => {
+  const handleDragOver = (e, folderId = null, isOutside = false) => {
     e.preventDefault();
     if (folderId && dragOverFolder !== folderId) {
       setDragOverFolder(folderId);
+      setDragOverOutside(false);
+    } else if (isOutside && !folderId) {
+      setDragOverFolder(null);
+      setDragOverOutside(true);
     }
   };
 
-  const handleDragLeave = (e, folderId) => {
-    // Only clear if leaving the folder container itself, not child elements
+  const handleDragLeave = (e, folderId, isOutside = false) => {
+    // Only clear if leaving the container itself, not child elements
     if (e.currentTarget === e.target) {
-      setDragOverFolder(null);
+      if (folderId) {
+        setDragOverFolder(null);
+      }
+      if (isOutside) {
+        setDragOverOutside(false);
+      }
     }
   };
 
@@ -151,15 +162,31 @@ function ExpertSelection() {
   const handleDropOutsideFolder = async (e) => {
     e.preventDefault();
     setDragOverFolder(null);
-    if (!draggedExpert || draggedExpert.folder_id === null) return;
+    setDragOverOutside(false);
+    if (!draggedExpert) return;
 
+    // Only move if expert is currently in a folder
+    if (draggedExpert.folder_id !== null) {
+      try {
+        await foldersAPI.moveExpertToFolder(draggedExpert.id, null);
+        await loadExperts();
+        setDraggedExpert(null);
+      } catch (err) {
+        console.error('Error removing expert from folder:', err);
+        setError('Ошибка удаления эксперта из папки');
+      }
+    }
+  };
+
+  const handleMoveExpertOut = async (expert) => {
+    if (!expert.folder_id) return;
+    
     try {
-      await foldersAPI.moveExpertToFolder(draggedExpert.id, null);
+      await foldersAPI.moveExpertToFolder(expert.id, null);
       await loadExperts();
-      setDraggedExpert(null);
     } catch (err) {
-      console.error('Error removing expert from folder:', err);
-      setError('Ошибка удаления эксперта из папки');
+      console.error('Error moving expert out of folder:', err);
+      setError('Ошибка перемещения эксперта из папки');
     }
   };
 
@@ -479,6 +506,16 @@ function ExpertSelection() {
                               </td>
                               <td className="expert-table-cell expert-table-actions-cell" onClick={(e) => e.stopPropagation()}>
                                 <button
+                                  className="expert-action-button expert-move-out-button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleMoveExpertOut(expert);
+                                  }}
+                                  title="Вынести из папки"
+                                >
+                                  ⬇️
+                                </button>
+                                <button
                                   className="expert-action-button expert-delete-button"
                                   onClick={(e) => {
                                     e.stopPropagation();
@@ -499,14 +536,30 @@ function ExpertSelection() {
               );
             })}
 
-            {/* Experts without folder */}
+            {/* Experts without folder - always visible to allow dragging experts out */}
             {(() => {
               const expertsWithoutFolder = displayedExperts.filter(e => !e.folder_id);
-              if (expertsWithoutFolder.length === 0) return null;
-
+              
               return (
-                <div className="expert-table-wrapper" onDragOver={handleDragOver} onDrop={handleDropOutsideFolder}>
-                  <table className="expert-table">
+                <div 
+                  className={`expert-table-wrapper expert-table-wrapper-outside ${dragOverOutside ? 'expert-table-wrapper-drag-over' : ''}`}
+                  onDragOver={(e) => handleDragOver(e, null, true)}
+                  onDragLeave={(e) => handleDragLeave(e, null, true)}
+                  onDrop={handleDropOutsideFolder}
+                >
+                  {dragOverOutside && draggedExpert?.folder_id && (
+                    <div className="expert-drop-hint-inline">⬇️ Отпустите здесь, чтобы вынести из папки</div>
+                  )}
+                  {expertsWithoutFolder.length === 0 ? (
+                    <div className="expert-empty-drop-zone">
+                      {dragOverOutside && draggedExpert?.folder_id ? (
+                        <p>Отпустите эксперта здесь</p>
+                      ) : (
+                        <p className="expert-empty-zone-text">Перетащите эксперта из папки сюда</p>
+                      )}
+                    </div>
+                  ) : (
+                    <table className="expert-table">
                     <thead>
                       <tr>
                         <th className="expert-table-header">Имя</th>
@@ -576,6 +629,7 @@ function ExpertSelection() {
                       ))}
                     </tbody>
                   </table>
+                  )}
                 </div>
               );
             })()}

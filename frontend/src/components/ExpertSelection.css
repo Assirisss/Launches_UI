@@ -116,7 +116,7 @@
 }
 
 .expert-table-header {
-  padding: 12px 16px;
+  padding: 8px 11px;
   text-align: left;
   font-weight: 600;
   color: #ffffff;
@@ -128,11 +128,11 @@
 }
 
 .expert-table-header:first-child {
-  padding-left: 20px;
+  padding-left: 13px;
 }
 
 .expert-table-header:last-child {
-  padding-right: 20px;
+  padding-right: 13px;
 }
 
 .expert-table-row {
@@ -157,17 +157,17 @@
 }
 
 .expert-table-cell {
-  padding: 12px 16px;
+  padding: 8px 11px;
   color: #e0e0e0;
   vertical-align: top;
 }
 
 .expert-table-cell:first-child {
-  padding-left: 20px;
+  padding-left: 13px;
 }
 
 .expert-table-cell:last-child {
-  padding-right: 20px;
+  padding-right: 13px;
 }
 
 .expert-table-name {
@@ -189,12 +189,12 @@
 
 .expert-priority-badge {
   display: inline-block;
-  padding: 4px 12px;
-  border-radius: 4px;
+  padding: 3px 8px;
+  border-radius: 3px;
   font-size: 12px;
   font-weight: 600;
   text-align: center;
-  min-width: 70px;
+  min-width: 47px;
 }
 
 .expert-priority-badge[data-priority="low"] {
@@ -230,9 +230,9 @@
   border: none;
   cursor: pointer;
   font-size: 18px;
-  padding: 6px 10px;
-  margin: 0 4px;
-  border-radius: 4px;
+  padding: 4px 7px;
+  margin: 0 3px;
+  border-radius: 3px;
   transition: background-color 0.2s, transform 0.1s;
   display: inline-block;
 }
@@ -632,12 +632,12 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 16px 20px;
+  padding: 11px 13px;
   background: #2d2d2d;
   border-bottom: 1px solid #3a3a3a;
   cursor: pointer;
   transition: background 0.2s;
-  min-height: 60px;
+  min-height: 40px;
 }
 
 .expert-folder-header:hover {
@@ -652,7 +652,7 @@
 .expert-folder-header-left {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   flex: 1;
 }
 
@@ -670,15 +670,15 @@
 .expert-folder-count {
   font-size: 14px;
   color: #888;
-  margin-left: 4px;
+  margin-left: 3px;
 }
 
 .expert-folder-delete-button {
-  padding: 8px 12px;
+  padding: 5px 8px;
   background: transparent;
   color: #ff6b6b;
   border: 1px solid transparent;
-  border-radius: 4px;
+  border-radius: 3px;
   cursor: pointer;
   font-size: 16px;
   transition: all 0.2s;
@@ -741,6 +741,100 @@
   background: rgba(74, 144, 226, 0.1);
   border: 2px dashed #4A90E2;
   border-radius: 8px;
+}
+
+.expert-table-wrapper-outside {
+  margin-top: 0;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  min-height: 40px;
+  background: transparent;
+  transition: all 0.3s;
+}
+
+.expert-table-wrapper-outside .expert-table {
+  margin: 0;
+  border-radius: 0;
+  border: none;
+  background: #1a1a1a;
+}
+
+.expert-table-wrapper-drag-over {
+  background: rgba(74, 144, 226, 0.1) !important;
+  border: 2px dashed #4A90E2 !important;
+  border-radius: 8px;
+  padding: 20px !important;
+  box-shadow: 0 0 15px rgba(74, 144, 226, 0.3);
+  margin-top: 0;
+}
+
+.expert-drop-hint-inline {
+  text-align: center;
+  padding: 12px 20px;
+  color: #4A90E2;
+  font-size: 14px;
+  font-weight: 500;
+  background: rgba(74, 144, 226, 0.1);
+  border: 2px dashed #4A90E2;
+  border-radius: 8px;
+  margin-bottom: 16px;
+  animation: pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.6;
+  }
+}
+
+.expert-empty-folder-state {
+  text-align: center;
+  padding: 40px 20px;
+  color: #888;
+  font-size: 14px;
+  border: 2px dashed #4A90E2;
+  border-radius: 6px;
+  background: rgba(74, 144, 226, 0.05);
+}
+
+.expert-empty-folder-state p {
+  margin: 0;
+}
+
+.expert-empty-drop-zone {
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 13px;
+  transition: all 0.3s;
+}
+
+.expert-empty-drop-zone p {
+  margin: 0;
+  color: #888;
+  font-size: 14px;
+}
+
+.expert-empty-zone-text {
+  opacity: 0.3;
+  transition: opacity 0.3s;
+}
+
+.expert-table-wrapper-outside:hover .expert-empty-zone-text {
+  opacity: 0.5;
+}
+
+.expert-move-out-button {
+  color: #4A90E2;
+}
+
+.expert-move-out-button:hover {
+  background-color: rgba(74, 144, 226, 0.1);
 }
 
 /* Responsive design for folders */
