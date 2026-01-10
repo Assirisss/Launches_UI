@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getSetting, saveSetting } from '../api/settings';
 import { authAPI } from '../api/auth';
+import TelegramAuth from './TelegramAuth';
 import './Settings.css';
 
 function Settings() {
@@ -157,6 +158,11 @@ function Settings() {
           >
             📚 Перейти в библиотеку
           </button>
+        </div>
+
+        {/* Telegram авторизация */}
+        <div className="settings-card">
+          <TelegramAuth />
         </div>
 
         {/* Информация о пользователе */}

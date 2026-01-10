@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import TelegramPreview from './TelegramPreview';
 import OfferSettings from './OfferSettings';
+import { telegramAPI } from '../api/telegram';
 import './ExpertDetail.css';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || '';
@@ -321,12 +322,28 @@ function ExpertDetail() {
   const [offerSettings, setOfferSettings] = useState(null);
   const [analysisDate, setAnalysisDate] = useState(null);
   const [offerDate, setOfferDate] = useState(null);
+  const [telegramAuthStatus, setTelegramAuthStatus] = useState(null);
+  const [checkingTelegramAuth, setCheckingTelegramAuth] = useState(false);
 
   useEffect(() => {
     loadExpert();
+    checkTelegramAuth();
     // Настройки оффера теперь загружаются через API в OfferSettings компоненте
     // и передаются через onSave callback
   }, [expertId]);
+
+  const checkTelegramAuth = async () => {
+    try {
+      setCheckingTelegramAuth(true);
+      const status = await telegramAPI.getAuthStatus();
+      setTelegramAuthStatus(status);
+    } catch (err) {
+      console.warn('Could not check Telegram auth status:', err);
+      setTelegramAuthStatus({ authorized: false });
+    } finally {
+      setCheckingTelegramAuth(false);
+    }
+  };
 
   const loadExpert = async () => {
     setLoading(true);
@@ -392,9 +409,41 @@ function ExpertDetail() {
     setParseMessage(null);
 
     try {
+      // Check if user is authorized in Telegram first
+      try {
+        const authStatus = await telegramAPI.getAuthStatus();
+        setTelegramAuthStatus(authStatus); // Update status
+        if (!authStatus.authorized) {
+          setParseMessage({
+            type: 'error',
+            text: (
+              <span>
+                Вы не авторизованы в Telegram. Пожалуйста, перейдите в{' '}
+                <a
+                  href="/settings"
+                  style={{ color: '#0088cc', textDecoration: 'underline', fontWeight: 'bold' }}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigate('/settings');
+                  }}
+                >
+                  Настройки
+                </a>
+                {' '}и авторизуйтесь в Telegram.
+              </span>
+            )
+          });
+          setParsing(false);
+          return;
+        }
+      } catch (authErr) {
+        // If auth check fails, continue anyway - backend will handle it
+        console.warn('Could not check Telegram auth status:', authErr);
+      }
+
       const response = await axios.post(`${API_BASE_URL}/api/v1/experts/${expertId}/parse-telegram`);
       const { posts_count, message } = response.data;
-      
+
       setParseMessage({
         type: 'success',
         text: message || `Успешно спарсено ${posts_count} постов`
@@ -404,17 +453,42 @@ function ExpertDetail() {
       await loadExpert();
     } catch (err) {
       console.error('Error parsing Telegram:', err);
-      const errorMsg = err.response?.data?.detail || err.message || 'Ошибка парсинга Telegram канала';
-      setParseMessage({
-        type: 'error',
-        text: errorMsg
-      });
+      let errorMsg = err.response?.data?.detail || err.message || 'Ошибка парсинга Telegram канала';
+      const statusCode = err.response?.status;
+
+      // Check if it's an auth error (403 or specific message)
+      if (statusCode === 403 || errorMsg.includes('not authorized') || errorMsg.includes('key is not registered')) {
+        setParseMessage({
+          type: 'error',
+          text: (
+            <span>
+              ⚠️ Telegram сессия не авторизована. Перейдите в{' '}
+              <a
+                href="/settings"
+                style={{ color: '#0088cc', textDecoration: 'underline', fontWeight: 'bold', cursor: 'pointer' }}
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigate('/settings');
+                }}
+              >
+                Настройки
+              </a>
+              {' '}и авторизуйтесь в Telegram, затем повторите попытку.
+            </span>
+          )
+        });
+      } else {
+        setParseMessage({
+          type: 'error',
+          text: `❌ ${errorMsg}`
+        });
+      }
     } finally {
       setParsing(false);
-      // Clear message after 5 seconds
+      // Clear message after 8 seconds (longer for link messages)
       setTimeout(() => {
         setParseMessage(null);
-      }, 5000);
+      }, 8000);
     }
   };
 
@@ -809,12 +883,76 @@ function ExpertDetail() {
           </div>
           {expert.telegram && (
             <div className="expert-detail-parse-section">
+              {/* Telegram Auth Status Indicator */}
+              <div className="telegram-auth-status-indicator" style={{ marginBottom: '12px' }}>
+                {checkingTelegramAuth ? (
+                  <div style={{
+                    padding: '8px 12px',
+                    background: '#f0f0f0',
+                    borderRadius: '6px',
+                    fontSize: '0.9rem',
+                    color: '#666'
+                  }}>
+                    ⏳ Проверка авторизации Telegram...
+                  </div>
+                ) : telegramAuthStatus?.authorized ? (
+                  <div style={{
+                    padding: '8px 12px',
+                    background: '#d4edda',
+                    borderRadius: '6px',
+                    border: '1px solid #c3e6cb',
+                    fontSize: '0.9rem',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    color: '#155724'
+                  }}>
+                    <span>✅ Telegram авторизован</span>
+                    {telegramAuthStatus.username && (
+                      <span style={{ fontSize: '0.85rem', opacity: 0.8 }}>
+                        (@{telegramAuthStatus.username})
+                      </span>
+                    )}
+                  </div>
+                ) : (
+                  <div style={{
+                    padding: '10px 14px',
+                    background: '#fff3cd',
+                    borderRadius: '6px',
+                    border: '1px solid #ffc107',
+                    fontSize: '0.9rem',
+                    color: '#856404'
+                  }}>
+                    <span style={{ marginRight: '8px' }}>⚠️ Telegram не авторизован.</span>
+                    <a
+                      href="/settings"
+                      style={{
+                        color: '#0088cc',
+                        textDecoration: 'underline',
+                        fontWeight: 'bold',
+                        cursor: 'pointer'
+                      }}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        navigate('/settings');
+                      }}
+                    >
+                      Перейти в Настройки
+                    </a>
+                  </div>
+                )}
+              </div>
+
               <div className="expert-detail-parse-buttons">
                 <button
                   className="expert-detail-parse-button"
                   onClick={handleParseTelegram}
-                  disabled={parsing}
-                  title="Парсить посты из Telegram канала за последние 6 месяцев"
+                  disabled={parsing || !telegramAuthStatus?.authorized}
+                  title={
+                    !telegramAuthStatus?.authorized
+                      ? "Сначала авторизуйтесь в Telegram через Настройки"
+                      : "Парсить посты из Telegram канала за последние 6 месяцев"
+                  }
                 >
                   {parsing ? '⏳ Парсинг...' : '📥 Парсить посты за 6 месяцев'}
                 </button>

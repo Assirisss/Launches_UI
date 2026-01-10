@@ -234,9 +234,39 @@ async def parse_expert_telegram(expert_id: str, current_user: dict = Depends(get
         telegram_url = expert["telegram"]
         logger.info(f"Parsing Telegram channel for expert {expert_id}: {telegram_url}")
 
+        # Check if user has authorized Telegram session
+        try:
+            from backend.app.services.telegram_parser import get_telegram_client
+            client = get_telegram_client(current_user["id"])
+
+            # Connect and check authorization
+            if not client.is_connected():
+                await client.connect()
+
+            if not await client.is_user_authorized():
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Telegram session not authorized. Please authorize in Settings first."
+                )
+
+            logger.info(f"Telegram session verified for user {current_user['id']}")
+        except HTTPException:
+            raise
+        except Exception as e:
+            logger.error(f"Error checking Telegram authorization: {e}")
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Telegram session not authorized or invalid. Please authorize in Settings first."
+            )
+
         # Parse Telegram channel (last 6 months)
         try:
-            posts = await parse_telegram_channel(telegram_url, days=180, max_posts=1000)
+            posts = await parse_telegram_channel(
+                telegram_url,
+                user_id=current_user["id"],
+                days=180,
+                max_posts=1000
+            )
         except ValueError as e:
             # Handle validation errors (invalid URL, channel not found, etc.)
             logger.error(f"Error parsing Telegram channel: {e}")

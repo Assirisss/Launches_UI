@@ -181,7 +181,8 @@ async def generate_post(request: PostGenerateRequest, current_user: dict = Depen
                         book_results = qdrant.search(
                             query_vector=query_embedding,
                             limit=5,  # Get top 5 most relevant chunks
-                            collection_name=collection_name
+                            collection_name=collection_name,
+                            user_id=current_user["id"]  # Filter by user for multi-user isolation
                         )
 
                         add_log(f"Поиск выполнен, получено результатов: {len(book_results) if book_results else 0}", "info")
@@ -242,6 +243,7 @@ async def generate_post(request: PostGenerateRequest, current_user: dict = Depen
                     lightrag_response = await client.post(
                         f"{LIGHTRAG_URL}/query",
                         json=lightrag_query,
+                        headers={"LIGHTRAG-WORKSPACE": str(current_user["id"])},  # User isolation
                         timeout=60.0
                     )
                     lightrag_response.raise_for_status()

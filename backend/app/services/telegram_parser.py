@@ -34,46 +34,54 @@ except ImportError as e:
     Message = None
     Channel = None
 
-# Global client instance
-_client: Optional[TelegramClient] = None
+# Per-user client instances
+_clients: Dict[str, TelegramClient] = {}
 
 
-def get_telegram_client() -> TelegramClient:
-    """Get or create Telegram client instance."""
+def get_telegram_client(user_id: str) -> TelegramClient:
+    """
+    Get or create Telegram client instance for a specific user.
+
+    Args:
+        user_id: User ID to create isolated session for
+
+    Returns:
+        TelegramClient instance for this user
+    """
     if not TELETHON_AVAILABLE:
         raise ImportError(
             "Telethon is not installed. Please install it with: pip install telethon"
         )
-    
-    global _client
-    
-    if _client is None:
+
+    # Check if client already exists for this user
+    if user_id not in _clients:
         api_id = os.getenv("TELEGRAM_API_ID")
         api_hash = os.getenv("TELEGRAM_API_HASH")
-        session_name = os.getenv("TELEGRAM_SESSION_NAME", "telegram_session")
-        
+
         if not api_id or not api_hash:
             raise ValueError(
                 "TELEGRAM_API_ID and TELEGRAM_API_HASH must be set in environment variables. "
                 "Get them from https://my.telegram.org/apps"
             )
-        
+
         try:
             api_id_int = int(api_id)
         except ValueError:
             raise ValueError(f"TELEGRAM_API_ID must be a valid integer, got: {api_id}")
-        
-        # Убеждаемся, что путь к сессии правильный
-        # В Docker сессии хранятся в /app/telegram_sessions
+
+        # Each user has their own session file
         session_dir = os.getenv("TELEGRAM_SESSIONS_DIR", "/app/telegram_sessions")
         os.makedirs(session_dir, exist_ok=True)
+
+        # Session name format: telegram_session_{user_id}
+        session_name = f"telegram_session_{user_id}"
         session_path = os.path.join(session_dir, session_name)
-        
-        logger.info(f"Initializing Telegram client with session: {session_path}")
-        _client = TelegramClient(session_path, api_id_int, api_hash)
-        logger.info("Telegram client initialized")
-    
-    return _client
+
+        logger.info(f"Initializing Telegram client for user {user_id} with session: {session_path}")
+        _clients[user_id] = TelegramClient(session_path, api_id_int, api_hash)
+        logger.info(f"Telegram client initialized for user {user_id}")
+
+    return _clients[user_id]
 
 
 def extract_channel_username(telegram_url: str) -> str:
@@ -116,15 +124,21 @@ def extract_channel_username(telegram_url: str) -> str:
     return telegram_url
 
 
-async def parse_telegram_channel(telegram_url: str, days: int = 30, max_posts: int = 500) -> List[Dict]:
+async def parse_telegram_channel(
+    telegram_url: str,
+    user_id: str,
+    days: int = 30,
+    max_posts: int = 500
+) -> List[Dict]:
     """
     Parse posts from a Telegram channel for the last N days.
-    
+
     Args:
         telegram_url: Telegram channel URL or username
+        user_id: User ID for session isolation
         days: Number of days to look back (default: 30, i.e., 1 month)
         max_posts: Maximum number of posts to fetch (default: 500)
-    
+
     Returns:
         List of dictionaries with post data:
         [
@@ -140,7 +154,7 @@ async def parse_telegram_channel(telegram_url: str, days: int = 30, max_posts: i
             },
             ...
         ]
-    
+
     Raises:
         ImportError: If telethon is not installed
         ValueError: If URL is invalid or channel not found
@@ -151,8 +165,8 @@ async def parse_telegram_channel(telegram_url: str, days: int = 30, max_posts: i
         raise ImportError(
             "Telethon is not installed. Please install it with: pip install telethon"
         )
-    
-    client = get_telegram_client()
+
+    client = get_telegram_client(user_id)
     
     # Extract channel username
     try:

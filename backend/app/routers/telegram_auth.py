@@ -1,0 +1,259 @@
+"""Telegram authentication router for per-user session management."""
+import logging
+from typing import Optional
+
+from fastapi import APIRouter, HTTPException, Depends, status
+from pydantic import BaseModel, Field
+
+from backend.app.core.dependencies import get_current_user
+from backend.app.services.telegram_parser import (
+    get_telegram_client,
+    TELETHON_AVAILABLE,
+)
+
+router = APIRouter(prefix="/telegram", tags=["Telegram Auth"])
+logger = logging.getLogger(__name__)
+
+
+class TelegramAuthRequest(BaseModel):
+    """Request model for Telegram authentication."""
+    phone: str = Field(..., description="Phone number with country code (e.g., +79991234567)")
+
+
+class TelegramCodeRequest(BaseModel):
+    """Request model for Telegram code verification."""
+    phone: str = Field(..., description="Phone number with country code")
+    code: str = Field(..., description="Verification code from Telegram")
+    password: Optional[str] = Field(None, description="2FA password if required")
+
+
+class TelegramAuthStatusResponse(BaseModel):
+    """Response model for Telegram auth status."""
+    authorized: bool = Field(..., description="Whether user is authorized")
+    username: Optional[str] = Field(None, description="Telegram username")
+    first_name: Optional[str] = Field(None, description="Telegram first name")
+    last_name: Optional[str] = Field(None, description="Telegram last name")
+
+
+@router.get("/auth/status", response_model=TelegramAuthStatusResponse)
+async def get_auth_status(current_user: dict = Depends(get_current_user)):
+    """
+    Check if current user is authorized in Telegram.
+
+    Returns:
+        Authorization status and user info if authorized
+    """
+    if not TELETHON_AVAILABLE:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Telegram functionality is not available. Telethon library is not installed."
+        )
+
+    try:
+        user_id = current_user["id"]
+        client = get_telegram_client(user_id)
+
+        # Connect if not connected
+        if not client.is_connected():
+            await client.connect()
+
+        # Check authorization
+        is_authorized = await client.is_user_authorized()
+
+        if is_authorized:
+            # Get user info
+            try:
+                me = await client.get_me()
+                return TelegramAuthStatusResponse(
+                    authorized=True,
+                    username=me.username,
+                    first_name=me.first_name,
+                    last_name=me.last_name
+                )
+            except Exception as e:
+                # If we can't get user info, consider as not authorized
+                logger.warning(f"Could not get Telegram user info: {e}")
+                return TelegramAuthStatusResponse(authorized=False)
+        else:
+            return TelegramAuthStatusResponse(authorized=False)
+
+    except Exception as e:
+        # Any error during auth check means user is not authorized
+        # This can happen when session file doesn't exist, is corrupted, or connection fails
+        logger.info(f"Telegram auth check failed for user {current_user['id']}: {e}")
+        return TelegramAuthStatusResponse(authorized=False)
+
+
+@router.post("/auth/send-code")
+async def send_auth_code(
+    request: TelegramAuthRequest,
+    current_user: dict = Depends(get_current_user)
+):
+    """
+    Send authentication code to user's phone via Telegram.
+
+    Args:
+        request: Phone number to send code to
+
+    Returns:
+        Success message
+    """
+    if not TELETHON_AVAILABLE:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Telegram functionality is not available. Telethon library is not installed."
+        )
+
+    try:
+        user_id = current_user["id"]
+        client = get_telegram_client(user_id)
+
+        # Connect if not connected
+        if not client.is_connected():
+            await client.connect()
+
+        # Check if already authorized
+        if await client.is_user_authorized():
+            me = await client.get_me()
+            return {
+                "message": "Already authorized",
+                "username": me.username,
+                "first_name": me.first_name
+            }
+
+        # Send code request
+        await client.send_code_request(request.phone)
+        logger.info(f"Sent Telegram auth code to {request.phone} for user {user_id}")
+
+        return {
+            "message": "Verification code sent to Telegram",
+            "phone": request.phone
+        }
+
+    except Exception as e:
+        logger.error(f"Error sending Telegram auth code: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Failed to send verification code: {str(e)}"
+        )
+
+
+@router.post("/auth/verify-code")
+async def verify_auth_code(
+    request: TelegramCodeRequest,
+    current_user: dict = Depends(get_current_user)
+):
+    """
+    Verify authentication code and complete Telegram authorization.
+
+    Args:
+        request: Phone number, verification code, and optional 2FA password
+
+    Returns:
+        Success message with user info
+    """
+    if not TELETHON_AVAILABLE:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Telegram functionality is not available. Telethon library is not installed."
+        )
+
+    try:
+        user_id = current_user["id"]
+        client = get_telegram_client(user_id)
+
+        # Connect if not connected
+        if not client.is_connected():
+            await client.connect()
+
+        # Try to sign in with code
+        try:
+            await client.sign_in(request.phone, request.code)
+            logger.info(f"Successfully authorized Telegram for user {user_id}")
+        except Exception as e:
+            # Check if 2FA password is needed
+            error_msg = str(e)
+            if "SessionPasswordNeededError" in str(type(e)) or "password" in error_msg.lower():
+                if request.password:
+                    # Try with password
+                    await client.sign_in(password=request.password)
+                    logger.info(f"Successfully authorized Telegram with 2FA for user {user_id}")
+                else:
+                    raise HTTPException(
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                        detail="2FA password required. Please provide password field."
+                    )
+            else:
+                raise
+
+        # Get user info
+        me = await client.get_me()
+
+        return {
+            "message": "Successfully authorized",
+            "username": me.username,
+            "first_name": me.first_name,
+            "last_name": me.last_name
+        }
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error verifying Telegram auth code: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Failed to verify code: {str(e)}"
+        )
+
+
+@router.post("/auth/logout")
+async def logout_telegram(current_user: dict = Depends(get_current_user)):
+    """
+    Logout from Telegram and remove session.
+
+    Returns:
+        Success message
+    """
+    if not TELETHON_AVAILABLE:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Telegram functionality is not available. Telethon library is not installed."
+        )
+
+    try:
+        user_id = current_user["id"]
+        client = get_telegram_client(user_id)
+
+        # Connect if not connected
+        if not client.is_connected():
+            await client.connect()
+
+        # Check if already logged out
+        is_authorized = await client.is_user_authorized()
+        if not is_authorized:
+            logger.info(f"User {user_id} already logged out from Telegram")
+            return {
+                "message": "Already logged out from Telegram"
+            }
+
+        # Log out
+        await client.log_out()
+        logger.info(f"Logged out from Telegram for user {user_id}")
+
+        # Disconnect
+        try:
+            await client.disconnect()
+        except:
+            pass  # Ignore disconnect errors
+
+        return {
+            "message": "Successfully logged out from Telegram"
+        }
+
+    except Exception as e:
+        # If logout fails, it might be because user is already logged out
+        # or session doesn't exist - that's fine, return success
+        logger.info(f"Logout attempt for user {current_user['id']}: {e}")
+        return {
+            "message": "Logged out from Telegram (session may have been invalid)"
+        }
