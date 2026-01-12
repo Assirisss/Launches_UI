@@ -34,10 +34,16 @@ services:
     ports:
       - "8000:8000"  # Открываем порт для разработки
     volumes:
-      # НЕ монтируем .:/app в production - это перезапишет собранный frontend!
-      # Монтируем только необходимые директории с данными
+      # В dev режиме монтируем код для hot reload
+      - ./backend:/app/backend
       - ./telegram_sessions:/app/telegram_sessions
       - ./materials:/app/materials
+      # Docker socket для управления контейнерами telegram ботов
+      - /var/run/docker.sock:/var/run/docker.sock
+    # Запускаем от root для доступа к Docker socket
+    # ВАЖНО: Это необходимо для управления Docker контейнерами
+    user: "0:0"
+    command: poetry run uvicorn backend.app.main:app --host 0.0.0.0 --port 8000 --reload
     environment:
       - LIGHTRAG_URL=http://lightrag:9621
       - QDRANT_URL=http://qdrant:6333
@@ -50,6 +56,7 @@ services:
       - POSTGRES_DB=${POSTGRES_DB:-launches_db}
       - TELEGRAM_API_ID=${TELEGRAM_API_ID:-}
       - TELEGRAM_API_HASH=${TELEGRAM_API_HASH:-}
+      - BOT_TOKEN_ENCRYPTION_KEY=${BOT_TOKEN_ENCRYPTION_KEY:-}
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
       interval: 30s

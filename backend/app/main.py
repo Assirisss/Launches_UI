@@ -20,6 +20,7 @@ from backend.app.routers.materials import router as materials_router
 from backend.app.routers.admin import router as admin_router
 from backend.app.routers.telegram_auth import router as telegram_auth_router
 from backend.app.routers.folders import router as folders_router
+from backend.app.routers.telegram_bot import router as telegram_bot_router
 
 # Try to import grammar router
 try:
@@ -37,6 +38,7 @@ from backend.app.services.offer_service import init_offers_table
 from backend.app.services.user_settings_service import init_db as init_settings_db
 from backend.app.services.material_service import init_materials_table
 from backend.app.services.system_prompts_service import init_db as init_system_prompts_db
+from backend.app.services.telegram_bot_service import init_telegram_bot_tables
 from backend.app.services.qdrant_service import QdrantService
 
 
@@ -59,6 +61,8 @@ async def lifespan(app: FastAPI):
     await init_materials_table()
     # Initialize system prompts table (admin defaults)
     await init_system_prompts_db()
+    # Initialize telegram bot tables
+    await init_telegram_bot_tables()
     # Initialize Qdrant collections (books_posts, books_objections, books_offers, transcriptions)
     try:
         qdrant_service = QdrantService()
@@ -154,6 +158,8 @@ app.include_router(transcription_router, prefix=settings.api_v1_prefix)
 app.include_router(telegram_auth_router, prefix=settings.api_v1_prefix)
 # Folders router - for organizing experts into folders
 app.include_router(folders_router, prefix=settings.api_v1_prefix)
+# Telegram bot router - for managing telegram survey bots (admin only)
+app.include_router(telegram_bot_router, prefix=settings.api_v1_prefix)
 
 
 # Favicon handler - return 204 (No Content) to prevent 404 errors

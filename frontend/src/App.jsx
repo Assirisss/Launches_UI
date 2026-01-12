@@ -14,6 +14,7 @@ import ObjectionHandler from './components/ObjectionHandler'
 import Settings from './components/Settings'
 import Materials from './components/Materials'
 import AdminPanel from './components/AdminPanel'
+import TelegramBot from './components/TelegramBot'
 import LoginPage from './components/LoginPage'
 import RegisterPage from './components/RegisterPage'
 import ProtectedRoute from './components/ProtectedRoute'
@@ -82,13 +83,22 @@ function Sidebar() {
           <span className="nav-text">Настройки</span>
         </Link>
         {user?.role === 'admin' && (
-          <Link
-            to="/admin"
-            className={`nav-item ${location.pathname === '/admin' ? 'active' : ''}`}
-          >
-            <span className="nav-icon">👑</span>
-            <span className="nav-text">Admin Panel</span>
-          </Link>
+          <>
+            <Link
+              to="/telegram-bot"
+              className={`nav-item ${location.pathname === '/telegram-bot' ? 'active' : ''}`}
+            >
+              <span className="nav-icon">🤖</span>
+              <span className="nav-text">Telegram Бот</span>
+            </Link>
+            <Link
+              to="/admin"
+              className={`nav-item ${location.pathname === '/admin' ? 'active' : ''}`}
+            >
+              <span className="nav-icon">👑</span>
+              <span className="nav-text">Admin Panel</span>
+            </Link>
+          </>
         )}
       </nav>
     </aside>
@@ -127,6 +137,7 @@ function App() {
                     <Route path="/materials" element={<Materials />} />
                     <Route path="/settings" element={<Settings />} />
                     <Route path="/admin" element={<AdminPanel />} />
+                    <Route path="/telegram-bot" element={<TelegramBot />} />
                     <Route path="/" element={<ExpertSelection />} />
                     {/* Старые маршруты для обратной совместимости */}
                     <Route path="/lightrag" element={<LightRAGWebUI />} />

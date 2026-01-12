@@ -995,7 +995,7 @@ async def generate_offer(expert_id: str, request_data: dict, current_user: dict 
         )
 
 
-@router.post("/{expert_id}/save-offer", response_model=dict)
+@router.post("/experts/{expert_id}/save-offer", response_model=dict)
 async def save_manual_offer(
     expert_id: str,
     request: OfferSaveRequest,
