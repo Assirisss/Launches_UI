@@ -95,6 +95,7 @@ async def create_bot(
 
             await question_service.create_question(
                 bot_id=bot["id"],
+                admin_user_id=admin_user["id"],
                 question_text=q_data.question_text,
                 question_order=q_data.question_order,
                 options=options
@@ -128,7 +129,7 @@ async def get_bot(admin_user: dict = Depends(require_admin)):
         Bot configuration or 404 if not found
     """
     try:
-        bot = await bot_service.get_bot_config()
+        bot = await bot_service.get_bot_config(admin_user["id"])
 
         if not bot:
             raise HTTPException(
@@ -171,7 +172,7 @@ async def update_bot(
         Updated bot configuration
     """
     try:
-        bot = await bot_service.update_bot_config(
+        bot = await bot_service.update_bot_config(admin_user["id"], 
             name=bot_data.name,
             bot_token=bot_data.bot_token
         )
@@ -204,7 +205,7 @@ async def delete_bot(admin_user: dict = Depends(require_admin)):
         Success message
     """
     try:
-        deleted = await bot_service.delete_bot_config()
+        deleted = await bot_service.delete_bot_config(admin_user["id"])
 
         if not deleted:
             raise HTTPException(
@@ -241,7 +242,7 @@ async def start_bot(admin_user: dict = Depends(require_admin)):
         Status with container_id and started_at
     """
     try:
-        result = await bot_service.start_bot_container()
+        result = await bot_service.start_bot_container(admin_user["id"])
 
         logger.info(f"Bot started by admin {admin_user['id']}")
 
@@ -271,7 +272,7 @@ async def stop_bot(admin_user: dict = Depends(require_admin)):
         Status with stopped_at
     """
     try:
-        result = await bot_service.stop_bot_container()
+        result = await bot_service.stop_bot_container(admin_user["id"])
 
         logger.info(f"Bot stopped by admin {admin_user['id']}")
 
@@ -301,7 +302,7 @@ async def get_status(admin_user: dict = Depends(require_admin)):
         Bot status with container info
     """
     try:
-        status_info = await bot_service.get_bot_status()
+        status_info = await bot_service.get_bot_status(admin_user["id"])
 
         return status_info
 
@@ -332,7 +333,7 @@ async def add_question(
         Created question
     """
     try:
-        bot = await bot_service.get_bot_config()
+        bot = await bot_service.get_bot_config(admin_user["id"])
         if not bot:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -349,6 +350,7 @@ async def add_question(
 
         created_question = await question_service.create_question(
             bot_id=bot["id"],
+            admin_user_id=admin_user["id"],
             question_text=question.question_text,
             question_order=question.question_order,
             options=options
@@ -404,6 +406,7 @@ async def update_question_endpoint(
 
         updated_question = await question_service.update_question(
             question_id=question_id,
+            admin_user_id=admin_user["id"],
             question_text=question.question_text,
             question_order=question.question_order,
             options=options
@@ -443,7 +446,7 @@ async def delete_question_endpoint(
         Success message
     """
     try:
-        deleted = await question_service.delete_question(question_id)
+        deleted = await question_service.delete_question(question_id, admin_user["id"])
 
         if not deleted:
             raise HTTPException(
@@ -478,7 +481,7 @@ async def list_questions(admin_user: dict = Depends(require_admin)):
         List of questions with options
     """
     try:
-        bot = await bot_service.get_bot_config()
+        bot = await bot_service.get_bot_config(admin_user["id"])
         if not bot:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -519,7 +522,7 @@ async def reorder_questions(
         Updated list of questions
     """
     try:
-        bot = await bot_service.get_bot_config()
+        bot = await bot_service.get_bot_config(admin_user["id"])
         if not bot:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -528,6 +531,7 @@ async def reorder_questions(
 
         questions = await question_service.reorder_questions(
             bot_id=bot["id"],
+            admin_user_id=admin_user["id"],
             question_orders=reorder_data.question_orders
         )
 
@@ -574,7 +578,7 @@ async def get_responses(
         if limit > 1000:
             limit = 1000
 
-        bot = await bot_service.get_bot_config()
+        bot = await bot_service.get_bot_config(admin_user["id"])
         if not bot:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -615,7 +619,7 @@ async def get_stats(admin_user: dict = Depends(require_admin)):
         Statistics with total count, completion rate, etc.
     """
     try:
-        bot = await bot_service.get_bot_config()
+        bot = await bot_service.get_bot_config(admin_user["id"])
         if not bot:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -647,7 +651,7 @@ async def export_responses(admin_user: dict = Depends(require_admin)):
         CSV file with all responses
     """
     try:
-        bot = await bot_service.get_bot_config()
+        bot = await bot_service.get_bot_config(admin_user["id"])
         if not bot:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -692,7 +696,7 @@ async def delete_all_responses(admin_user: dict = Depends(require_admin)):
         Number of deleted responses
     """
     try:
-        bot = await bot_service.get_bot_config()
+        bot = await bot_service.get_bot_config(admin_user["id"])
         if not bot:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -729,7 +733,7 @@ async def get_answer_distribution(admin_user: dict = Depends(require_admin)):
         Statistics with answer distribution for each question
     """
     try:
-        bot = await bot_service.get_bot_config()
+        bot = await bot_service.get_bot_config(admin_user["id"])
         if not bot:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,

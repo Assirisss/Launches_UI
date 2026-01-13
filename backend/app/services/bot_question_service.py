@@ -10,14 +10,17 @@ from backend.app.services.telegram_bot_service import get_bot_config
 logger = logging.getLogger(__name__)
 
 
-async def can_edit_bot() -> bool:
+async def can_edit_bot(admin_user_id: str) -> bool:
     """
     Check if bot can be edited (only when stopped).
+
+    Args:
+        admin_user_id: Admin user ID
 
     Raises:
         ValueError: If bot is running
     """
-    bot = await get_bot_config()
+    bot = await get_bot_config(admin_user_id)
     if bot and bot["status"] == "running":
         raise ValueError("Cannot edit bot while it is running. Stop the bot first.")
     return True
@@ -25,6 +28,7 @@ async def can_edit_bot() -> bool:
 
 async def create_question(
     bot_id: str,
+    admin_user_id: str,
     question_text: str,
     question_order: int,
     options: List[Dict[str, any]]
@@ -34,6 +38,7 @@ async def create_question(
 
     Args:
         bot_id: Bot ID
+        admin_user_id: Admin user ID
         question_text: Question text
         question_order: Order of the question (0, 1, 2, ...)
         options: List of dicts with 'option_text' and 'option_order'
@@ -44,7 +49,7 @@ async def create_question(
     Raises:
         ValueError: If bot is running or question_order already exists
     """
-    await can_edit_bot()
+    await can_edit_bot(admin_user_id)
 
     question_id = str(uuid.uuid4())
     now = datetime.utcnow()
@@ -168,6 +173,7 @@ async def get_questions_by_bot(bot_id: str) -> List[dict]:
 
 async def update_question(
     question_id: str,
+    admin_user_id: str,
     question_text: Optional[str] = None,
     question_order: Optional[int] = None,
     options: Optional[List[Dict[str, any]]] = None
@@ -177,6 +183,7 @@ async def update_question(
 
     Args:
         question_id: Question ID
+        admin_user_id: Admin user ID
         question_text: New question text (optional)
         question_order: New question order (optional)
         options: New list of options (optional, replaces all existing)
@@ -187,7 +194,7 @@ async def update_question(
     Raises:
         ValueError: If bot is running or question not found
     """
-    await can_edit_bot()
+    await can_edit_bot(admin_user_id)
 
     question = await get_question_by_id(question_id)
     if not question:
@@ -260,12 +267,13 @@ async def update_question(
     return await get_question_by_id(question_id)
 
 
-async def delete_question(question_id: str) -> bool:
+async def delete_question(question_id: str, admin_user_id: str) -> bool:
     """
     Delete question and its options.
 
     Args:
         question_id: Question ID
+        admin_user_id: Admin user ID
 
     Returns:
         True if deleted, False if not found
@@ -273,7 +281,7 @@ async def delete_question(question_id: str) -> bool:
     Raises:
         ValueError: If bot is running
     """
-    await can_edit_bot()
+    await can_edit_bot(admin_user_id)
 
     pool = await get_pool()
     async with pool.acquire() as conn:
@@ -289,12 +297,13 @@ async def delete_question(question_id: str) -> bool:
     return deleted
 
 
-async def reorder_questions(bot_id: str, question_orders: Dict[str, int]) -> List[dict]:
+async def reorder_questions(bot_id: str, admin_user_id: str, question_orders: Dict[str, int]) -> List[dict]:
     """
     Reorder questions for a bot.
 
     Args:
         bot_id: Bot ID
+        admin_user_id: Admin user ID
         question_orders: Dict mapping question_id to new question_order
 
     Returns:
@@ -303,7 +312,7 @@ async def reorder_questions(bot_id: str, question_orders: Dict[str, int]) -> Lis
     Raises:
         ValueError: If bot is running or duplicate orders
     """
-    await can_edit_bot()
+    await can_edit_bot(admin_user_id)
 
     # Check for duplicate orders
     orders = list(question_orders.values())

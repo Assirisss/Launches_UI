@@ -175,12 +175,12 @@ async def create_bot_config(
         Created bot configuration
 
     Raises:
-        ValueError: If a bot already exists
+        ValueError: If admin already has a bot
     """
-    # Check if bot already exists (only one bot allowed)
-    existing_bot = await get_bot_config()
+    # Check if this admin already has a bot (only one bot per admin)
+    existing_bot = await get_bot_config(admin_user_id)
     if existing_bot:
-        raise ValueError("Only one bot is allowed. Delete existing bot first.")
+        raise ValueError("You already have a bot. Delete your existing bot first.")
 
     # Encrypt token
     encrypted_token = cipher.encrypt(bot_token.encode()).decode()
@@ -200,14 +200,15 @@ async def create_bot_config(
         )
 
     logger.info(f"Bot config created: {bot_id} by admin {admin_user_id}")
-    return await get_bot_config()
+    return await get_bot_config(admin_user_id)
 
 
-async def get_bot_config(decrypt_token: bool = False) -> Optional[dict]:
+async def get_bot_config(admin_user_id: str, decrypt_token: bool = False) -> Optional[dict]:
     """
-    Get bot configuration.
+    Get bot configuration for specific admin user.
 
     Args:
+        admin_user_id: Admin user ID to filter by
         decrypt_token: Whether to decrypt and include bot_token in response
 
     Returns:
@@ -215,7 +216,10 @@ async def get_bot_config(decrypt_token: bool = False) -> Optional[dict]:
     """
     pool = await get_pool()
     async with pool.acquire() as conn:
-        row = await conn.fetchrow("SELECT * FROM telegram_bots LIMIT 1")
+        row = await conn.fetchrow(
+            "SELECT * FROM telegram_bots WHERE admin_user_id = $1",
+            admin_user_id
+        )
         if not row:
             return None
 
@@ -238,13 +242,15 @@ async def get_bot_config(decrypt_token: bool = False) -> Optional[dict]:
 
 
 async def update_bot_config(
+    admin_user_id: str,
     name: Optional[str] = None,
     bot_token: Optional[str] = None
 ) -> dict:
     """
-    Update bot configuration.
+    Update bot configuration for specific admin user.
 
     Args:
+        admin_user_id: Admin user ID
         name: New bot name (optional)
         bot_token: New bot token (optional, will be encrypted)
 
@@ -252,11 +258,11 @@ async def update_bot_config(
         Updated bot configuration
 
     Raises:
-        ValueError: If bot is running or not found
+        ValueError: If bot is running, not found, or not owned by this admin
     """
-    bot = await get_bot_config()
+    bot = await get_bot_config(admin_user_id)
     if not bot:
-        raise ValueError("Bot not found")
+        raise ValueError("Bot not found or you don't have permission to access it")
 
     if bot["status"] == "running":
         raise ValueError("Cannot update bot while it is running. Stop the bot first.")
@@ -292,20 +298,23 @@ async def update_bot_config(
         await conn.execute(query, *values)
 
     logger.info(f"Bot config updated: {bot['id']}")
-    return await get_bot_config()
+    return await get_bot_config(admin_user_id)
 
 
-async def delete_bot_config() -> bool:
+async def delete_bot_config(admin_user_id: str) -> bool:
     """
-    Delete bot configuration.
+    Delete bot configuration for specific admin user.
+
+    Args:
+        admin_user_id: Admin user ID
 
     Returns:
         True if deleted, False if not found
 
     Raises:
-        ValueError: If bot is running
+        ValueError: If bot is running or not owned by this admin
     """
-    bot = await get_bot_config()
+    bot = await get_bot_config(admin_user_id)
     if not bot:
         return False
 
@@ -316,7 +325,7 @@ async def delete_bot_config() -> bool:
     async with pool.acquire() as conn:
         await conn.execute("DELETE FROM telegram_bots WHERE id = $1", bot["id"])
 
-    logger.info(f"Bot config deleted: {bot['id']}")
+    logger.info(f"Bot config deleted: {bot['id']} by admin {admin_user_id}")
     return True
 
 
@@ -415,23 +424,26 @@ def _get_docker_network_name() -> str:
     return default_network
 
 
-async def start_bot_container() -> dict:
+async def start_bot_container(admin_user_id: str) -> dict:
     """
-    Start bot in separate Docker container.
+    Start bot in separate Docker container for specific admin user.
+
+    Args:
+        admin_user_id: Admin user ID
 
     Returns:
         Status dict with container_id and started_at
 
     Raises:
-        ValueError: If bot not configured, already running, or Docker unavailable
+        ValueError: If bot not configured, already running, not owned by admin, or Docker unavailable
         Exception: If container fails to start
     """
     if docker_client is None:
         raise ValueError("Docker client not available")
 
-    bot = await get_bot_config(decrypt_token=True)
+    bot = await get_bot_config(admin_user_id, decrypt_token=True)
     if not bot:
-        raise ValueError("No bot configured")
+        raise ValueError("No bot configured or you don't have permission to access it")
 
     if bot["status"] == "running":
         raise ValueError("Bot is already running")
@@ -550,22 +562,25 @@ async def start_bot_container() -> dict:
         raise
 
 
-async def stop_bot_container() -> dict:
+async def stop_bot_container(admin_user_id: str) -> dict:
     """
-    Stop and remove bot container.
+    Stop and remove bot container for specific admin user.
+
+    Args:
+        admin_user_id: Admin user ID
 
     Returns:
         Status dict with stopped_at
 
     Raises:
-        ValueError: If bot not configured, not running, or Docker unavailable
+        ValueError: If bot not configured, not running, not owned by admin, or Docker unavailable
     """
     if docker_client is None:
         raise ValueError("Docker client not available")
 
-    bot = await get_bot_config()
+    bot = await get_bot_config(admin_user_id)
     if not bot:
-        raise ValueError("No bot configured")
+        raise ValueError("No bot configured or you don't have permission to access it")
 
     if bot["status"] != "running":
         raise ValueError("Bot is not running")
@@ -602,14 +617,17 @@ async def stop_bot_container() -> dict:
     }
 
 
-async def get_bot_status() -> dict:
+async def get_bot_status(admin_user_id: str) -> dict:
     """
-    Get current bot status.
+    Get current bot status for specific admin user.
+
+    Args:
+        admin_user_id: Admin user ID
 
     Returns:
         Status dict with bot info and container status
     """
-    bot = await get_bot_config()
+    bot = await get_bot_config(admin_user_id)
     if not bot:
         return {"status": "not_configured"}
 
