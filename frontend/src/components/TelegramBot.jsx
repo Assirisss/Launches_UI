@@ -262,7 +262,8 @@ const TelegramBot = () => {
             </ol>
           </div>
 
-          <form onSubmit={handleCreateBot} className="bot-form">
+          <form onSubmit={handleCreateBot} className="bot-form" autoComplete="new-password">
+
             <div className="form-group">
               <label>Название бота</label>
               <input
@@ -270,6 +271,7 @@ const TelegramBot = () => {
                 value={botName}
                 onChange={(e) => setBotName(e.target.value)}
                 placeholder="Мой опросник"
+                autoComplete="off"
                 required
               />
             </div>
@@ -277,10 +279,15 @@ const TelegramBot = () => {
             <div className="form-group">
               <label>Bot Token (от @BotFather)</label>
               <input
-                type="password"
+                type="text"
                 value={botToken}
                 onChange={(e) => setBotToken(e.target.value)}
                 placeholder="1234567890:ABCdefGHIjklMNOpqrsTUVwxyz"
+                autoComplete="new-password"
+                data-lpignore="true"
+                data-1p-ignore="true"
+                data-form-type="other"
+                spellCheck="false"
                 required
               />
               <small>Токен будет зашифрован перед сохранением</small>
