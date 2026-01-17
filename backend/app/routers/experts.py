@@ -1,10 +1,12 @@
 """Experts management router."""
 import json
 import logging
+import os
 import sys
 from pathlib import Path
 from typing import List
 from fastapi import APIRouter, HTTPException, status, Depends
+import httpx
 
 # Handle imports - support both direct import and package import
 try:
@@ -41,6 +43,10 @@ except ImportError:
 router = APIRouter(tags=["Experts"])
 
 logger = logging.getLogger(__name__)
+
+# DeepSeek API configuration
+DEEPSEEK_API_KEY = os.getenv("DEEPSEEK_API_KEY", "")
+DEEPSEEK_API_URL = os.getenv("DEEPSEEK_API_URL", "https://api.deepseek.com")
 
 # Try to import LLMService - if it fails, the analyze endpoint will be disabled
 try:
@@ -375,7 +381,7 @@ async def get_expert_telegram_posts(expert_id: str, current_user: dict = Depends
 @router.post("/experts/{expert_id}/analyze")
 async def analyze_expert(expert_id: str, current_user: dict = Depends(get_current_user)):
     """
-    Analyze expert's posts using LLM to get general information, training info, offer points, and offer insights.
+    Analyze expert's posts using DeepSeek API to get general information, training info, offer points, and offer insights.
 
     Args:
         expert_id: Expert ID
@@ -390,10 +396,10 @@ async def analyze_expert(expert_id: str, current_user: dict = Depends(get_curren
             "offer_insights": "..."
         }
     """
-    if not LLM_SERVICE_AVAILABLE:
+    if not DEEPSEEK_API_KEY:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="LLM service is not available. Please configure POLZA_AI_API_KEY environment variable."
+            detail="DeepSeek API ключ не настроен. Пожалуйста, настройте DEEPSEEK_API_KEY в переменных окружения."
         )
 
     try:
@@ -499,28 +505,18 @@ async def analyze_expert(expert_id: str, current_user: dict = Depends(get_curren
             f"Using top {len(post_texts)} posts for analysis (total length: {total_length} chars)"
         )
         
-        # Check if user has API key configured
-        user_api_key = await get_user_api_key(current_user["id"])
-        if not user_api_key:
-            raise HTTPException(
-                status_code=403,
-                detail="API ключ не настроен. Перейдите в Настройки и добавьте ваш Polza.ai API ключ."
-            )
-        
-        # Create LLM service instance
-        llm_service = LLMService()
-        llm_service.set_api_key(user_api_key)  # Use user's API key
-        
         # System prompt
         system_prompt = """Ты — аналитик экспертов, который анализирует их Telegram-посты для составления коммерческого профиля.
 
 Твоя задача:
 1. На основе постов эксперта ответить на 5 структурированных вопросов.
-2. Отвечать чётко, конкретно, без воды и общих фраз.
+2. Отвечать ЧЁТКО И КРАТКО, без воды и общих фраз. Каждый ответ должен быть 3-5 предложений максимум.
 3. Если информации по какому-то вопросу нет в постах — напиши "Информация не найдена", но не придумывай.
-4. Выделяй факты, цифры, конкретные формулировки из постов эксперта.
-5. Если эксперт упоминает кейсы, достижения, цифры — обязательно включай их в ответ.
+4. Выделяй только ключевые факты, цифры, конкретные формулировки из постов эксперта.
+5. Если эксперт упоминает кейсы, достижения, цифры — кратко упомяни их (1-2 примера достаточно).
 6. Анализируй не только явный контент (что эксперт пишет), но и стиль подачи, tone of voice, ценности, которые транслирует.
+
+ВАЖНО: Отвечай кратко и по делу. Избегай развёрнутых объяснений. Цель — получить сжатую, структурированную информацию.
 
 Формат ответа — строго по структуре
 
@@ -566,34 +562,70 @@ async def analyze_expert(expert_id: str, current_user: dict = Depends(get_curren
 
 ---
 
-Ответь строго в формате:
+Ответь строго в формате (каждый ответ - 3-5 предложений, кратко и по делу):
 
 1. Профиль эксперта:
-[Твой развёрнутый ответ по всем подпунктам вопроса 1]
+[Краткий ответ: специализация, ниша, целевая аудитория, форматы работы]
 
 2. Продуктовая линейка:
-[Твой развёрнутый ответ по всем подпунктам вопроса 2]
+[Краткий ответ: основные продукты, флагман, ценовой сегмент, пробелы]
 
 3. Сильные стороны:
-[Твой развёрнутый ответ по всем подпунктам вопроса 3]
+[Краткий ответ: ключевые достижения/кейсы, уникальность, авторитет]
 
 4. Стиль и ценности:
-[Твой развёрнутый ответ по всем подпунктам вопроса 4]
+[Краткий ответ: tone of voice, ключевые ценности, боли аудитории, стиль подачи]
 
 5. Контекст для оффера:
-[Твой развёрнутый ответ по всем подпунктам вопроса 5]"""
+[Краткий ответ: текущие планы, опыт сотрудничества, запросы на развитие, ограничения]"""
         
-        # Call LLM
-        logger.info(f"Analyzing expert {expert_id} with {len(post_texts)} posts")
+        # Call DeepSeek API
+        logger.info(f"Analyzing expert {expert_id} with {len(post_texts)} posts using DeepSeek API")
         try:
-            analysis_text = await llm_service.generate_text(
-                prompt=user_prompt,
-                system_prompt=system_prompt,
-                temperature=0.7,
-                max_tokens=4000
-            )
+            async with httpx.AsyncClient(timeout=120.0) as client:
+                response = await client.post(
+                    f"{DEEPSEEK_API_URL}/chat/completions",
+                    headers={
+                        "Authorization": f"Bearer {DEEPSEEK_API_KEY}",
+                        "Content-Type": "application/json"
+                    },
+                    json={
+                        "model": "deepseek-chat",
+                        "messages": [
+                            {
+                                "role": "system",
+                                "content": system_prompt
+                            },
+                            {
+                                "role": "user",
+                                "content": user_prompt
+                            }
+                        ],
+                        "max_tokens": 2000,
+                        "temperature": 0.7
+                    }
+                )
+
+                if response.status_code != 200:
+                    logger.error(f"DeepSeek API error: {response.status_code} - {response.text}")
+                    raise HTTPException(
+                        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                        detail=f"Ошибка DeepSeek API: {response.status_code}"
+                    )
+
+                result_data = response.json()
+                analysis_text = result_data["choices"][0]["message"]["content"]
+
+                if not analysis_text or not analysis_text.strip():
+                    raise HTTPException(
+                        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                        detail="Пустой ответ от DeepSeek API"
+                    )
+
+        except HTTPException:
+            raise
         except Exception as e:
-            logger.error(f"Error calling LLM service: {e}")
+            logger.error(f"Error calling DeepSeek API: {e}")
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail=f"Failed to analyze posts: {str(e)}"
@@ -740,10 +772,10 @@ async def generate_offer(expert_id: str, request_data: dict, current_user: dict 
             "offer": "..."
         }
     """
-    if not LLM_SERVICE_AVAILABLE:
+    if not DEEPSEEK_API_KEY:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="LLM service is not available. Please configure POLZA_AI_API_KEY environment variable."
+            detail="DeepSeek API ключ не настроен. Пожалуйста, настройте DEEPSEEK_API_KEY в переменных окружения."
         )
 
     try:
@@ -804,18 +836,6 @@ async def generate_offer(expert_id: str, request_data: dict, current_user: dict 
                         posts_context = "\n\n---\n\n".join(post_texts)
             except json.JSONDecodeError:
                 logger.warning(f"Failed to parse telegram_posts for expert {expert_id}")
-        
-        # Check if user has API key configured
-        user_api_key = await get_user_api_key(current_user["id"])
-        if not user_api_key:
-            raise HTTPException(
-                status_code=403,
-                detail="API ключ не настроен. Перейдите в Настройки и добавьте ваш Polza.ai API ключ."
-            )
-        
-        # Create LLM service instance
-        llm_service = LLMService()
-        llm_service.set_api_key(user_api_key)  # Use user's API key
         
         # System prompt
         # System prompt - используем кастомный промпт из запроса, если есть
@@ -953,17 +973,53 @@ async def generate_offer(expert_id: str, request_data: dict, current_user: dict 
 
 Не пиши ничего кроме текста оффера (без пояснений, заголовков "Оффер:", комментариев)."""
         
-        # Call LLM
-        logger.info(f"Generating offer for expert {expert_id} on topic: {topic}")
+        # Call DeepSeek API
+        logger.info(f"Generating offer for expert {expert_id} on topic: {topic} using DeepSeek API")
         try:
-            offer_text = await llm_service.generate_text(
-                prompt=user_prompt,
-                system_prompt=system_prompt,
-                temperature=0.8,
-                max_tokens=1500
-            )
+            async with httpx.AsyncClient(timeout=120.0) as client:
+                response = await client.post(
+                    f"{DEEPSEEK_API_URL}/chat/completions",
+                    headers={
+                        "Authorization": f"Bearer {DEEPSEEK_API_KEY}",
+                        "Content-Type": "application/json"
+                    },
+                    json={
+                        "model": "deepseek-chat",
+                        "messages": [
+                            {
+                                "role": "system",
+                                "content": system_prompt
+                            },
+                            {
+                                "role": "user",
+                                "content": user_prompt
+                            }
+                        ],
+                        "max_tokens": 1500,
+                        "temperature": 0.8
+                    }
+                )
+
+                if response.status_code != 200:
+                    logger.error(f"DeepSeek API error: {response.status_code} - {response.text}")
+                    raise HTTPException(
+                        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                        detail=f"Ошибка DeepSeek API: {response.status_code}"
+                    )
+
+                result_data = response.json()
+                offer_text = result_data["choices"][0]["message"]["content"]
+
+                if not offer_text or not offer_text.strip():
+                    raise HTTPException(
+                        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                        detail="Пустой ответ от DeepSeek API"
+                    )
+
+        except HTTPException:
+            raise
         except Exception as e:
-            logger.error(f"Error calling LLM service: {e}")
+            logger.error(f"Error calling DeepSeek API: {e}")
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail=f"Failed to generate offer: {str(e)}"

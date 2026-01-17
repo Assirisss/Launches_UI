@@ -1,5 +1,6 @@
 """Grammar and spelling check router."""
 import logging
+import os
 import sys
 from pathlib import Path
 from fastapi import APIRouter, HTTPException, status, Depends
@@ -12,16 +13,9 @@ router = APIRouter(tags=["Grammar"])
 
 logger = logging.getLogger(__name__)
 
-# Try to import LLMService - if it fails, the grammar check endpoint will be disabled
-try:
-    from backend.app.services.llm_service import LLMService, get_user_api_key
-    LLM_SERVICE_AVAILABLE = True
-    logger.info("LLMService module loaded successfully for grammar check")
-except ImportError as e:
-    logger.warning(f"LLMService not available: {e}. Grammar check endpoint will be disabled.")
-    LLM_SERVICE_AVAILABLE = False
-    LLMService = None
-    get_user_api_key = None
+# DeepSeek API configuration
+DEEPSEEK_API_KEY = os.getenv("DEEPSEEK_API_KEY", "")
+DEEPSEEK_API_URL = os.getenv("DEEPSEEK_API_URL", "https://api.deepseek.com")
 
 
 class GrammarCheckRequest(BaseModel):
@@ -36,11 +30,11 @@ class GrammarCheckResponse(BaseModel):
 
 @router.post("/grammar/check", response_model=GrammarCheckResponse)
 async def check_grammar(request: GrammarCheckRequest, current_user: dict = Depends(get_current_user)):
-    """Check grammar and spelling in text using YandexGPT-5.1-Pro."""
-    if not LLM_SERVICE_AVAILABLE:
+    """Check grammar and spelling in text using DeepSeek API."""
+    if not DEEPSEEK_API_KEY:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="LLMService is not available. Please configure POLZA_AI_API_KEY."
+            detail="DeepSeek API ключ не настроен. Пожалуйста, настройте DEEPSEEK_API_KEY в переменных окружения."
         )
 
     if not request.text or not request.text.strip():
@@ -50,17 +44,6 @@ async def check_grammar(request: GrammarCheckRequest, current_user: dict = Depen
         )
 
     try:
-        # Check if user has API key configured
-        user_api_key = await get_user_api_key(current_user["id"])
-        if not user_api_key:
-            raise HTTPException(
-                status_code=403,
-                detail="API ключ не настроен. Перейдите в Настройки и добавьте ваш Polza.ai API ключ."
-            )
-
-        # Initialize LLMService
-        llm_service = LLMService()
-        llm_service.set_api_key(user_api_key)  # Use user's API key
 
         # System prompt for grammar checking
         system_prompt = """Ты — редактор текстов, специализирующийся на проверке орфографии и грамматики русского языка.
@@ -94,63 +77,68 @@ async def check_grammar(request: GrammarCheckRequest, current_user: dict = Depen
         # User prompt with the text to check
         user_prompt = f"Проверь и исправь следующий текст:\n\n{text_to_check}"
 
-        # Call LLM with YandexGPT-5.1-Pro model
-        # Try YandexGPT first, fallback to gpt-4o-mini if it fails
-        model_name = "yandex/yandexgpt-5-1-pro"
-        response = None
-        last_error = None
+        # Call DeepSeek API
+        logger.info(f"Calling DeepSeek API for grammar check, temperature: 0.2")
+        logger.info(f"User prompt length: {len(user_prompt)} chars, System prompt length: {len(system_prompt)} chars")
         
         try:
-            logger.info(f"Calling LLM with model: {model_name}, temperature: 0.2")
-            logger.info(f"User prompt length: {len(user_prompt)} chars, System prompt length: {len(system_prompt)} chars")
-            response = await llm_service.generate_text(
-                prompt=user_prompt,
-                system_prompt=system_prompt,
-                override_model=model_name,
-                temperature=0.2
-            )
-            logger.info(f"LLM response received, length: {len(response) if response else 0}")
-        except Exception as e:
-            last_error = e
-            logger.warning(f"Failed to use model {model_name}: {type(e).__name__}: {e}", exc_info=True)
-            # Try fallback to gpt-4o-mini
-            logger.info("Trying fallback model: openai/gpt-4o-mini")
-            try:
-                response = await llm_service.generate_text(
-                    prompt=user_prompt,
-                    system_prompt=system_prompt,
-                    override_model="openai/gpt-4o-mini",
-                    temperature=0.2
-                )
-                logger.info(f"Fallback model succeeded, response length: {len(response) if response else 0}")
-            except Exception as fallback_error:
-                logger.error(f"Fallback model also failed: {type(fallback_error).__name__}: {fallback_error}", exc_info=True)
-                # Get detailed error message
-                error_detail = str(fallback_error)
-                if isinstance(fallback_error, httpx.HTTPStatusError):
-                    try:
-                        error_data = fallback_error.response.json()
-                        error_detail = error_data.get("error", {}).get("message", str(fallback_error.response.text))
-                    except:
-                        error_detail = str(fallback_error.response.text)
-                elif isinstance(last_error, httpx.HTTPStatusError):
-                    try:
-                        error_data = last_error.response.json()
-                        error_detail = error_data.get("error", {}).get("message", str(last_error.response.text))
-                    except:
-                        error_detail = str(last_error.response.text)
-                
-                raise HTTPException(
-                    status_code=status.HTTP_502_BAD_GATEWAY,
-                    detail=f"Ошибка API модели: {error_detail}. Проверьте, что модель доступна в вашем API ключе."
+            async with httpx.AsyncClient(timeout=120.0) as client:
+                api_response = await client.post(
+                    f"{DEEPSEEK_API_URL}/chat/completions",
+                    headers={
+                        "Authorization": f"Bearer {DEEPSEEK_API_KEY}",
+                        "Content-Type": "application/json"
+                    },
+                    json={
+                        "model": "deepseek-chat",
+                        "messages": [
+                            {
+                                "role": "system",
+                                "content": system_prompt
+                            },
+                            {
+                                "role": "user",
+                                "content": user_prompt
+                            }
+                        ],
+                        "max_tokens": 4000,
+                        "temperature": 0.2
+                    }
                 )
 
-        # Check if we got a response
-        if response is None:
-            logger.error("LLM service returned None response")
+                if api_response.status_code != 200:
+                    logger.error(f"DeepSeek API error: {api_response.status_code} - {api_response.text}")
+                    error_detail = "Unknown error"
+                    try:
+                        error_data = api_response.json()
+                        error_detail = error_data.get("error", {}).get("message", str(api_response.text))
+                    except:
+                        error_detail = str(api_response.text)
+                    
+                    raise HTTPException(
+                        status_code=status.HTTP_502_BAD_GATEWAY,
+                        detail=f"Ошибка DeepSeek API ({api_response.status_code}): {error_detail}"
+                    )
+
+                result_data = api_response.json()
+                response = result_data["choices"][0]["message"]["content"]
+
+                if not response or not response.strip():
+                    logger.error("DeepSeek API returned empty response")
+                    raise HTTPException(
+                        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                        detail="Пустой ответ от DeepSeek API"
+                    )
+
+                logger.info(f"DeepSeek API response received, length: {len(response)}")
+
+        except HTTPException:
+            raise
+        except Exception as e:
+            logger.error(f"Error calling DeepSeek API: {type(e).__name__}: {e}", exc_info=True)
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail="Модель не вернула ответ. Попробуйте еще раз или используйте другую модель."
+                detail=f"Ошибка при вызове DeepSeek API: {str(e)}"
             )
 
         # Parse response
