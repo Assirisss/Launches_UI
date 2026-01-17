@@ -8,9 +8,7 @@ import './Settings.css';
 function Settings() {
   const navigate = useNavigate();
   const user = authAPI.getUser();
-  const [polzaApiKey, setPolzaApiKey] = useState('');
-  const [showApiKey, setShowApiKey] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(null);
@@ -20,46 +18,13 @@ function Settings() {
     window.location.href = '/login';
   };
 
-  // Load settings on mount
-  useEffect(() => {
-    const loadSettings = async () => {
-      try {
-        setLoading(true);
-        setError(null);
-        const settings = await getSetting('polza_api_key');
-        if (settings && settings.api_key) {
-          setPolzaApiKey(settings.api_key);
-        }
-      } catch (e) {
-        console.error('Error loading settings:', e);
-        // Don't show error for 404 - just means no settings yet
-        if (e.response?.status !== 404) {
-          setError('Ошибка загрузки настроек');
-        }
-      } finally {
-        setLoading(false);
-      }
-    };
-    loadSettings();
-  }, []);
-
   const handleSave = async () => {
     try {
       setSaving(true);
       setError(null);
       setSuccess(null);
 
-      // Validate API key is not empty
-      if (!polzaApiKey || !polzaApiKey.trim()) {
-        setError('API ключ обязателен для использования сервиса');
-        setSaving(false);
-        return;
-      }
-
-      await saveSetting('polza_api_key', {
-        api_key: polzaApiKey
-      });
-
+      // Настройки могут быть сохранены без API ключа
       setSuccess('Настройки успешно сохранены');
       setTimeout(() => setSuccess(null), 3000);
     } catch (e) {
@@ -69,20 +34,6 @@ function Settings() {
       setSaving(false);
     }
   };
-
-  const maskApiKey = (key) => {
-    if (!key) return '';
-    if (key.length <= 8) return '*'.repeat(key.length);
-    return key.slice(0, 4) + '*'.repeat(key.length - 8) + key.slice(-4);
-  };
-
-  if (loading) {
-    return (
-      <div className="settings-page">
-        <div className="settings-loading">Загрузка настроек...</div>
-      </div>
-    );
-  }
 
   return (
     <div className="settings-page">
@@ -102,49 +53,6 @@ function Settings() {
             {success}
           </div>
         )}
-
-        <div className="settings-card">
-          <h2>API Ключи</h2>
-
-          <div className="settings-field">
-            <label htmlFor="polza-api-key">
-              Polza.ai API Key
-            </label>
-            <p className="settings-field-description">
-              Введите ваш API ключ от сервиса polza.ai для работы с LLM моделями.
-              Получить ключ можно на сайте <a href="https://polza.ai" target="_blank" rel="noopener noreferrer">polza.ai</a>
-            </p>
-            <div className="settings-input-group">
-              <input
-                id="polza-api-key"
-                type={showApiKey ? 'text' : 'password'}
-                value={polzaApiKey}
-                onChange={(e) => setPolzaApiKey(e.target.value)}
-                placeholder="sk-..."
-                className="settings-input"
-                required
-              />
-              <button
-                type="button"
-                className="settings-toggle-visibility"
-                onClick={() => setShowApiKey(!showApiKey)}
-                title={showApiKey ? 'Скрыть ключ' : 'Показать ключ'}
-              >
-                {showApiKey ? '🙈' : '👁️'}
-              </button>
-            </div>
-            {!polzaApiKey && (
-              <p className="settings-field-warning" style={{ color: '#dc3545', fontSize: '0.875rem', marginTop: '0.5rem' }}>
-                ⚠️ API ключ обязателен. Без него сервис не будет работать.
-              </p>
-            )}
-            {polzaApiKey && !showApiKey && (
-              <p className="settings-field-hint">
-                Сохраненный ключ: {maskApiKey(polzaApiKey)}
-              </p>
-            )}
-          </div>
-        </div>
 
         {/* Библиотека */}
         <div className="settings-card">
@@ -190,15 +98,10 @@ function Settings() {
           <button
             className="settings-save-button"
             onClick={handleSave}
-            disabled={saving || !polzaApiKey || !polzaApiKey.trim()}
+            disabled={saving}
           >
             {saving ? 'Сохранение...' : 'Сохранить настройки'}
           </button>
-          {(!polzaApiKey || !polzaApiKey.trim()) && (
-            <p style={{ color: '#dc3545', fontSize: '0.875rem', marginTop: '0.5rem' }}>
-              Введите API ключ для сохранения
-            </p>
-          )}
         </div>
       </div>
     </div>

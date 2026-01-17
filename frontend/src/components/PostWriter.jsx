@@ -13,20 +13,11 @@ function PostWriter() {
   const [post, setPost] = useState('');
   const [feedback, setFeedback] = useState('');
   const [regenerating, setRegenerating] = useState(false);
-  const [model, setModel] = useState('gpt-4o');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [logs, setLogs] = useState([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settings, setSettings] = useState(null);
-  const [availableModels, setAvailableModels] = useState([
-    { value: 'gpt-4o', label: 'OpenAI: GPT-4o', cost: '≈ $0.003 за пост' },
-    { value: 'gpt-4o-mini', label: 'OpenAI: GPT-4o Mini', cost: '≈ $0.001 за пост' },
-    { value: 'gpt-4.1', label: 'OpenAI: GPT-4.1', cost: '≈ $0.002 за пост' },
-    { value: 'claude-sonnet-4', label: 'Claude Sonnet 4', cost: '≈ $0.003 за пост' },
-    { value: 'claude-opus-4', label: 'Claude Opus 4', cost: '≈ $0.015 за пост' },
-    { value: 'deepseek-v3', label: 'DeepSeek V3', cost: '≈ $0.001 за пост' },
-  ]);
   const postTextareaRef = useRef(null);
 
   // Загрузка настроек из API при монтировании
@@ -39,27 +30,8 @@ function PostWriter() {
           console.log('Настройки загружены из API:', {
             hasSystemPrompt: !!loadedSettings.systemPrompt,
             systemPromptLength: loadedSettings.systemPrompt?.length || 0,
-            hasPromptTemplate: !!loadedSettings.promptTemplate,
-            modelsCount: loadedSettings.availableModels?.length || 0
+            hasPromptTemplate: !!loadedSettings.promptTemplate
           });
-
-          // Обновляем список доступных моделей (только видимые)
-          if (loadedSettings.availableModels) {
-            const visibleModels = loadedSettings.availableModels
-              .filter(m => m.visible)
-              .map(m => ({
-                value: m.value,
-                label: m.label,
-                cost: m.cost
-              }));
-            if (visibleModels.length > 0) {
-              setAvailableModels(visibleModels);
-              // Если текущая модель не видна, переключаемся на первую видимую
-              if (!visibleModels.find(m => m.value === model)) {
-                setModel(visibleModels[0].value);
-              }
-            }
-          }
         } else {
           console.log('Настройки не найдены, будут использованы значения по умолчанию');
         }
@@ -100,24 +72,6 @@ function PostWriter() {
 
   const handleSettingsSave = (newSettings) => {
     setSettings(newSettings);
-    
-    // Обновляем список доступных моделей
-    if (newSettings.availableModels) {
-      const visibleModels = newSettings.availableModels
-        .filter(m => m.visible)
-        .map(m => ({
-          value: m.value,
-          label: m.label,
-          cost: m.cost
-        }));
-      if (visibleModels.length > 0) {
-        setAvailableModels(visibleModels);
-        // Если текущая модель не видна, переключаемся на первую видимую
-        if (!visibleModels.find(m => m.value === model)) {
-          setModel(visibleModels[0].value);
-        }
-      }
-    }
   };
 
   const generatePost = async () => {
@@ -133,7 +87,6 @@ function PostWriter() {
 
     addLog('Начало генерации поста...', 'info');
     addLog(`Тема поста: "${topic}"`, 'info');
-    addLog(`Модель: ${model}`, 'info');
     
     // Получаем настройки использования библиотеки и графа знаний из settings
     const useBooksLibrary = settings?.useBooksLibrary !== undefined ? settings.useBooksLibrary : true;
@@ -149,22 +102,15 @@ function PostWriter() {
       addLog('Поиск информации об эксперте в LightRAG...', 'info');
       
       // Подготовка данных для запроса с учетом настроек
+      // Используем DeepSeek API
       const requestData = {
         topic,
         meaning: meaning.trim() || undefined,
-        model,
+        model: 'deepseek-v3',
+        api_model: 'deepseek/deepseek-chat-v3.1',
         use_books_library: useBooksLibrary,
         use_knowledge_graph: useKnowledgeGraph
       };
-      
-      // Находим выбранную модель в настройках для получения apiModel
-      if (settings && settings.availableModels) {
-        const selectedModelConfig = settings.availableModels.find(m => m.value === model);
-        if (selectedModelConfig && selectedModelConfig.apiModel) {
-          // Отправляем apiModel как часть данных модели
-          requestData.api_model = selectedModelConfig.apiModel;
-        }
-      }
       
       // Добавляем кастомные промпты из настроек, если они есть
       if (settings) {
@@ -273,23 +219,16 @@ function PostWriter() {
 
     addLog('Начало перегенерации поста...', 'info');
     addLog(`Пожелания: "${feedback}"`, 'info');
-    addLog(`Модель: ${model}`, 'info');
 
     try {
       // Подготовка данных для запроса
+      // Используем DeepSeek API
       const requestData = {
         post: previousPost,
         feedback: feedback.trim(),
-        model
+        model: 'deepseek-v3',
+        api_model: 'deepseek/deepseek-chat-v3.1'
       };
-      
-      // Находим выбранную модель в настройках для получения apiModel
-      if (settings && settings.availableModels) {
-        const selectedModelConfig = settings.availableModels.find(m => m.value === model);
-        if (selectedModelConfig && selectedModelConfig.apiModel) {
-          requestData.api_model = selectedModelConfig.apiModel;
-        }
-      }
       
       // Добавляем кастомный системный промпт для перегенерации из настроек, если есть
       if (settings && settings.regeneratePrompt) {
@@ -359,7 +298,6 @@ function PostWriter() {
     setMeaning('');
     setPost('');
     setFeedback('');
-    setModel('gpt-4o');
     setError(null);
     setLogs([]);
   };
@@ -385,21 +323,6 @@ function PostWriter() {
 
       <div className="post-writer-content">
         <div className="input-section">
-          <div className="model-row">
-            <div className="model-select">
-              <label htmlFor="model-select">Модель:</label>
-              <select
-                id="model-select"
-                value={model}
-                onChange={(e) => setModel(e.target.value)}
-                disabled={loading}
-              >
-                {availableModels.map(opt => (
-                  <option key={opt.value} value={opt.value}>{opt.label}</option>
-                ))}
-              </select>
-            </div>
-          </div>
           <label htmlFor="topic-input">
             Тема поста:
           </label>

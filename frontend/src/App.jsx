@@ -18,7 +18,6 @@ import TelegramBot from './components/TelegramBot'
 import LoginPage from './components/LoginPage'
 import RegisterPage from './components/RegisterPage'
 import ProtectedRoute from './components/ProtectedRoute'
-import ApiKeyWarning from './components/ApiKeyWarning'
 import { setupAxiosInterceptors } from './api/axiosSetup'
 import { authAPI } from './api/auth'
 import './App.css'
@@ -123,7 +122,6 @@ function App() {
           <Route path="/*" element={
             <ProtectedRoute>
               <div className="App">
-                <ApiKeyWarning />
                 <Sidebar />
                 <div className="main-content">
                   <Routes>

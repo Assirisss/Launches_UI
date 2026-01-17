@@ -4,7 +4,7 @@ import { authAPI } from '../api/auth';
 import './AuthPages.css';
 
 function LoginPage() {
-  const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -16,7 +16,7 @@ function LoginPage() {
     setLoading(true);
 
     try {
-      const data = await authAPI.login(username, password);
+      const data = await authAPI.login(email, password);
 
       // Save token and user to localStorage
       localStorage.setItem('auth_token', data.access_token);
@@ -26,7 +26,7 @@ function LoginPage() {
       navigate('/');
     } catch (err) {
       console.error('Login error:', err);
-      setError(err.response?.data?.detail || 'Ошибка входа. Проверьте логин и пароль.');
+      setError(err.response?.data?.detail || 'Ошибка входа. Проверьте email и пароль.');
     } finally {
       setLoading(false);
     }
@@ -48,12 +48,13 @@ function LoginPage() {
           )}
 
           <div className="form-group">
-            <label htmlFor="username">Логин</label>
+            <label htmlFor="email">Email</label>
             <input
-              type="text"
-              id="username"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
+              type="email"
+              id="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="example@email.com"
               required
               autoFocus
               disabled={loading}

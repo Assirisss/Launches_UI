@@ -14,7 +14,6 @@ from pydantic import BaseModel, Field
 import httpx
 
 from backend.app.services import LLMService, EmbeddingService, QdrantService
-from backend.app.services.llm_service import get_user_api_key
 from backend.app.services.embedding_service import get_user_embedding_api_key
 from backend.app.core.dependencies import get_current_user
 
@@ -22,6 +21,8 @@ router = APIRouter(prefix="/posts", tags=["Posts"])
 logger = logging.getLogger(__name__)
 
 LIGHTRAG_URL = os.getenv("LIGHTRAG_URL", "http://lightrag:9621")
+DEEPSEEK_API_KEY = os.getenv("DEEPSEEK_API_KEY", "")
+DEEPSEEK_API_URL = os.getenv("DEEPSEEK_API_URL", "https://api.deepseek.com")
 
 # Lazy service initialization
 embedding_service = None
@@ -112,12 +113,11 @@ async def generate_post(request: PostGenerateRequest, current_user: dict = Depen
         logging.info(f"[{timestamp}] [{log_type.upper()}] {message}")
 
     try:
-        # Check if user has API key configured
-        user_api_key = await get_user_api_key(current_user["id"])
-        if not user_api_key:
+        # Check if DeepSeek API key is configured
+        if not DEEPSEEK_API_KEY:
             raise HTTPException(
-                status_code=403,
-                detail="API ключ не настроен. Перейдите в Настройки и добавьте ваш Polza.ai API ключ."
+                status_code=500,
+                detail="DeepSeek API ключ не настроен на сервере. Обратитесь к администратору."
             )
 
         # Начало генерации - логируем только тему
@@ -135,7 +135,8 @@ async def generate_post(request: PostGenerateRequest, current_user: dict = Depen
             add_log(f"Запрос к Qdrant: '{search_query}'", "info")
             
             try:
-                embedding = get_embedding_service(api_key=user_api_key)
+                # Use DEEPSEEK_API_KEY for embeddings
+                embedding = get_embedding_service(api_key=DEEPSEEK_API_KEY)
                 qdrant = get_qdrant_service()
 
                 # Check if collection exists
@@ -312,22 +313,11 @@ async def generate_post(request: PostGenerateRequest, current_user: dict = Depen
         add_log("Генерация поста...", "info")
 
         llm = get_llm_service()
-        llm.set_api_key(user_api_key)
+        llm.set_api_key(DEEPSEEK_API_KEY)
+        llm.api_url = DEEPSEEK_API_URL
 
-        # Map UI model to API model name
-        if request.api_model and request.api_model.strip():
-            llm_model = request.api_model
-        else:
-            model_map = {
-                "gpt-4o": "openai/gpt-4o",
-                "gpt-4o-mini": "openai/gpt-4o-mini",
-                "gpt-4.1": "openai/gpt-4.1",
-                "claude-sonnet-4": "anthropic/claude-sonnet-4",
-                "claude-opus-4": "anthropic/claude-opus-4",
-                "deepseek-v3": "deepseek/deepseek-chat-v3.1",
-            }
-            model_value = (request.model or "gpt-4o").lower()
-            llm_model = model_map.get(model_value, "openai/gpt-4o")
+        # Always use DeepSeek model
+        llm_model = "deepseek-chat"
 
         # Use custom system prompt if provided, otherwise use default
         if request.system_prompt and request.system_prompt.strip():
@@ -426,8 +416,8 @@ async def generate_post(request: PostGenerateRequest, current_user: dict = Depen
                 raise ValueError("LLM model is required")
             
             # Проверяем, что API key установлен
-            if not user_api_key:
-                raise ValueError("API key is not configured")
+            if not DEEPSEEK_API_KEY:
+                raise ValueError("DeepSeek API key is not configured")
 
             add_log(f"Вызов LLM: модель={llm_model}, промпт={len(user_prompt)} символов", "info")
             
@@ -511,12 +501,11 @@ async def regenerate_post(request: PostRegenerateRequest, current_user: dict = D
         logging.info(f"[{timestamp}] [{log_type.upper()}] {message}")
 
     try:
-        # Check if user has API key configured
-        user_api_key = await get_user_api_key(current_user["id"])
-        if not user_api_key:
+        # Check if DeepSeek API key is configured
+        if not DEEPSEEK_API_KEY:
             raise HTTPException(
-                status_code=403,
-                detail="API ключ не настроен. Перейдите в Настройки и добавьте ваш Polza.ai API ключ."
+                status_code=500,
+                detail="DeepSeek API ключ не настроен на сервере. Обратитесь к администратору."
             )
 
         add_log("Начало перегенерации поста", "info")
@@ -527,10 +516,11 @@ async def regenerate_post(request: PostRegenerateRequest, current_user: dict = D
 
         # Get LLM service
         llm = get_llm_service()
-        llm.set_api_key(user_api_key)  # Use user's API key
+        llm.set_api_key(DEEPSEEK_API_KEY)
+        llm.api_url = DEEPSEEK_API_URL
 
-        # Determine model to use
-        llm_model = request.api_model if request.api_model else request.model
+        # Always use DeepSeek model
+        llm_model = "deepseek-chat"
 
         # Prepare system prompt - prioritize regenerate_prompt over system_prompt
         if request.regenerate_prompt:

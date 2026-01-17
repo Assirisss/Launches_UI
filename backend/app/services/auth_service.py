@@ -10,18 +10,18 @@ from backend.app.models.user import UserRole, TokenData
 logger = logging.getLogger(__name__)
 
 
-async def login_user(username: str, password: str) -> Optional[dict]:
+async def login_user(email: str, password: str) -> Optional[dict]:
     """
     Login user and return access token.
 
     Args:
-        username: Username
+        email: User email address
         password: Password
 
     Returns:
         Dictionary with access_token, token_type and user info
     """
-    user = await authenticate_user(username, password)
+    user = await authenticate_user(email, password)
     if not user:
         return None
 

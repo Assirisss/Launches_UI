@@ -20,7 +20,7 @@ class UserCreate(BaseModel):
 
 class UserLogin(BaseModel):
     """Model for user login."""
-    username: str = Field(..., description="Username")
+    email: EmailStr = Field(..., description="Email address")
     password: str = Field(..., description="Password")
 
 

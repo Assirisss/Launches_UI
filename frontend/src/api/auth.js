@@ -14,10 +14,10 @@ export const authAPI = {
     return response.data;
   },
 
-  // Login with username and password
-  async login(username, password) {
+  // Login with email and password
+  async login(email, password) {
     const response = await axiosInstance.post(`${AUTH_URL}/auth/login`, {
-      username,
+      email,
       password
     });
     return response.data;

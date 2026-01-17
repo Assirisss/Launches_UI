@@ -432,7 +432,7 @@ async def process_objection(request: ObjectionRequest, current_user: dict = Depe
                                 "content": user_prompt
                             }
                         ],
-                        "max_tokens": 3000,
+                        "max_tokens": 1500,
                         "temperature": 0.7
                     }
                 )

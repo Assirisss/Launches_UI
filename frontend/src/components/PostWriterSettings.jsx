@@ -44,42 +44,7 @@ const DEFAULT_REGENERATE_TEMPLATE = `Перепиши следующий пос�
 
 Перепиши пост, учитывая все пожелания, но сохраняя основную суть и структуру. Используй Telegram форматирование.`;
 
-const DEFAULT_MODELS = [
-  { value: 'gpt-4o', label: 'OpenAI: GPT-4o', cost: '≈ $0.003', visible: true, apiModel: 'openai/gpt-4o', isDefault: true },
-  { value: 'gpt-4o-mini', label: 'OpenAI: GPT-4o Mini', cost: '≈ $0.001', visible: true, apiModel: 'openai/gpt-4o-mini', isDefault: true },
-  { value: 'gpt-4.1', label: 'OpenAI: GPT-4.1', cost: '≈ $0.002', visible: true, apiModel: 'openai/gpt-4.1', isDefault: true },
-  { value: 'claude-sonnet-4', label: 'Claude Sonnet 4', cost: '≈ $0.003', visible: true, apiModel: 'anthropic/claude-sonnet-4', isDefault: true },
-  { value: 'claude-opus-4', label: 'Claude Opus 4', cost: '≈ $0.015', visible: true, apiModel: 'anthropic/claude-opus-4', isDefault: true },
-  { value: 'deepseek-v3', label: 'DeepSeek V3', cost: '≈ $0.001', visible: true, apiModel: 'deepseek/deepseek-chat-v3.1', isDefault: true },
-];
-
 const STORAGE_KEY = 'postWriterSettings';
-
-// Функция для конвертации стоимости из долларов в рубли
-const convertToRubles = (costStr) => {
-  // Извлекаем число из строки вида "≈ $0.003"
-  const match = costStr.match(/\$?([\d.]+)/);
-  if (!match) return '';
-  
-  const dollars = parseFloat(match[1]);
-  if (isNaN(dollars)) return '';
-  
-  // Курс доллара к рублю (примерно 95 руб за доллар на декабрь 2024)
-  const exchangeRate = 95;
-  const rubles = dollars * exchangeRate;
-  
-  // Форматируем результат
-  if (rubles < 0.01) {
-    // Если меньше 1 копейки, показываем в копейках с большей точностью
-    return `≈ ${(rubles * 100).toFixed(2)} коп.`;
-  } else if (rubles < 1) {
-    // Если меньше 1 рубля, показываем в копейках
-    return `≈ ${Math.round(rubles * 100)} коп.`;
-  } else {
-    // Если больше 1 рубля, показываем в рублях
-    return `≈ ${rubles.toFixed(2)}₽`;
-  }
-};
 
 function PostWriterSettings({ isOpen, onClose, onSave }) {
   const [systemPrompt, setSystemPrompt] = useState(DEFAULT_SYSTEM_PROMPT);
@@ -89,16 +54,12 @@ function PostWriterSettings({ isOpen, onClose, onSave }) {
   const [showLogs, setShowLogs] = useState(true);
   const [useBooksLibrary, setUseBooksLibrary] = useState(true);
   const [useKnowledgeGraph, setUseKnowledgeGraph] = useState(true);
-  const [models, setModels] = useState(DEFAULT_MODELS);
-  const [newModel, setNewModel] = useState({ label: '', cost: '', apiModel: '' });
   const [errors, setErrors] = useState({});
-  const [showAddModel, setShowAddModel] = useState(false);
   const [expandedSections, setExpandedSections] = useState({
     systemPrompt: false,
     promptTemplate: false,
     regeneratePrompt: false,
     regenerateTemplate: false,
-    models: false,
   });
 
   const toggleSection = (section) => {
@@ -123,15 +84,6 @@ function PostWriterSettings({ isOpen, onClose, onSave }) {
         if (userSettings.showLogs !== undefined) setShowLogs(userSettings.showLogs);
         if (userSettings.useBooksLibrary !== undefined) setUseBooksLibrary(userSettings.useBooksLibrary);
         if (userSettings.useKnowledgeGraph !== undefined) setUseKnowledgeGraph(userSettings.useKnowledgeGraph);
-        if (userSettings.availableModels) {
-          // Объединяем дефолтные модели с сохраненными
-          const defaultModelsMap = new Map(DEFAULT_MODELS.map(m => [m.value, m]));
-          const savedModels = userSettings.availableModels.map(m => ({
-            ...m,
-            isDefault: defaultModelsMap.has(m.value)
-          }));
-          setModels(savedModels);
-        }
         return;
       }
 
@@ -146,14 +98,6 @@ function PostWriterSettings({ isOpen, onClose, onSave }) {
           if (systemPrompts.showLogs !== undefined) setShowLogs(systemPrompts.showLogs);
           if (systemPrompts.useBooksLibrary !== undefined) setUseBooksLibrary(systemPrompts.useBooksLibrary);
           if (systemPrompts.useKnowledgeGraph !== undefined) setUseKnowledgeGraph(systemPrompts.useKnowledgeGraph);
-          if (systemPrompts.availableModels) {
-            const defaultModelsMap = new Map(DEFAULT_MODELS.map(m => [m.value, m]));
-            const savedModels = systemPrompts.availableModels.map(m => ({
-              ...m,
-              isDefault: defaultModelsMap.has(m.value)
-            }));
-            setModels(savedModels);
-          }
           return;
         }
       } catch (e) {
@@ -170,7 +114,6 @@ function PostWriterSettings({ isOpen, onClose, onSave }) {
       setShowLogs(true);
       setUseBooksLibrary(true);
       setUseKnowledgeGraph(true);
-      setModels(DEFAULT_MODELS);
 
     } catch (e) {
       console.error('Error loading post writer settings:', e);
@@ -182,7 +125,6 @@ function PostWriterSettings({ isOpen, onClose, onSave }) {
       setShowLogs(true);
       setUseBooksLibrary(true);
       setUseKnowledgeGraph(true);
-      setModels(DEFAULT_MODELS);
     }
   };
 
@@ -230,7 +172,6 @@ function PostWriterSettings({ isOpen, onClose, onSave }) {
       showLogs,
       useBooksLibrary,
       useKnowledgeGraph,
-      availableModels: models,
     };
 
     try {
@@ -261,55 +202,9 @@ function PostWriterSettings({ isOpen, onClose, onSave }) {
       setShowLogs(true);
       setUseBooksLibrary(true);
       setUseKnowledgeGraph(true);
-      setModels(DEFAULT_MODELS);
     }
 
     setErrors({});
-  };
-
-  const toggleModelVisibility = (value) => {
-    setModels(models.map(m => 
-      m.value === value ? { ...m, visible: !m.visible } : m
-    ));
-  };
-
-  const addCustomModel = () => {
-    const newErrors = { ...errors };
-    
-    if (!newModel.label.trim()) {
-      newErrors.newModel = 'Название модели обязательно';
-      setErrors(newErrors);
-      return;
-    }
-    
-    if (!newModel.apiModel.trim()) {
-      newErrors.newModel = 'API Model Name обязательно';
-      setErrors(newErrors);
-      return;
-    }
-
-    const value = newModel.label.toLowerCase().replace(/\s+/g, '-');
-    if (models.some(m => m.value === value)) {
-      newErrors.newModel = 'Модель с таким названием уже существует';
-      setErrors(newErrors);
-      return;
-    }
-
-    setModels([...models, {
-      value,
-      label: newModel.label.trim(),
-      cost: newModel.cost.trim() || '≈ $0.001',
-      visible: true,
-      apiModel: newModel.apiModel.trim(),
-      isDefault: false,
-    }]);
-
-    setNewModel({ label: '', cost: '', apiModel: '' });
-    setErrors({ ...errors, newModel: '' });
-  };
-
-  const removeCustomModel = (value) => {
-    setModels(models.filter(m => m.value !== value));
   };
 
   // Блокировка прокрутки фона при открытом модальном окне
@@ -550,107 +445,6 @@ function PostWriterSettings({ isOpen, onClose, onSave }) {
               />
               <span>🕸️ Использовать граф знаний</span>
             </label>
-          </div>
-
-          {/* Models Management */}
-          <div className="settings-section">
-            <button
-              type="button"
-              className="settings-section-toggle"
-              onClick={() => toggleSection('models')}
-            >
-              <span className="toggle-icon">{expandedSections.models ? '🔽' : '▶️'}</span>
-              <span className="toggle-text">Управление моделями</span>
-            </button>
-            {expandedSections.models && (
-              <div className="settings-section-content">
-                <label>Управление моделями:</label>
-                
-                {/* Список моделей */}
-                <div className="models-list">
-                  {models.map(model => (
-                    <div key={model.value} className="model-item">
-                      <div className="model-item-main">
-                        <input
-                          type="checkbox"
-                          id={`model-${model.value}`}
-                          checked={model.visible}
-                          onChange={() => toggleModelVisibility(model.value)}
-                          disabled={!model.visible && models.filter(m => m.visible).length === 1}
-                        />
-                        <label htmlFor={`model-${model.value}`} className="model-label">
-                          <strong>{model.label}</strong>
-                          <span className="model-details">
-                            {model.cost} ({convertToRubles(model.cost)}) • {model.apiModel}
-                          </span>
-                        </label>
-                      </div>
-                      {!model.isDefault && (
-                        <button
-                          className="model-remove-btn"
-                          onClick={() => removeCustomModel(model.value)}
-                          title="Удалить модель"
-                        >
-                          🗑️
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                </div>
-
-                {/* Добавление новой модели */}
-                <div className="add-model-toggle-section">
-                  <button
-                    type="button"
-                    className="toggle-add-model-btn"
-                    onClick={() => setShowAddModel(!showAddModel)}
-                  >
-                    <span className="toggle-icon">{showAddModel ? '🔽' : '▶️'}</span>
-                    <span className="toggle-text">
-                      {showAddModel ? 'Скрыть' : 'Показать'} добавление кастомных моделей
-                    </span>
-                  </button>
-                </div>
-                
-                {showAddModel && (
-                  <div className="add-model-section">
-                    <h4>Добавить кастомную модель:</h4>
-                    <div className="add-model-form">
-                      <input
-                        type="text"
-                        placeholder="Название (например: GPT-4 Turbo)"
-                        value={newModel.label}
-                        onChange={(e) => setNewModel({ ...newModel, label: e.target.value })}
-                        className="add-model-input"
-                      />
-                      <input
-                        type="text"
-                        placeholder="API Model Name (например: gpt-4-turbo)"
-                        value={newModel.apiModel}
-                        onChange={(e) => setNewModel({ ...newModel, apiModel: e.target.value })}
-                        className="add-model-input"
-                      />
-                      <input
-                        type="text"
-                        placeholder="Стоимость (например: ≈ $0.0015)"
-                        value={newModel.cost}
-                        onChange={(e) => setNewModel({ ...newModel, cost: e.target.value })}
-                        className="add-model-input"
-                      />
-                      <button
-                        className="add-model-btn"
-                        onClick={addCustomModel}
-                      >
-                        ➕ Добавить
-                      </button>
-                    </div>
-                    {errors.newModel && (
-                      <div className="settings-error">{errors.newModel}</div>
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
           </div>
         </div>
 

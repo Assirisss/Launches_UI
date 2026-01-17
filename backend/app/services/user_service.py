@@ -215,18 +215,18 @@ async def list_users() -> List[dict]:
         raise
 
 
-async def authenticate_user(username: str, password: str) -> Optional[dict]:
+async def authenticate_user(email: str, password: str) -> Optional[dict]:
     """
-    Authenticate user by username and password.
+    Authenticate user by email and password.
 
     Args:
-        username: Username
+        email: User email address
         password: Plain password
 
     Returns:
         User dict if authenticated, None otherwise
     """
-    user = await get_user_by_username(username)
+    user = await get_user_by_email(email)
     if not user:
         return None
 

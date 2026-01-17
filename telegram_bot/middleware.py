@@ -22,3 +22,4 @@ class BotContextMiddleware(BaseMiddleware):
         data["questions"] = self.questions
         return await handler(event, data)
 
+

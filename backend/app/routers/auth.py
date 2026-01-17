@@ -1,7 +1,8 @@
 """Authentication and user management router."""
 import logging
 from typing import List
-from fastapi import APIRouter, HTTPException, status, Depends
+from datetime import datetime
+from fastapi import APIRouter, HTTPException, status, Depends, Request
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
 from backend.app.models.user import (
@@ -11,6 +12,9 @@ from backend.app.services.user_service import (
     create_user, list_users, count_users, get_user_by_username, get_user_by_email
 )
 from backend.app.services.auth_service import login_user, get_current_user_from_token
+from backend.app.services.rate_limit_service import (
+    check_rate_limit, record_failed_attempt, clear_rate_limit
+)
 from backend.app.services.lightrag_workspace_service import initialize_workspace_for_user
 from backend.app.core.dependencies import get_current_user
 
@@ -69,7 +73,7 @@ async def register_user(user_data: UserCreate):
             )
 
         # Login and return token
-        token_data = await login_user(user_data.username, user_data.password)
+        token_data = await login_user(user_data.email, user_data.password)
 
         if not token_data:
             raise HTTPException(
@@ -95,20 +99,74 @@ async def register_user(user_data: UserCreate):
         )
 
 
+def get_client_ip(request: Request) -> str:
+    """
+    Get client IP address from request.
+    Handles X-Forwarded-For header for proxied requests.
+    """
+    # Check X-Forwarded-For header first (for proxied requests)
+    forwarded = request.headers.get("X-Forwarded-For")
+    if forwarded:
+        # X-Forwarded-For can contain multiple IPs, take the first one
+        ip = forwarded.split(",")[0].strip()
+        return ip
+    
+    # Check X-Real-IP header (alternative proxy header)
+    real_ip = request.headers.get("X-Real-IP")
+    if real_ip:
+        return real_ip.strip()
+    
+    # Fall back to direct connection IP
+    if request.client:
+        return request.client.host
+    
+    return "unknown"
+
+
 @router.post("/auth/login", response_model=Token)
-async def login(user_data: UserLogin):
-    """Login with username and password."""
+async def login(user_data: UserLogin, request: Request):
+    """Login with email and password with rate limiting protection."""
     try:
-        token_data = await login_user(user_data.username, user_data.password)
+        # Get client IP address
+        ip_address = get_client_ip(request)
+        email = user_data.email
+        
+        # Check rate limit before attempting authentication
+        is_blocked, blocked_until = await check_rate_limit(email, ip_address)
+        
+        if is_blocked and blocked_until:
+            # Calculate remaining time
+            now = datetime.utcnow()
+            remaining_seconds = int((blocked_until - now).total_seconds())
+            remaining_minutes = max(1, remaining_seconds // 60)
+            
+            logger.warning(
+                f"Login attempt blocked for email={email}, ip={ip_address}. "
+                f"Blocked for {remaining_minutes} more minute(s)"
+            )
+            
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=f"Too many failed login attempts. Please try again in {remaining_minutes} minute(s).",
+            )
+        
+        # Attempt authentication
+        token_data = await login_user(email, user_data.password)
 
         if not token_data:
+            # Record failed attempt
+            await record_failed_attempt(email, ip_address)
+            logger.warning(f"Failed login attempt for email={email}, ip={ip_address}")
+            
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Incorrect username or password",
+                detail="Incorrect email or password",
                 headers={"WWW-Authenticate": "Bearer"},
             )
 
-        logger.info(f"User logged in: {user_data.username}")
+        # Successful login - clear rate limit records
+        await clear_rate_limit(email, ip_address)
+        logger.info(f"User logged in successfully: {email} from {ip_address}")
         return token_data
 
     except HTTPException:
