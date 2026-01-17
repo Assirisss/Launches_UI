@@ -962,6 +962,9 @@ def _extract_pdf_pypdf(file_bytes: bytes, password: str = None) -> str:
 
     pdf_file = BytesIO(file_bytes)
     reader = PdfReader(pdf_file)
+    
+    total_pages = len(reader.pages)
+    logger.info(f"Starting PDF extraction: {total_pages} pages to process")
 
     # Check if PDF is encrypted
     if reader.is_encrypted:
@@ -972,11 +975,40 @@ def _extract_pdf_pypdf(file_bytes: bytes, password: str = None) -> str:
         if decrypt_result == 0:
             raise Exception("Incorrect PDF password")
 
-    # Extract text from all pages
+    # Extract text from all pages with progress logging
     content = ""
-    for page in reader.pages:
-        content += page.extract_text() + "\n"
-
+    processed_pages = 0
+    
+    for page_num, page in enumerate(reader.pages, start=1):
+        try:
+            page_text = page.extract_text()
+            content += page_text + "\n"
+            processed_pages += 1
+            
+            # Log progress every 10 pages or for the last page
+            if page_num % 10 == 0 or page_num == total_pages:
+                logger.info(
+                    f"PDF extraction progress: {processed_pages}/{total_pages} pages processed "
+                    f"({processed_pages * 100 // total_pages}%)"
+                )
+        except Exception as e:
+            # Log error but continue processing other pages
+            logger.warning(
+                f"Error extracting text from page {page_num}/{total_pages}: {str(e)}. "
+                f"Continuing with remaining pages..."
+            )
+            # Add placeholder to maintain page structure
+            content += f"\n[Page {page_num}: Error extracting text - {str(e)}]\n"
+            processed_pages += 1
+    
+    logger.info(
+        f"PDF extraction completed: {processed_pages}/{total_pages} pages processed. "
+        f"Total extracted text length: {len(content)} characters"
+    )
+    
+    if not content.strip():
+        raise Exception("No text content could be extracted from PDF")
+    
     return content
 
 
@@ -1359,14 +1391,33 @@ async def pipeline_enqueue_file(
 
                 case ".pdf":
                     try:
+                        logger.info(
+                            f"[File Extraction]Starting PDF processing for {file_path.name} "
+                            f"(size: {file_size} bytes)"
+                        )
                         # Try DOCLING first if configured and available
                         if (
                             global_args.document_loading_engine == "DOCLING"
                             and _is_docling_available()
                         ):
-                            content = await asyncio.to_thread(
-                                _convert_with_docling, file_path
+                            logger.info(
+                                f"[File Extraction]Using DOCLING engine for {file_path.name}"
                             )
+                            # Add timeout for DOCLING processing (30 minutes for very large files)
+                            try:
+                                content = await asyncio.wait_for(
+                                    asyncio.to_thread(
+                                        _convert_with_docling, file_path
+                                    ),
+                                    timeout=1800.0,  # 30 minutes timeout
+                                )
+                            except asyncio.TimeoutError:
+                                error_msg = (
+                                    f"PDF processing timeout after 30 minutes for {file_path.name}. "
+                                    f"File may be too large or corrupted."
+                                )
+                                logger.error(f"[File Extraction]{error_msg}")
+                                raise Exception(error_msg)
                         else:
                             if (
                                 global_args.document_loading_engine == "DOCLING"
@@ -1376,11 +1427,30 @@ async def pipeline_enqueue_file(
                                     f"DOCLING engine configured but not available for {file_path.name}. Falling back to pypdf."
                                 )
                             # Use pypdf (non-blocking via to_thread)
-                            content = await asyncio.to_thread(
-                                _extract_pdf_pypdf,
-                                file,
-                                global_args.pdf_decrypt_password,
+                            logger.info(
+                                f"[File Extraction]Using pypdf engine for {file_path.name}"
                             )
+                            # Add timeout for PDF processing (30 minutes for very large files)
+                            try:
+                                content = await asyncio.wait_for(
+                                    asyncio.to_thread(
+                                        _extract_pdf_pypdf,
+                                        file,
+                                        global_args.pdf_decrypt_password,
+                                    ),
+                                    timeout=1800.0,  # 30 minutes timeout
+                                )
+                            except asyncio.TimeoutError:
+                                error_msg = (
+                                    f"PDF processing timeout after 30 minutes for {file_path.name}. "
+                                    f"File may be too large or corrupted."
+                                )
+                                logger.error(f"[File Extraction]{error_msg}")
+                                raise Exception(error_msg)
+                        logger.info(
+                            f"[File Extraction]PDF processing completed for {file_path.name}. "
+                            f"Extracted {len(content)} characters"
+                        )
                     except Exception as e:
                         error_files = [
                             {

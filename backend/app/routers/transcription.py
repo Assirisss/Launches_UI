@@ -106,6 +106,30 @@ async def start_transcription(
     }
 
 
+@router.get("/status/{task_id}")
+async def get_task_status(
+    task_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """
+    Получить текущий статус задачи транскрибации.
+
+    Args:
+        task_id: ID задачи
+        current_user: Текущий пользователь (из токена)
+
+    Returns:
+        Текущий статус задачи или 404 если задача не найдена
+    """
+    status = transcription_manager.get_task_status(task_id)
+    if status is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Task {task_id} not found"
+        )
+    return status
+
+
 @router.get("/list")
 async def list_transcriptions(
     limit: int = 50,

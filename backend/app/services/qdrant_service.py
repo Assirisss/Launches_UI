@@ -364,6 +364,7 @@ class QdrantService:
         file_size: int,
         user_id: str,
         collection_name: str = "transcriptions",
+        title: Optional[str] = None,
     ) -> str:
         """Save transcription to Qdrant"""
         name = collection_name
@@ -371,18 +372,24 @@ class QdrantService:
 
         zero_vector = [0.0] * self.vector_size
 
+        payload = {
+            "text": text,
+            "filename": filename,
+            "file_size": file_size,
+            "text_length": len(text),
+            "user_id": user_id,
+            "created_at": datetime.now().isoformat(),
+            "timestamp": int(time.time()),
+        }
+        
+        # Добавляем title если указан
+        if title:
+            payload["title"] = title
+
         point = PointStruct(
             id=transcription_id,
             vector=zero_vector,
-            payload={
-                "text": text,
-                "filename": filename,
-                "file_size": file_size,
-                "text_length": len(text),
-                "user_id": user_id,
-                "created_at": datetime.now().isoformat(),
-                "timestamp": int(time.time()),
-            },
+            payload=payload,
         )
 
         client = self._get_client()
@@ -430,6 +437,7 @@ class QdrantService:
                 "user_id": payload.get("user_id", ""),
                 "created_at": payload.get("created_at", ""),
                 "timestamp": payload.get("timestamp", 0),
+                "title": payload.get("title", None),
             })
 
         transcriptions.sort(key=lambda x: x.get("timestamp", 0), reverse=True)

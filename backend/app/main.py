@@ -21,6 +21,7 @@ from backend.app.routers.admin import router as admin_router
 from backend.app.routers.telegram_auth import router as telegram_auth_router
 from backend.app.routers.folders import router as folders_router
 from backend.app.routers.telegram_bot import router as telegram_bot_router
+from backend.app.routers.extract import router as extract_router
 
 # Try to import grammar router
 try:
@@ -154,6 +155,8 @@ if GRAMMAR_AVAILABLE and grammar_router:
 app.include_router(lightrag_router, prefix=settings.api_v1_prefix)
 # Transcription router with WebSocket support
 app.include_router(transcription_router, prefix=settings.api_v1_prefix)
+# Extract router - for structuring text files
+app.include_router(extract_router, prefix=settings.api_v1_prefix)
 # Telegram auth router - for per-user Telegram sessions
 app.include_router(telegram_auth_router, prefix=settings.api_v1_prefix)
 # Folders router - for organizing experts into folders

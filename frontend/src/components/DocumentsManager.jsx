@@ -247,7 +247,8 @@ function DocumentsManager() {
     setDocuments(prevDocs => prevDocs.filter(doc => doc.id !== docId));
     
     try {
-      const result = await documentsAPI.deleteDocument(docId, false, false);
+      // Передаем delete_file=true чтобы удалить физический файл
+      const result = await documentsAPI.deleteDocument(docId, true, false);
       console.log('Delete API response:', result);
       
       // Проверяем статус ответа (как в LightRAG)

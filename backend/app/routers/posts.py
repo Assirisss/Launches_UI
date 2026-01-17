@@ -120,130 +120,98 @@ async def generate_post(request: PostGenerateRequest, current_user: dict = Depen
                 detail="API ключ не настроен. Перейдите в Настройки и добавьте ваш Polza.ai API ключ."
             )
 
-        add_log(f"Начало генерации поста для темы: '{request.topic}'", "info")
-        if request.meaning:
-            add_log(f"Смысл поста: '{request.meaning}'", "info")
-        if request.model:
-            add_log(f"Выбранная модель: {request.model}", "info")
+        # Начало генерации - логируем только тему
+        add_log(f"Генерация поста для темы: '{request.topic}'", "info")
 
         # Step 1: Search for writing techniques in books library (if enabled)
         books_context_parts = []
         use_books = request.use_books_library if request.use_books_library is not None else True
 
         if use_books:
-            add_log("Поиск техник написания постов в библиотеке книг...", "info")
+            # Запрос к Qdrant (библиотека книг)
+            search_query = request.topic
+            if request.meaning and request.meaning.strip():
+                search_query = f"{request.topic}. {request.meaning}"
+            add_log(f"Запрос к Qdrant: '{search_query}'", "info")
+            
             try:
                 embedding = get_embedding_service(api_key=user_api_key)
                 qdrant = get_qdrant_service()
 
                 # Check if collection exists
-                try:
-                    collections = qdrant.get_collections()
-                    add_log(f"Доступные коллекции в Qdrant: {collections}", "info")
-                    if "books_posts" not in collections:
-                        add_log("Коллекция 'books_posts' не найдена в Qdrant", "error")
-                        # Try to get collection info to see what's available
-                        if collections:
-                            add_log(f"Используем первую доступную коллекцию: {collections[0]}", "info")
-                            collection_name = collections[0]
-                        else:
-                            add_log("В Qdrant нет коллекций. Загрузите книги в библиотеку.", "error")
-                            collection_name = None
+                collections = qdrant.get_collections()
+                if "books_posts" not in collections:
+                    if collections:
+                        collection_name = collections[0]
                     else:
-                        collection_name = "books_posts"
-                        # Check collection info
-                        try:
-                            collection_info = qdrant.get_collection_info(collection_name)
-                            points_count = collection_info.get("vectors_count", 0)
-                            add_log(f"Коллекция '{collection_name}' содержит {points_count} точек", "info")
-                            if points_count == 0:
-                                add_log("Коллекция пуста. Загрузите книги в библиотеку.", "error")
-                        except Exception as e:
-                            add_log(f"Не удалось получить информацию о коллекции: {str(e)}", "error")
-                except Exception as e:
-                    add_log(f"Ошибка при проверке коллекций: {str(e)}", "error")
-                    collection_name = "books_posts"  # Try default anyway
+                        collection_name = None
+                else:
+                    collection_name = "books_posts"
 
                 if collection_name:
-                    # Create search query - combine topic and meaning if available
-                    search_query = request.topic
-                    if request.meaning and request.meaning.strip():
-                        search_query = f"{request.topic}. {request.meaning}"
-
-                    add_log(f"Поисковый запрос: '{search_query}'", "info")
-
                     # Generate embedding for query
                     query_embedding = await embedding.get_embedding(search_query)
 
                     if query_embedding:
-                        add_log(f"Вектор запроса создан, размер: {len(query_embedding)}", "info")
                         # Search in books library
                         book_results = qdrant.search(
                             query_vector=query_embedding,
-                            limit=5,  # Get top 5 most relevant chunks
+                            limit=5,
                             collection_name=collection_name,
-                            user_id=current_user["id"]  # Filter by user for multi-user isolation
+                            user_id=current_user["id"]
                         )
 
-                        add_log(f"Поиск выполнен, получено результатов: {len(book_results) if book_results else 0}", "info")
-
                         if book_results:
-                            add_log(f"Найдено {len(book_results)} релевантных фрагментов из книг по написанию постов", "success")
-                            for i, result in enumerate(book_results[:5], 1):  # Limit to top 5
+                            # Информация от Qdrant
+                            books_count = len(book_results)
+                            books_text_preview = ""
+                            for i, result in enumerate(book_results[:5], 1):
                                 if result.text and result.text.strip():
-                                    book_title = result.book_title or "Книга по написанию постов"
-                                    score = result.score if hasattr(result, 'score') else 0.0
-                                    add_log(f"Фрагмент {i}: из '{book_title}' (score: {score:.4f})", "info")
+                                    book_title = result.book_title or "Книга"
                                     books_context_parts.append(
                                         f"[Из книги '{book_title}']: {result.text.strip()}"
                                     )
+                                    if i == 1:
+                                        books_text_preview = result.text.strip()[:100] + "..."
+                            
+                            add_log(f"Qdrant: найдено {books_count} фрагментов. Пример: {books_text_preview}", "success")
                         else:
-                            add_log("В библиотеке книг не найдено релевантных материалов", "info")
+                            add_log("Qdrant: релевантных материалов не найдено", "info")
                     else:
-                        add_log("Не удалось создать вектор для поиска в библиотеке", "error")
+                        add_log("Qdrant: ошибка создания вектора", "error")
                 else:
-                    add_log("Не удалось определить коллекцию для поиска", "error")
+                    add_log("Qdrant: коллекция не найдена", "error")
             except Exception as e:
-                import traceback
-                error_details = traceback.format_exc()
-                add_log(f"Ошибка при поиске в библиотеке книг: {str(e)}", "error")
-                add_log(f"Детали ошибки: {error_details}", "error")
-                # Continue without books context if search fails
+                add_log(f"Qdrant: ошибка - {str(e)}", "error")
         else:
-            add_log("Использование библиотеки книг отключено", "info")
+            add_log("Qdrant: отключен", "info")
 
         # Step 2: Search for information in LightRAG (only if enabled)
         use_graph = request.use_knowledge_graph if request.use_knowledge_graph is not None else True
 
         context_parts = []
-
-        # Add books context first (writing techniques and theory)
-        if books_context_parts:
-            context_parts.append("=== ТЕХНИКИ И ТЕОРИЯ НАПИСАНИЯ ПОСТОВ ===")
-            context_parts.extend(books_context_parts)
-            context_parts.append("")  # Empty line separator
+        lightrag_context_parts = []  # Отдельный список для LightRAG контекста
 
         if use_graph:
-            add_log("Поиск информации об эксперте в LightRAG...", "info")
-            add_log("Используется режим 'mix' с графом знаний", "info")
-
+            # Запрос к LightRAG
+            add_log(f"Запрос к LightRAG: '{request.topic}'", "info")
+            
             async with httpx.AsyncClient(timeout=60.0) as client:
-                # Query LightRAG for information
                 lightrag_query = {
                     "query": request.topic,
-                    "mode": "mix",  # Uses knowledge graph
-                    "top_k": 10,
-                    "chunk_top_k": 5,
+                    "mode": "mix",
+                    "top_k": 15,
+                    "chunk_top_k": 10,
                     "include_references": True,
                     "include_chunk_content": True,
-                    "only_need_context": False,  # We need the response too
+                    "only_need_context": False,
                 }
-
+                
                 try:
                     lightrag_response = await client.post(
                         f"{LIGHTRAG_URL}/query",
                         json=lightrag_query,
-                        headers={"LIGHTRAG-WORKSPACE": str(current_user["id"])},  # User isolation
+                        headers={"LIGHTRAG-WORKSPACE": str(current_user["id"])},
                         timeout=60.0
                     )
                     lightrag_response.raise_for_status()
@@ -253,61 +221,103 @@ async def generate_post(request: PostGenerateRequest, current_user: dict = Depen
                     response_text = lightrag_data.get("response", "")
                     references = lightrag_data.get("references", [])
 
-                    add_log(f"Найдено {len(references)} источников информации", "success")
-
-                    # Add LightRAG information
-                    if response_text:
-                        context_parts.append("=== ИНФОРМАЦИЯ ПО ТЕМЕ ===")
-                        context_parts.append(f"Основная информация: {response_text}")
+                    # Add LightRAG information to separate list (PRIORITY - goes first)
+                    lightrag_chunks_added = 0
+                    
+                    if response_text and response_text.strip():
+                        lightrag_context_parts.append("=== ИНФОРМАЦИЯ ПО ТЕМЕ (LightRAG) ===")
+                        lightrag_context_parts.append(f"Основная информация: {response_text}")
+                        lightrag_chunks_added += 2
 
                     # Add chunk content from references
-                    for ref in references[:5]:  # Limit to 5 references
-                        content = ref.get("content", [])
-                        if isinstance(content, list):
-                            for chunk in content[:2]:  # Max 2 chunks per reference
-                                if isinstance(chunk, str) and chunk.strip():
-                                    context_parts.append(chunk.strip())
-                        elif isinstance(content, str) and content.strip():
-                            context_parts.append(content.strip())
+                    if references:
+                        lightrag_context_parts.append("=== ДОПОЛНИТЕЛЬНАЯ ИНФОРМАЦИЯ ИЗ ДОКУМЕНТОВ (LightRAG) ===")
+                        for ref in references[:10]:
+                            content = ref.get("content", [])
+                            file_path = ref.get("file_path", "неизвестный файл")
+                            
+                            if isinstance(content, list) and content:
+                                for chunk in content[:4]:
+                                    if isinstance(chunk, str) and chunk.strip():
+                                        lightrag_context_parts.append(f"[Из документа '{file_path}']: {chunk.strip()}")
+                                        lightrag_chunks_added += 1
+                            elif isinstance(content, str) and content.strip():
+                                lightrag_context_parts.append(f"[Из документа '{file_path}']: {content.strip()}")
+                                lightrag_chunks_added += 1
 
-                    total_parts = len(context_parts)
-                    books_parts = len(books_context_parts)
-                    lightrag_parts = total_parts - books_parts
-                    add_log(f"Собрано {total_parts} фрагментов контекста ({books_parts} из книг, {lightrag_parts} из LightRAG)", "info")
+                    # Информация от LightRAG
+                    if lightrag_context_parts:
+                        lightrag_total_chars = sum(len(part) for part in lightrag_context_parts)
+                        response_preview = response_text[:150] + "..." if response_text and len(response_text) > 150 else (response_text or "нет")
+                        add_log(f"LightRAG: {len(references)} источников, {lightrag_chunks_added} фрагментов, {lightrag_total_chars} символов. Ответ: {response_preview}", "success")
+                    else:
+                        add_log("LightRAG: информация не найдена", "warning")
 
                 except httpx.ConnectError:
-                    add_log("Ошибка: LightRAG недоступен", "error")
-                    if not context_parts:
-                        context_parts.append(f"Тема: {request.topic}")
+                    add_log("LightRAG: недоступен", "error")
                 except Exception as e:
-                    add_log(f"Ошибка при запросе к LightRAG: {str(e)}", "error")
-                    if not context_parts:
-                        context_parts.append(f"Тема: {request.topic}")
+                    add_log(f"LightRAG: ошибка - {str(e)}", "error")
         else:
-            add_log("Использование LightRAG отключено", "info")
-            if not context_parts:
-                context_parts.append(f"Тема: {request.topic}")
+            add_log("LightRAG: отключен", "info")
 
-        # Build final context
-        context = "\n\n".join(context_parts[:15])  # Limit total chunks (increased for books)
+        # Составление финального контекста
+        lightrag_chars = sum(len(part) for part in lightrag_context_parts) if lightrag_context_parts else 0
+        books_chars = sum(len(part) for part in books_context_parts) if books_context_parts else 0
+        total_chars = lightrag_chars + books_chars
+        
+        # Собираем финальный контекст с приоритетом LightRAG
+        final_parts = []
+        
+        # 1. Сначала добавляем ВЕСЬ LightRAG контекст (приоритет!)
+        if lightrag_context_parts:
+            final_parts.extend(lightrag_context_parts)
+        
+        # 2. Затем добавляем книги, но с умным ограничением если нужно
+        if books_context_parts:
+            final_parts.append("")
+            final_parts.append("=== ТЕХНИКИ И ТЕОРИЯ НАПИСАНИЯ ПОСТОВ (Библиотека книг) ===")
+            
+            if total_chars > 3000:
+                books_limit = max(800, 3000 - lightrag_chars - 200)
+                books_text = "\n\n".join(books_context_parts)
+                if len(books_text) > books_limit:
+                    books_parts_limited = []
+                    current_size = 0
+                    for part in books_context_parts:
+                        if current_size + len(part) <= books_limit:
+                            books_parts_limited.append(part)
+                            current_size += len(part)
+                        else:
+                            break
+                    final_parts.extend(books_parts_limited)
+                else:
+                    final_parts.extend(books_context_parts)
+            else:
+                final_parts.extend(books_context_parts)
+        
+        context = "\n\n".join(final_parts)
+        context_size = len(context)
+        
+        # Логируем составление контекста
+        if context_size > 0:
+            lightrag_percent = (lightrag_chars / context_size * 100) if context_size > 0 else 0
+            books_percent = (books_chars / context_size * 100) if context_size > 0 else 0
+            add_log(f"Составление контекста: {context_size} символов (LightRAG: {lightrag_percent:.0f}%, Книги: {books_percent:.0f}%)", "info")
 
-        if not context:
+        if not context or len(context.strip()) < 10:
             add_log("Предупреждение: не найдено достаточно информации", "error")
             context = f"Тема: {request.topic}"
 
         # Step 3: Generate post using LLM
-        add_log("Генерация поста с помощью LLM...", "info")
+        add_log("Генерация поста...", "info")
 
         llm = get_llm_service()
-        llm.set_api_key(user_api_key)  # Use user's API key
+        llm.set_api_key(user_api_key)
 
         # Map UI model to API model name
-        # If api_model is provided (for custom models), use it directly
         if request.api_model and request.api_model.strip():
             llm_model = request.api_model
-            add_log(f"Используется кастомная модель: {llm_model}", "info")
         else:
-            # Use default mapping for standard models
             model_map = {
                 "gpt-4o": "openai/gpt-4o",
                 "gpt-4o-mini": "openai/gpt-4o-mini",
@@ -320,19 +330,9 @@ async def generate_post(request: PostGenerateRequest, current_user: dict = Depen
             llm_model = model_map.get(model_value, "openai/gpt-4o")
 
         # Use custom system prompt if provided, otherwise use default
-        add_log(f"DEBUG: request.system_prompt присутствует: {request.system_prompt is not None}", "info")
-        if request.system_prompt:
-            add_log(f"DEBUG: request.system_prompt не пустой: {bool(request.system_prompt.strip())}", "info")
-            add_log(f"DEBUG: Длина request.system_prompt: {len(request.system_prompt)}", "info")
-
         if request.system_prompt and request.system_prompt.strip():
             system_prompt = request.system_prompt
-            add_log("Используется кастомный системный промпт", "info")
-            add_log(f"Длина системного промпта: {len(system_prompt)} символов", "info")
-            add_log(f"Первые 200 символов системного промпта: {system_prompt[:200]}...", "info")
         else:
-            add_log("Используется системный промпт по умолчанию", "info")
-            add_log(f"DEBUG: request.system_prompt был: {repr(request.system_prompt)}", "info")
             system_prompt = """Ты — автор сильных, цепляющих постов для Telegram-канала. Ты пишешь живым, понятным языком, без воды и канцелярита. Твой стиль — разговорный, но умный: ты раскрываешь мысль через примеры, мини-истории и понятные выводы.
 
 Твоя задача:
@@ -355,18 +355,18 @@ async def generate_post(request: PostGenerateRequest, current_user: dict = Depen
 """
 
         # Build user prompt using template or default
+        # Убеждаемся, что context определен
+        if not context:
+            context = f"Тема: {request.topic}"
+        
+        context_limited = context[:2500] if len(context) > 2500 else context
+        
+        # Инициализируем user_prompt
+        user_prompt = None
+        
         if request.prompt_template and request.prompt_template.strip():
             # Use custom template with placeholder replacement
-            add_log("Используется кастомный шаблон промпта", "info")
             user_prompt = request.prompt_template
-
-            # Validate required placeholders
-            if "{topic}" not in user_prompt:
-                add_log("Предупреждение: шаблон не содержит плейсхолдер {topic}", "error")
-            if "{context}" not in user_prompt:
-                add_log("Предупреждение: шаблон не содержит плейсхолдер {context}", "error")
-
-            # Replace placeholders (use replace() for all occurrences)
             user_prompt = user_prompt.replace("{topic}", request.topic)
 
             # Handle meaning placeholder
@@ -376,7 +376,7 @@ async def generate_post(request: PostGenerateRequest, current_user: dict = Depen
                 else:
                     user_prompt = user_prompt.replace("{meaning}", "")
 
-            # Handle meaning_part placeholder (formatted meaning)
+            # Handle meaning_part placeholder
             if "{meaning_part}" in user_prompt:
                 if request.meaning and request.meaning.strip():
                     meaning_part = f"\n\nВажно: В посте обязательно нужно раскрыть следующий смысл: \"{request.meaning}\". Убедись, что этот смысл четко отражен в тексте."
@@ -384,8 +384,7 @@ async def generate_post(request: PostGenerateRequest, current_user: dict = Depen
                 else:
                     user_prompt = user_prompt.replace("{meaning_part}", "")
 
-            # Ограничиваем контекст для кастомного шаблона тоже
-            context_limited = context[:1500] if len(context) > 1500 else context
+            # Заменяем контекст
             user_prompt = user_prompt.replace("{context}", context_limited)
         else:
             # Use default template
@@ -393,104 +392,91 @@ async def generate_post(request: PostGenerateRequest, current_user: dict = Depen
             if request.meaning and request.meaning.strip():
                 meaning_part = f"\n\nВажно: В посте обязательно нужно раскрыть следующий смысл: \"{request.meaning}\". Убедись, что этот смысл четко отражен в тексте."
 
-            # Ограничиваем контекст
-            context_limited = context[:1500] if len(context) > 1500 else context
-
             user_prompt = f"""Тема поста:
-{topic}
+{request.topic}
 
 Смысл/идея поста, которую нужно донести:
 {meaning_part}
 
 Контекст (информация из базы знаний/RAG, которую можно использовать в посте):
-{context}
+{context_limited}
 
 Задача:
 На основе темы, смысла и контекста напиши один цельный пост для Telegram до 1024 символов.
 Соблюдай требования из системного промпта: стиль, структуру и ограничения по длине.
 Не пиши ничего вне текста поста (без пояснений, заголовков "Пост:" и т.п.).
 """
+        
+        # Убеждаемся, что user_prompt определен и не пустой
+        if not user_prompt:
+            raise ValueError("User prompt is None after template processing")
+        if not user_prompt.strip():
+            raise ValueError("User prompt is empty after template processing")
 
+        generated_text = None
         try:
-            # Логируем перед отправкой в LLM
-            add_log(f"Отправка запроса в LLM с моделью: {llm_model}", "info")
-            add_log(f"Системный промпт: {system_prompt[:100]}..." if len(system_prompt) > 100 else f"Системный промпт: {system_prompt}", "info")
-            add_log(f"User промпт (первые 200 символов): {user_prompt[:200]}...", "info")
-
-            # Убеждаемся, что системный промпт действительно передается
+            # Проверяем все необходимые параметры перед вызовом LLM
             if not system_prompt or not system_prompt.strip():
-                add_log("ОШИБКА: Системный промпт пустой!", "error")
                 raise ValueError("System prompt is required")
 
-            # Проверяем, что системный промпт содержит инструкции по форматированию
-            if "ФОРМАТИРОВАНИЯ" not in system_prompt and "форматирование" not in system_prompt.lower():
-                add_log("ПРЕДУПРЕЖДЕНИЕ: Системный промпт не содержит инструкций по форматированию!", "error")
+            if not user_prompt or not user_prompt.strip():
+                raise ValueError("User prompt is required")
+            
+            if not llm_model:
+                raise ValueError("LLM model is required")
+            
+            # Проверяем, что API key установлен
+            if not user_api_key:
+                raise ValueError("API key is not configured")
 
-            add_log(f"Системный промпт содержит {len(system_prompt)} символов", "info")
-            add_log(f"User промпт содержит {len(user_prompt)} символов", "info")
-
-            # КРИТИЧЕСКАЯ ПРОВЕРКА перед вызовом LLM
-            add_log(f"DEBUG: Перед вызовом llm.generate_text:", "info")
-            add_log(f"DEBUG: - system_prompt is None: {system_prompt is None}", "info")
-            add_log(f"DEBUG: - system_prompt пустой: {not system_prompt or not system_prompt.strip()}", "info")
-            add_log(f"DEBUG: - system_prompt длина: {len(system_prompt) if system_prompt else 0}", "info")
-
-            if not system_prompt or not system_prompt.strip():
-                add_log("КРИТИЧЕСКАЯ ОШИБКА: system_prompt пустой перед вызовом LLM!", "error")
-                raise ValueError("System prompt is empty before LLM call")
-
+            add_log(f"Вызов LLM: модель={llm_model}, промпт={len(user_prompt)} символов", "info")
+            
             generated_text = await llm.generate_text(
                 prompt=user_prompt,
-                system_prompt=system_prompt,  # ПЕРЕДАЕМ system_prompt
-                max_tokens=500,  # Увеличиваем для лучшего качества
-                temperature=0.7,  # Немного снижаем для более точного следования инструкциям
+                system_prompt=system_prompt,
+                max_tokens=500,
+                temperature=0.7,
                 override_model=llm_model,
             )
 
-            # Логируем ответ модели в консоль в чистом виде
-            print("=" * 80)
-            print("ОТВЕТ МОДЕЛИ (ЧИСТЫЙ ВИД):")
-            print("=" * 80)
-            print(generated_text)
-            print("=" * 80)
-            logging.info("=" * 80)
-            logging.info("ОТВЕТ МОДЕЛИ (ЧИСТЫЙ ВИД):")
-            logging.info("=" * 80)
-            logging.info(generated_text)
-            logging.info("=" * 80)
-
-            # Проверяем, что ответ получен
             if not generated_text or not generated_text.strip():
-                add_log("ОШИБКА: LLM вернул пустой ответ!", "error")
                 raise ValueError("Empty response from LLM")
 
-            # Проверяем наличие форматирования в ответе
-            has_bold = "**" in generated_text or "*" in generated_text
-            has_spoiler = "||" in generated_text
-            has_code = "`" in generated_text
-
-            if not (has_bold or has_spoiler or has_code):
-                add_log("ПРЕДУПРЕЖДЕНИЕ: Сгенерированный пост не содержит форматирования Telegram!", "error")
-                add_log("Возможно, модель не следует инструкциям из системного промпта", "error")
-            else:
-                add_log(f"Пост содержит форматирование: жирный={has_bold}, спойлер={has_spoiler}, код={has_code}", "success")
-
-            add_log(f"Получен ответ от LLM (длина: {len(generated_text)} символов)", "info")
-
-            add_log("Пост сгенерирован успешно", "success")
-
+        except ValueError as e:
+            error_msg = str(e)
+            add_log(f"Ошибка валидации: {error_msg}", "error")
+            raise HTTPException(status_code=500, detail=f"Failed to generate post: {error_msg}")
         except Exception as e:
-            add_log(f"Ошибка при генерации поста: {str(e)}", "error")
-            raise HTTPException(status_code=500, detail=f"Failed to generate post: {str(e)}")
+            error_msg = str(e)
+            error_type = type(e).__name__
+            
+            # Обработка RetryError - извлекаем оригинальную ошибку
+            if "RetryError" in error_type:
+                # RetryError содержит оригинальную ошибку в атрибуте last_attempt
+                if hasattr(e, 'last_attempt') and e.last_attempt:
+                    if hasattr(e.last_attempt, 'exception') and e.last_attempt.exception():
+                        original_exception = e.last_attempt.exception()
+                        error_msg = str(original_exception)
+                        error_type = type(original_exception).__name__
+                        add_log(f"Оригинальная ошибка из RetryError ({error_type}): {error_msg}", "error")
+                elif hasattr(e, '__cause__') and e.__cause__:
+                    original_error = str(e.__cause__)
+                    add_log(f"Оригинальная ошибка из RetryError: {original_error}", "error")
+                    error_msg = original_error
+            
+            add_log(f"Ошибка при генерации поста ({error_type}): {error_msg}", "error")
+            
+            # Логируем traceback для отладки
+            import traceback
+            add_log(f"Traceback: {traceback.format_exc()}", "error")
+            raise HTTPException(status_code=500, detail=f"Failed to generate post: {error_msg}")
 
         # Step 4: Return post as-is from LLM
-        add_log("Подготовка поста...", "info")
-
-        # Only remove leading/trailing whitespace, keep everything else as-is
+        if not generated_text:
+            raise HTTPException(status_code=500, detail="Generated text is None")
+        
         post = generated_text.strip()
-
-        add_log(f"Пост готов, длина: {len(post)} символов", "success")
-        add_log("Генерация завершена успешно", "success")
+        add_log("Готово", "success")
 
         return PostGenerateResponse(post=post, logs=logs)
 

@@ -168,6 +168,57 @@ class TranscriptionManager:
             return False
         return self.tasks[task_id].cancelled
 
+    def get_task_status(self, task_id: str) -> Optional[Dict]:
+        """Получить текущий статус задачи."""
+        if task_id not in self.tasks:
+            return None
+        
+        task = self.tasks[task_id]
+        
+        # Нормализуем current_stage - может быть TranscriptionStage или строка
+        current_stage = task.current_stage
+        if isinstance(current_stage, str):
+            # Пытаемся преобразовать строку в TranscriptionStage
+            try:
+                current_stage = TranscriptionStage(current_stage)
+            except ValueError:
+                # Если не удалось, используем значение по умолчанию
+                current_stage = TranscriptionStage.STAGE_1_SPLITTING
+        
+        # Определяем stage_number и stage_name на основе current_stage
+        stage_numbers = {
+            TranscriptionStage.STAGE_0_VIDEO_EXTRACT: 0,
+            TranscriptionStage.STAGE_1_SPLITTING: 1,
+            TranscriptionStage.STAGE_2_TRANSCRIBING: 2,
+            TranscriptionStage.STAGE_3_MERGING: 3,
+            TranscriptionStage.COMPLETED: 4,
+            TranscriptionStage.FAILED: -1,
+        }
+        
+        stage_names = {
+            TranscriptionStage.STAGE_0_VIDEO_EXTRACT: "Удаление картинки из видео",
+            TranscriptionStage.STAGE_1_SPLITTING: "Деление файла на части",
+            TranscriptionStage.STAGE_2_TRANSCRIBING: "Транскрибация частей",
+            TranscriptionStage.STAGE_3_MERGING: "Объединение результатов",
+            TranscriptionStage.COMPLETED: "Завершено",
+            TranscriptionStage.FAILED: "Ошибка",
+        }
+        
+        return {
+            "task_id": task_id,
+            "stage": current_stage.value,
+            "stage_number": stage_numbers.get(current_stage, 0),
+            "stage_name": stage_names.get(current_stage, "Обработка"),
+            "progress_percent": task.progress_percent,
+            "current_chunk": task.current_chunk,
+            "total_chunks": task.total_chunks,
+            "cancelled": task.cancelled,
+            "result": task.result.dict() if task.result else None,
+            "error": task.error,
+            "file_info": task.file_info,
+            "created_at": task.created_at.isoformat() if task.created_at else None
+        }
+
     async def cleanup_expired_tasks(self, ttl_hours: int = 1):
         """Очистить истекшие задачи."""
         async with self._lock:

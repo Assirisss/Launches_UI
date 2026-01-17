@@ -192,6 +192,58 @@
   box-shadow: 0 0 0 2px rgba(74, 144, 226, 0.2);
 }
 
+/* Transcription Title Section (before transcription) */
+.transcription-title-section-before {
+  margin: 20px 0;
+  padding: 16px;
+  background: #1a1a1a;
+  border: 1px solid #2a2a2a;
+  border-radius: 8px;
+}
+
+/* Transcription Title Section (after result) */
+.transcription-title-section {
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid #2a2a2a;
+}
+
+.transcription-title-label {
+  display: block;
+  color: #ffffff;
+  font-size: 0.95rem;
+  font-weight: 500;
+  margin-bottom: 8px;
+}
+
+.transcription-title-input {
+  width: 100%;
+  padding: 12px 16px;
+  background: #0a0a0a;
+  border: 1px solid #2a2a2a;
+  border-radius: 8px;
+  color: #ffffff;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  font-size: 1rem;
+  margin-bottom: 12px;
+  transition: all 0.2s;
+}
+
+.transcription-title-input:focus {
+  outline: none;
+  border-color: #4A90E2;
+  box-shadow: 0 0 0 2px rgba(74, 144, 226, 0.2);
+}
+
+.transcription-title-input::placeholder {
+  color: #666;
+}
+
+.btn-save-transcription {
+  width: 100%;
+  margin-top: 8px;
+}
+
 /* Logs */
 .logs-section {
   margin-top: 30px;
@@ -331,6 +383,14 @@
   flex-direction: column;
   gap: 6px;
   flex: 1;
+}
+
+.transcription-title-display {
+  color: #4A90E2;
+  font-weight: 600;
+  font-size: 1.1rem;
+  margin-bottom: 4px;
+  display: block;
 }
 
 .transcription-filename {
@@ -528,6 +588,12 @@
   padding: 4px 8px;
   background: #2a2a2a;
   border-radius: 4px;
+}
+
+.view-transcription-filename {
+  color: #a0a0a0;
+  font-size: 0.9rem;
+  font-weight: normal;
 }
 
 .view-transcription-content {

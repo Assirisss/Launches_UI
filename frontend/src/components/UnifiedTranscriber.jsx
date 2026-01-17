@@ -12,6 +12,7 @@ const UnifiedTranscriber = () => {
   const [taskId, setTaskId] = useState(null);
   const [ws, setWs] = useState(null);
   const [transcription, setTranscription] = useState('');
+  const [transcriptionTitle, setTranscriptionTitle] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [logs, setLogs] = useState([]);
@@ -83,13 +84,22 @@ const UnifiedTranscriber = () => {
           setLoading(false);
           addLog(`Транскрибация завершена (${data.result.text.length} символов)`, 'success');
 
-          // Сохраняем в базу данных
+          // Автосохранение с названием (из sessionStorage или имя файла)
           if (file) {
-            saveTranscription(data.result.text, data.result.filename || file.name, data.result.file_size || file.size);
+            const savedTitle = sessionStorage.getItem('transcription_title');
+            const titleToUse = savedTitle || file.name;
+            saveTranscription(
+              data.result.text, 
+              data.result.filename || file.name, 
+              data.result.file_size || file.size,
+              titleToUse
+            );
           }
 
           // Очищаем sessionStorage
           sessionStorage.removeItem('transcription_task_id');
+          sessionStorage.removeItem('transcription_progress');
+          sessionStorage.removeItem('transcription_title');
         } else if (data.type === 'error') {
           // Ошибка транскрибации
           setError(data.error);
@@ -98,9 +108,11 @@ const UnifiedTranscriber = () => {
 
           // Очищаем sessionStorage
           sessionStorage.removeItem('transcription_task_id');
+          sessionStorage.removeItem('transcription_progress');
+          sessionStorage.removeItem('transcription_title');
         } else if (data.type === 'progress') {
           // Обновление прогресса
-          setProgress({
+          const newProgress = {
             stage: data.stage,
             stageNumber: data.stage_number,
             stageName: data.stage_name,
@@ -108,7 +120,13 @@ const UnifiedTranscriber = () => {
             currentChunk: data.current_chunk,
             totalChunks: data.total_chunks,
             message: data.message
-          });
+          };
+          setProgress(newProgress);
+          
+          // Сохраняем прогресс в sessionStorage
+          if (taskId && loading) {
+            sessionStorage.setItem('transcription_progress', JSON.stringify(newProgress));
+          }
 
           addLog(data.message, 'info');
         }
@@ -158,13 +176,92 @@ const UnifiedTranscriber = () => {
 
   // Восстановление состояния при загрузке
   useEffect(() => {
-    const savedTaskId = sessionStorage.getItem('transcription_task_id');
-    if (savedTaskId) {
-      setTaskId(savedTaskId);
-      setLoading(true);
-      addLog('Восстановление соединения с задачей...', 'info');
-      connectWebSocket(savedTaskId);
-    }
+    const restoreState = async () => {
+      // Восстанавливаем название из sessionStorage если есть
+      const savedTitle = sessionStorage.getItem('transcription_title');
+      if (savedTitle) {
+        setTranscriptionTitle(savedTitle);
+      }
+      
+      const savedTaskId = sessionStorage.getItem('transcription_task_id');
+      if (savedTaskId) {
+        setTaskId(savedTaskId);
+        setLoading(true);
+        addLog('Восстановление соединения с задачей...', 'info');
+        
+        // Восстанавливаем прогресс из sessionStorage сразу
+        const savedProgress = sessionStorage.getItem('transcription_progress');
+        if (savedProgress) {
+          try {
+            const progressData = JSON.parse(savedProgress);
+            setProgress({
+              stage: progressData.stage,
+              stageNumber: progressData.stageNumber || 0,
+              stageName: progressData.stageName || '',
+              percent: progressData.percent || 0,
+              currentChunk: progressData.currentChunk || null,
+              totalChunks: progressData.totalChunks || null,
+              message: progressData.message || 'Восстановление состояния...'
+            });
+            addLog(`Восстановлен этап: ${progressData.stageName} (${progressData.percent}%)`, 'info');
+          } catch (e) {
+            console.error('Error restoring progress from storage:', e);
+          }
+        }
+        
+        // Запрашиваем актуальный статус с сервера
+        try {
+          const statusResponse = await axios.get(
+            `${API_BASE_URL}/api/v1/transcription/status/${savedTaskId}`
+          );
+          const status = statusResponse.data;
+          
+          // Обновляем прогресс актуальными данными с сервера
+          setProgress({
+            stage: status.stage,
+            stageNumber: status.stage_number,
+            stageName: status.stage_name,
+            percent: status.progress_percent,
+            currentChunk: status.current_chunk || null,
+            totalChunks: status.total_chunks || null,
+            message: `Текущий этап: ${status.stage_name} (${status.progress_percent}%)`
+          });
+          addLog(`Текущий статус: ${status.stage_name} (${status.progress_percent}%)`, 'success');
+          
+          // Если задача завершена или ошибка
+          if (status.result) {
+            setTranscription(status.result.result?.text || '');
+            setLoading(false);
+            addLog('Транскрибация уже завершена', 'success');
+            sessionStorage.removeItem('transcription_task_id');
+            sessionStorage.removeItem('transcription_progress');
+            sessionStorage.removeItem('transcription_title');
+            return;
+          }
+          
+          if (status.error) {
+            setError(status.error);
+            setLoading(false);
+            addLog(`Ошибка: ${status.error}`, 'error');
+            sessionStorage.removeItem('transcription_task_id');
+            sessionStorage.removeItem('transcription_progress');
+            sessionStorage.removeItem('transcription_title');
+            return;
+          }
+        } catch (err) {
+          console.error('Error fetching task status:', err);
+          // Если задача не найдена на сервере, продолжаем попытку подключения
+          if (err.response?.status === 404) {
+            addLog('Задача не найдена на сервере. Попытка подключения...', 'warning');
+          }
+        }
+        
+        // Подключаемся к WebSocket для получения обновлений
+        connectWebSocket(savedTaskId);
+      }
+    };
+    
+    restoreState();
 
     // Cleanup при размонтировании
     return () => {
@@ -177,14 +274,27 @@ const UnifiedTranscriber = () => {
     };
   }, []);
 
-  // Сохранение task_id в sessionStorage
+  // Сохранение task_id и прогресса в sessionStorage
   useEffect(() => {
     if (taskId && loading) {
       sessionStorage.setItem('transcription_task_id', taskId);
+      
+      // Сохраняем текущий прогресс
+      const progressToSave = {
+        stage: progress.stage,
+        stageNumber: progress.stageNumber,
+        stageName: progress.stageName,
+        percent: progress.percent,
+        currentChunk: progress.currentChunk,
+        totalChunks: progress.totalChunks,
+        message: progress.message
+      };
+      sessionStorage.setItem('transcription_progress', JSON.stringify(progressToSave));
     } else {
       sessionStorage.removeItem('transcription_task_id');
+      sessionStorage.removeItem('transcription_progress');
     }
-  }, [taskId, loading]);
+  }, [taskId, loading, progress]);
 
   // Загрузка файла
   const handleFileChange = (e) => {
@@ -203,6 +313,7 @@ const UnifiedTranscriber = () => {
     setFile(selectedFile);
     setError(null);
     setTranscription('');
+    // Не сбрасываем название при выборе файла - пользователь может его ввести заранее
     setLogs([]);
 
     const fileSizeMB = selectedFile.size / 1024 / 1024;
@@ -217,9 +328,13 @@ const UnifiedTranscriber = () => {
       return;
     }
 
+    // Сохраняем название (или имя файла если пусто)
+    const finalTitle = transcriptionTitle.trim() || file.name;
+    
     setLoading(true);
     setError(null);
     setTranscription('');
+    // НЕ сбрасываем transcriptionTitle - сохраняем его для использования при сохранении
     setProgress({
       stage: null,
       stageNumber: 0,
@@ -230,6 +345,9 @@ const UnifiedTranscriber = () => {
       message: 'Загрузка файла на сервер...'
     });
     setLogs([]);
+    
+    // Сохраняем название в sessionStorage для использования при автосохранении
+    sessionStorage.setItem('transcription_title', finalTitle);
 
     try {
       const formData = new FormData();
@@ -287,6 +405,8 @@ const UnifiedTranscriber = () => {
     setTaskId(null);
     setError('Транскрибация отменена');
     sessionStorage.removeItem('transcription_task_id');
+    sessionStorage.removeItem('transcription_progress');
+    sessionStorage.removeItem('transcription_title');
 
     // Очищаем таймаут переподключения
     if (reconnectTimeoutRef.current) {
@@ -301,7 +421,9 @@ const UnifiedTranscriber = () => {
     setFile(null);
     setTaskId(null);
     setTranscription('');
+    setTranscriptionTitle('');
     setError(null);
+    sessionStorage.removeItem('transcription_title');
     setProgress({
       stage: null,
       stageNumber: 0,
@@ -324,6 +446,7 @@ const UnifiedTranscriber = () => {
     }
 
     sessionStorage.removeItem('transcription_task_id');
+    sessionStorage.removeItem('transcription_progress');
   };
 
   // Скачать транскрипцию
@@ -383,14 +506,21 @@ const UnifiedTranscriber = () => {
   }, []);
 
   // Сохранение транскрибации в базу
-  const saveTranscription = async (text, filename, fileSize) => {
+  const saveTranscription = async (text, filename, fileSize, title = null) => {
     try {
-      console.log('[saveTranscription] Saving transcription:', { filename, fileSize, textLength: text.length });
-      const response = await axios.post(`${API_BASE_URL}/api/v1/transcriptions/save`, {
+      console.log('[saveTranscription] Saving transcription:', { filename, fileSize, textLength: text.length, title });
+      const payload = {
         text: text,
         filename: filename,
         file_size: fileSize,
-      });
+      };
+      
+      // Добавляем title только если он указан
+      if (title && title.trim()) {
+        payload.title = title.trim();
+      }
+      
+      const response = await axios.post(`${API_BASE_URL}/api/v1/transcriptions/save`, payload);
       console.log('[saveTranscription] Save response:', response.data);
       addLog('Транскрибация сохранена в базу', 'success');
       // Обновляем список транскрибаций
@@ -520,6 +650,24 @@ const UnifiedTranscriber = () => {
         )}
       </div>
 
+      {/* Поле для названия транскрибации */}
+      {file && !loading && (
+        <div className="transcription-title-section-before">
+          <label htmlFor="transcription-title-before" className="transcription-title-label">
+            📌 Название транскрибации (необязательно):
+          </label>
+          <input
+            id="transcription-title-before"
+            type="text"
+            className="transcription-title-input"
+            placeholder={`По умолчанию: ${file.name}`}
+            value={transcriptionTitle}
+            onChange={(e) => setTranscriptionTitle(e.target.value)}
+            maxLength={200}
+          />
+        </div>
+      )}
+
       {/* Прогресс */}
       {loading && (
         <TranscriptionProgress
@@ -611,6 +759,9 @@ const UnifiedTranscriber = () => {
               <div key={item.id} className="transcription-item">
                 <div className="transcription-item-header">
                   <div className="transcription-item-info">
+                    {item.title ? (
+                      <span className="transcription-title-display">📌 {item.title}</span>
+                    ) : null}
                     <span className="transcription-filename">📄 {item.filename}</span>
                     <span className="transcription-meta">
                       {(item.file_size / 1024 / 1024).toFixed(2)} MB • {item.text_length} символов
@@ -630,7 +781,8 @@ const UnifiedTranscriber = () => {
                           filename: item.filename,
                           file_size: item.file_size,
                           created_at: item.created_at,
-                          text_length: item.text_length
+                          text_length: item.text_length,
+                          title: item.title || null
                         });
                         setShowViewDialog(true);
                       }}
@@ -707,7 +859,13 @@ const UnifiedTranscriber = () => {
         <div className="confirm-modal-overlay" onClick={() => setShowViewDialog(false)}>
           <div className="view-transcription-modal" onClick={(e) => e.stopPropagation()}>
             <div className="view-transcription-header">
-              <h3>📄 {viewingTranscription.filename}</h3>
+              <h3>
+                {viewingTranscription.title ? (
+                  <>📌 {viewingTranscription.title}</>
+                ) : (
+                  <>📄 {viewingTranscription.filename}</>
+                )}
+              </h3>
               <button
                 className="close-view-modal"
                 onClick={() => setShowViewDialog(false)}
@@ -717,6 +875,9 @@ const UnifiedTranscriber = () => {
               </button>
             </div>
             <div className="view-transcription-meta">
+              {viewingTranscription.title && (
+                <span className="view-transcription-filename">📄 {viewingTranscription.filename}</span>
+              )}
               <span>Размер: {(viewingTranscription.file_size / 1024 / 1024).toFixed(2)} MB</span>
               <span>Символов: {viewingTranscription.text_length}</span>
               {viewingTranscription.created_at && (

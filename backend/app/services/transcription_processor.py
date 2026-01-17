@@ -29,7 +29,6 @@ class TranscriptionProcessor:
         self.filename = filename
         self.user_id = user_id
         self.file_ext = os.path.splitext(filename)[1].lower() if filename else ''
-        self.api_key = None  # Will be set in process()
 
         # Определение типа файла
         self.video_exts = {'.mp4', '.webm', '.mov', '.avi', '.mkv', '.m4v', '.flv', '.wmv'}
@@ -43,13 +42,13 @@ class TranscriptionProcessor:
     async def process(self):
         """Главный метод обработки."""
         try:
-            # Get user's API key from settings
-            from backend.app.services.llm_service import get_user_api_key
-            self.api_key = await get_user_api_key(self.user_id)
-            
-            if not self.api_key:
-                raise ValueError("API ключ не настроен. Перейдите в Настройки и добавьте ваш Polza.ai API ключ.")
-            
+            # Проверяем RunPod credentials
+            runpod_endpoint_id = os.getenv("RUNPOD_ENDPOINT_ID")
+            runpod_api_key = os.getenv("RUNPOD_API_KEY")
+
+            if not runpod_endpoint_id or not runpod_api_key:
+                raise ValueError("RunPod credentials не настроены. Проверьте RUNPOD_ENDPOINT_ID и RUNPOD_API_KEY в переменных окружения.")
+
             audio_content = self.content
             logger.info(f"[TASK {self.task_id}] Process started - is_video: {self.is_video}, is_audio: {self.is_audio}")
 
@@ -397,63 +396,117 @@ class TranscriptionProcessor:
         return chunks
 
     async def transcribe_chunk(self, chunk: bytes) -> str:
-        """Транскрибировать часть через Polza.AI Whisper API."""
-        # Use user's API key (set in process() method)
-        if not self.api_key:
-            raise Exception("API ключ не настроен. Перейдите в Настройки и добавьте ваш Polza.ai API ключ.")
+        """Транскрибировать часть через RunPod FastWhisper API (асинхронно с polling)."""
+        # Получаем RunPod credentials из env
+        runpod_endpoint_id = os.getenv("RUNPOD_ENDPOINT_ID")
+        runpod_api_key = os.getenv("RUNPOD_API_KEY")
 
-        # Определяем MIME тип
-        mime_type = 'audio/mpeg'  # MP3 после обработки
+        if not runpod_endpoint_id or not runpod_api_key:
+            raise Exception("RunPod credentials не настроены. Проверьте RUNPOD_ENDPOINT_ID и RUNPOD_API_KEY в переменных окружения.")
 
-        # Кодируем в base64
-        base64_content = base64.b64encode(chunk).decode('utf-8')
-        file_data_uri = f"data:{mime_type};base64,{base64_content}"
+        # Кодируем аудио в base64
+        base64_audio = base64.b64encode(chunk).decode('utf-8')
 
-        # Подготавливаем payload
+        # Подготавливаем payload для RunPod (правильный формат)
         payload = {
-            "model": "whisper-1",
-            "file": file_data_uri,
-            "language": "ru"
+            "input": {
+                "audio_base64": base64_audio,  # Правильный ключ!
+                "model": "medium",
+                "language": "ru"
+            }
         }
 
-        # Отправляем запрос
-        timeout = httpx.Timeout(300.0, connect=30.0)
+        # URL для асинхронного запуска job
+        run_url = f"https://api.runpod.ai/v2/{runpod_endpoint_id}/run"
+
+        timeout = httpx.Timeout(30.0, connect=30.0)
         async with httpx.AsyncClient(timeout=timeout) as client:
-            for attempt in range(3):  # 3 попытки с retry
+            # Шаг 1: Создаем job
+            try:
+                response = await client.post(
+                    run_url,
+                    headers={
+                        "Content-Type": "application/json",
+                        "Authorization": f"Bearer {runpod_api_key}"
+                    },
+                    json=payload
+                )
+
+                if response.status_code != 200:
+                    raise Exception(f"Failed to create RunPod job: {response.text[:200]}")
+
+                result = response.json()
+                job_id = result.get("id")
+
+                if not job_id:
+                    raise Exception(f"No job_id in RunPod response: {result}")
+
+                logger.info(f"[TASK {self.task_id}] RunPod job created: {job_id}")
+
+            except Exception as e:
+                logger.error(f"[TASK {self.task_id}] Failed to create RunPod job: {e}")
+                raise
+
+            # Шаг 2: Polling - проверяем статус job'а
+            status_url = f"https://api.runpod.ai/v2/{runpod_endpoint_id}/status/{job_id}"
+            max_attempts = 120  # Максимум 10 минут ожидания (120 * 5 секунд)
+
+            for attempt in range(max_attempts):
+                # Проверка отмены
+                if transcription_manager.is_cancelled(self.task_id):
+                    raise Exception("Task cancelled by user")
+
+                await asyncio.sleep(5)  # Ждем 5 секунд между проверками
+
                 try:
-                    response = await client.post(
-                        "https://api.polza.ai/api/v1/audio/transcriptions",
-                        headers={
-                            "Authorization": f"Bearer {self.api_key}",
-                            "Content-Type": "application/json"
-                        },
-                        json=payload
+                    status_response = await client.get(
+                        status_url,
+                        headers={"Authorization": f"Bearer {runpod_api_key}"}
                     )
 
-                    logger.info(f"[TASK {self.task_id}] Polza API response status: {response.status_code}")
+                    if status_response.status_code != 200:
+                        logger.warning(f"[TASK {self.task_id}] Status check failed: {status_response.text[:200]}")
+                        continue
 
-                    # Проверяем любой успешный статус (2xx)
-                    if 200 <= response.status_code < 300:
-                        result = response.json()
-                        text = result.get("text", "")
+                    status_result = status_response.json()
+                    job_status = status_result.get("status")
+
+                    logger.info(f"[TASK {self.task_id}] Job {job_id} status: {job_status} (attempt {attempt+1}/{max_attempts})")
+
+                    if job_status == "COMPLETED":
+                        # Получаем результат
+                        output = status_result.get("output", {})
+
+                        # Пробуем разные варианты получения текста
+                        text = output.get("text") or output.get("transcription") or ""
+
+                        if isinstance(output, str):
+                            text = output
+
                         if not text:
-                            raise Exception("Empty transcription from API")
+                            logger.error(f"[TASK {self.task_id}] Empty output. Full response: {status_result}")
+                            raise Exception(f"Empty transcription from RunPod. Output: {output}")
+
                         logger.info(f"[TASK {self.task_id}] Transcription received: {len(text)} characters")
                         return text
-                    else:
-                        error_detail = response.text
-                        logger.error(f"[TASK {self.task_id}] Polza API error (status {response.status_code}, attempt {attempt+1}): {error_detail[:500]}")
 
-                        if attempt == 2:  # Последняя попытка
-                            raise Exception(f"Polza API error (status {response.status_code}): {error_detail[:200]}")
+                    elif job_status == "FAILED":
+                        error_msg = status_result.get("error", "Unknown error")
+                        raise Exception(f"RunPod job failed: {error_msg}")
 
-                        # Ждем перед следующей попыткой
-                        await asyncio.sleep(2 ** attempt)
+                    # Если статус IN_QUEUE или IN_PROGRESS - продолжаем ждать
 
                 except httpx.TimeoutException:
-                    if attempt == 2:
-                        raise Exception("Polza API timeout")
-                    await asyncio.sleep(2 ** attempt)
+                    logger.warning(f"[TASK {self.task_id}] Status check timeout, retrying...")
+                    continue
+                except Exception as e:
+                    if attempt == max_attempts - 1:
+                        raise
+                    logger.warning(f"[TASK {self.task_id}] Status check error: {e}, retrying...")
+                    continue
+
+            # Если вышли из цикла без результата
+            raise Exception(f"RunPod job timeout after {max_attempts * 5} seconds")
 
     async def save_to_qdrant(self, text: str) -> Optional[str]:
         """Сохранить результат в Qdrant."""

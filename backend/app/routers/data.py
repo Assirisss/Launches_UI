@@ -7,6 +7,7 @@ import shutil
 import logging
 import uuid
 import httpx
+from typing import Optional
 from fastapi import APIRouter, UploadFile, File, HTTPException, Depends
 from pydantic import BaseModel, Field
 
@@ -670,6 +671,7 @@ class SaveTranscriptionRequest(BaseModel):
     text: str = Field(..., description="Transcription text")
     filename: str = Field(..., description="Original filename")
     file_size: int = Field(..., description="File size in bytes")
+    title: Optional[str] = Field(None, description="Custom title for transcription")
 
 
 @router.post("/transcriptions/save")
@@ -695,6 +697,7 @@ async def save_transcription(request: SaveTranscriptionRequest, current_user: di
             filename=request.filename,
             file_size=request.file_size,
             user_id=user_id,
+            title=request.title,
         )
 
         logger.info(f"Transcription saved: {transcription_id} for user {user_id}")
