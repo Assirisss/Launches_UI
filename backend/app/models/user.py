@@ -9,6 +9,7 @@ class UserRole(str, Enum):
     """User role levels."""
     USER = "user"
     ADMIN = "admin"
+    SUPER_ADMIN = "super_admin"
 
 
 class UserCreate(BaseModel):
@@ -78,4 +79,38 @@ class RegistrationResponse(BaseModel):
     """Model for registration response (without token, requires verification)."""
     user_id: str = Field(..., description="User ID for verification")
     email: str = Field(..., description="Email where verification code was sent")
+    message: str = Field(..., description="Success message")
+
+
+class AssignAdminRequest(BaseModel):
+    """Model for assigning admin role to user."""
+    email: EmailStr = Field(..., description="Email of user to promote to admin")
+
+
+class AssignAdminResponse(BaseModel):
+    """Model for assign admin response."""
+    message: str
+    user: UserResponse
+
+
+class ChangeRoleRequest(BaseModel):
+    """Model for changing user role."""
+    email: EmailStr = Field(..., description="Email of user whose role to change")
+    role: UserRole = Field(..., description="New role to assign")
+
+
+class ChangeRoleResponse(BaseModel):
+    """Model for change role response."""
+    message: str
+    user: UserResponse
+
+
+class ChangePasswordRequest(BaseModel):
+    """Model for password change request."""
+    old_password: str = Field(..., min_length=6, description="Current password")
+    new_password: str = Field(..., min_length=6, description="New password")
+
+
+class ChangePasswordResponse(BaseModel):
+    """Model for password change response."""
     message: str = Field(..., description="Success message")

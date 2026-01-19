@@ -44,19 +44,31 @@ async def get_current_active_admin(
     current_user: dict = Depends(get_current_user)
 ) -> dict:
     """
-    Dependency to ensure current user is an admin.
+    Dependency to ensure current user is an admin or super admin.
 
     Usage:
         @router.post("/admin-only")
         async def admin_route(admin_user: dict = Depends(get_current_active_admin)):
             return {"admin": admin_user["username"]}
     """
-    if current_user.get("role") != "admin":
+    if current_user.get("role") not in ["admin", "super_admin"]:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Not enough permissions"
         )
 
+    return current_user
+
+
+async def require_super_admin(
+    current_user: dict = Depends(get_current_user)
+) -> dict:
+    """Dependency to ensure current user is a super admin."""
+    if current_user.get("role") != "super_admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Super admin access required"
+        )
     return current_user
 
 

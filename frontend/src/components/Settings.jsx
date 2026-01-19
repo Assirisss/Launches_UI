@@ -13,9 +13,52 @@ function Settings() {
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(null);
 
+  // Password change states
+  const [oldPassword, setOldPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [changingPassword, setChangingPassword] = useState(false);
+
   const handleLogout = () => {
     authAPI.logout();
     window.location.href = '/login';
+  };
+
+  const handleChangePassword = async () => {
+    try {
+      setChangingPassword(true);
+      setError(null);
+      setSuccess(null);
+
+      // Validate inputs
+      if (!oldPassword || !newPassword) {
+        setError('Пожалуйста, заполните все поля');
+        return;
+      }
+
+      if (newPassword.length < 6) {
+        setError('Новый пароль должен содержать минимум 6 символов');
+        return;
+      }
+
+      // Call API to change password
+      await authAPI.changePassword(oldPassword, newPassword);
+
+      // Clear password fields
+      setOldPassword('');
+      setNewPassword('');
+
+      setSuccess('Пароль успешно изменен');
+      setTimeout(() => setSuccess(null), 3000);
+    } catch (e) {
+      console.error('Error changing password:', e);
+      if (e.response?.data?.detail) {
+        setError(e.response.data.detail);
+      } else {
+        setError('Ошибка изменения пароля');
+      }
+    } finally {
+      setChangingPassword(false);
+    }
   };
 
   const handleSave = async () => {
@@ -92,6 +135,47 @@ function Settings() {
           >
             🚪 Выйти из аккаунта
           </button>
+        </div>
+
+        {/* Смена пароля */}
+        <div className="settings-card">
+          <h2>Смена пароля</h2>
+          <p className="settings-field-description">
+            Измените свой пароль для входа в систему
+          </p>
+          <div className="settings-password-form">
+            <div className="settings-form-group">
+              <label htmlFor="old-password">Старый пароль:</label>
+              <input
+                id="old-password"
+                type="password"
+                className="settings-input"
+                value={oldPassword}
+                onChange={(e) => setOldPassword(e.target.value)}
+                placeholder="Введите текущий пароль"
+                disabled={changingPassword}
+              />
+            </div>
+            <div className="settings-form-group">
+              <label htmlFor="new-password">Новый пароль:</label>
+              <input
+                id="new-password"
+                type="password"
+                className="settings-input"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="Введите новый пароль (мин. 6 символов)"
+                disabled={changingPassword}
+              />
+            </div>
+            <button
+              className="settings-change-password-button"
+              onClick={handleChangePassword}
+              disabled={changingPassword || !oldPassword || !newPassword}
+            >
+              {changingPassword ? 'Сохранение...' : 'Сохранить пароль'}
+            </button>
+          </div>
         </div>
 
         <div className="settings-actions">

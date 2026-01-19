@@ -90,6 +90,32 @@ export async function deleteSystemMaterial(materialId) {
   return response.data;
 }
 
+/**
+ * Assign admin role to a user by email (super admin only)
+ * @param {string} email - Email of user to promote to admin
+ * @returns {Promise<Object>} Response with message and updated user
+ */
+export async function assignAdminRole(email) {
+  const response = await axiosInstance.post(`${BASE_URL}/assign-admin`, {
+    email: email
+  });
+  return response.data;
+}
+
+/**
+ * Change user role (super admin only)
+ * @param {string} email - Email of user whose role to change
+ * @param {string} role - New role ('admin' or 'user')
+ * @returns {Promise<Object>} Response with message and updated user
+ */
+export async function changeUserRole(email, role) {
+  const response = await axiosInstance.post(`${BASE_URL}/change-role`, {
+    email: email,
+    role: role
+  });
+  return response.data;
+}
+
 export const adminAPI = {
   getAllSystemPrompts,
   getSystemPrompt,
@@ -98,6 +124,8 @@ export const adminAPI = {
   uploadSystemMaterial,
   getSystemMaterials,
   deleteSystemMaterial,
+  assignAdminRole,
+  changeUserRole,
 };
 
 export default adminAPI;

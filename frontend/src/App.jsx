@@ -82,7 +82,7 @@ function Sidebar() {
           <span className="nav-icon">⚙️</span>
           <span className="nav-text">Настройки</span>
         </Link>
-        {user?.role === 'admin' && (
+        {(user?.role === 'admin' || user?.role === 'super_admin') && (
           <>
             <Link
               to="/telegram-bot"

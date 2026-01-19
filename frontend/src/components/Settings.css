@@ -251,3 +251,50 @@
 .settings-logout-button:active {
   transform: scale(0.98);
 }
+
+/* Password Change Form */
+.settings-password-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 12px;
+}
+
+.settings-form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.settings-form-group label {
+  color: #fff;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.settings-change-password-button {
+  width: 100%;
+  padding: 12px 24px;
+  background: #22c55e;
+  border: none;
+  border-radius: 8px;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.1s;
+  margin-top: 8px;
+}
+
+.settings-change-password-button:hover:not(:disabled) {
+  background: #16a34a;
+}
+
+.settings-change-password-button:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.settings-change-password-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

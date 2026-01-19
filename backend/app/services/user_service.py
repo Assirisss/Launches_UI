@@ -311,3 +311,36 @@ async def update_user(
     except Exception as e:
         logger.error(f"Error updating user: {e}")
         raise
+
+
+async def update_user_role(
+    user_id: str,
+    new_role: UserRole
+) -> Optional[dict]:
+    """Update user role (super admin only operation)."""
+    from datetime import datetime
+
+    now = datetime.utcnow()
+    role_value = new_role.value if hasattr(new_role, 'value') else str(new_role)
+
+    try:
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            # Проверить существование пользователя
+            existing = await conn.fetchrow(
+                "SELECT id FROM users WHERE id = $1", user_id
+            )
+            if not existing:
+                return None
+
+            # Обновить роль
+            await conn.execute(
+                "UPDATE users SET role = $1, updated_at = $2 WHERE id = $3",
+                role_value, now, user_id
+            )
+
+            # Вернуть обновленного пользователя
+            return await get_user_by_id(user_id)
+    except Exception as e:
+        logger.error(f"Error updating user role: {e}")
+        raise

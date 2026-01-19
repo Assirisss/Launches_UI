@@ -7,10 +7,12 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
 from backend.app.models.user import (
     UserCreate, UserLogin, UserResponse, Token, UserRole,
-    EmailVerificationCode, EmailVerificationStatus, RegistrationResponse
+    EmailVerificationCode, EmailVerificationStatus, RegistrationResponse,
+    ChangePasswordRequest, ChangePasswordResponse
 )
 from backend.app.services.user_service import (
-    create_user, list_users, count_users, get_user_by_username, get_user_by_email, get_user_by_id
+    create_user, list_users, count_users, get_user_by_username, get_user_by_email, get_user_by_id,
+    update_user, authenticate_user
 )
 from backend.app.services.auth_service import login_user, get_current_user_from_token
 from backend.app.services.rate_limit_service import (
@@ -373,4 +375,54 @@ async def get_users(current_user: dict = Depends(get_current_user)):
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to retrieve users: {str(e)}"
+        )
+
+
+@router.post("/auth/change-password", response_model=ChangePasswordResponse)
+async def change_password(
+    password_data: ChangePasswordRequest,
+    current_user: dict = Depends(get_current_user)
+):
+    """
+    Change user password.
+
+    Requires authentication. User must provide their current password
+    and the new password they want to set.
+    """
+    try:
+        # Verify old password
+        user = await authenticate_user(current_user["email"], password_data.old_password)
+
+        if not user:
+            logger.warning(f"Failed password change attempt for user {current_user['username']}: incorrect old password")
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Incorrect old password"
+            )
+
+        # Update password
+        updated_user = await update_user(
+            user_id=current_user["id"],
+            password=password_data.new_password
+        )
+
+        if not updated_user:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Failed to update password"
+            )
+
+        logger.info(f"Password changed successfully for user: {current_user['username']}")
+
+        return ChangePasswordResponse(
+            message="Password changed successfully"
+        )
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error changing password: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to change password: {str(e)}"
         )

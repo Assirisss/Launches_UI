@@ -78,5 +78,14 @@ export const authAPI = {
   async getVerificationStatus(userId) {
     const response = await axiosInstance.get(`${AUTH_URL}/auth/verification-status/${userId}`);
     return response.data;
+  },
+
+  // Change password
+  async changePassword(oldPassword, newPassword) {
+    const response = await axiosInstance.post(`${AUTH_URL}/auth/change-password`, {
+      old_password: oldPassword,
+      new_password: newPassword
+    });
+    return response.data;
   }
 };

@@ -4,8 +4,10 @@ import {
   saveSystemPrompt,
   getSystemMaterials,
   uploadSystemMaterial,
-  deleteSystemMaterial
+  deleteSystemMaterial,
+  changeUserRole
 } from '../api/admin';
+import { authAPI } from '../api/auth';
 import './AdminPanel.css';
 
 // Default prompts (fallback if not set by admin)
@@ -257,6 +259,18 @@ function AdminPanel() {
   const [materialsLoading, setMaterialsLoading] = useState(false);
   const fileInputRef = useRef(null);
 
+  // Role management state (super admin only)
+  const [assignEmail, setAssignEmail] = useState('');
+  const [selectedRole, setSelectedRole] = useState('admin');
+  const [assigning, setAssigning] = useState(false);
+
+  // Statistics state (super admin only)
+  const [users, setUsers] = useState([]);
+  const [usersLoading, setUsersLoading] = useState(false);
+
+  // Get current user
+  const user = authAPI.getUser();
+
   // Load system prompts on mount
   useEffect(() => {
     loadSystemPrompts();
@@ -343,6 +357,51 @@ function AdminPanel() {
     }
   };
 
+  const loadUsers = async () => {
+    try {
+      setUsersLoading(true);
+      setError(null);
+      const usersList = await authAPI.getUsers();
+      setUsers(usersList || []);
+    } catch (e) {
+      console.error('Error loading users:', e);
+      setError('Ошибка загрузки списка пользователей');
+    } finally {
+      setUsersLoading(false);
+    }
+  };
+
+  const handleChangeRole = async (e) => {
+    e.preventDefault();
+    if (!assignEmail || !assignEmail.trim()) {
+      setError('Введите email пользователя');
+      return;
+    }
+
+    try {
+      setAssigning(true);
+      setError(null);
+      setSuccess(null);
+
+      const result = await changeUserRole(assignEmail.trim(), selectedRole);
+      const roleNameRu = selectedRole === 'admin' ? 'администратора' : 'пользователя';
+      setSuccess(`Роль ${roleNameRu} назначена пользователю ${result.user.email}`);
+      setAssignEmail('');
+      setSelectedRole('admin');
+      setTimeout(() => setSuccess(null), 5000);
+
+      // Reload users list if on statistics tab
+      if (activeTab === 'statistics') {
+        await loadUsers();
+      }
+    } catch (e) {
+      const errorMessage = e.response?.data?.detail || e.message;
+      setError(`Ошибка: ${errorMessage}`);
+    } finally {
+      setAssigning(false);
+    }
+  };
+
   const handleFileUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -396,6 +455,13 @@ function AdminPanel() {
   useEffect(() => {
     if (activeTab === 'materials') {
       loadMaterials();
+    }
+  }, [activeTab]);
+
+  // Load users when switching to statistics tab
+  useEffect(() => {
+    if (activeTab === 'statistics') {
+      loadUsers();
     }
   }, [activeTab]);
 
@@ -480,6 +546,22 @@ function AdminPanel() {
         >
           📎 Материалы
         </button>
+        {user?.role === 'super_admin' && (
+          <>
+            <button
+              className={`admin-panel-tab ${activeTab === 'statistics' ? 'active' : ''}`}
+              onClick={() => setActiveTab('statistics')}
+            >
+              📊 Статистика
+            </button>
+            <button
+              className={`admin-panel-tab ${activeTab === 'roles' ? 'active' : ''}`}
+              onClick={() => setActiveTab('roles')}
+            >
+              👑 Управление ролями
+            </button>
+          </>
+        )}
       </div>
 
       {/* Tab Content */}
@@ -737,6 +819,149 @@ function AdminPanel() {
                   </table>
                 </div>
               )}
+            </div>
+          </div>
+        )}
+
+        {/* Statistics Tab (Super Admin Only) */}
+        {activeTab === 'statistics' && (
+          <div className="admin-panel-section">
+            <h2>Статистика пользователей</h2>
+            <p className="admin-panel-description">
+              Просмотр всех зарегистрированных пользователей системы
+            </p>
+
+            {/* Users List */}
+            <div className="admin-panel-materials-list">
+              <h3>Всего пользователей: {users.length}</h3>
+              {usersLoading ? (
+                <div className="admin-panel-loading-small">Загрузка пользователей...</div>
+              ) : users.length === 0 ? (
+                <div className="admin-panel-empty">
+                  <p>Нет зарегистрированных пользователей</p>
+                </div>
+              ) : (
+                <div className="admin-panel-materials-table">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Имя пользователя</th>
+                        <th>Email</th>
+                        <th>Роль</th>
+                        <th>Статус</th>
+                        <th>Подтвержден</th>
+                        <th>Дата регистрации</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {users.map((userItem) => (
+                        <tr key={userItem.id}>
+                          <td className="admin-panel-material-name">
+                            <span className="material-icon">👤</span>
+                            {userItem.username}
+                          </td>
+                          <td>{userItem.email}</td>
+                          <td>
+                            <span className={`user-role-badge user-role-${userItem.role}`}>
+                              {userItem.role === 'super_admin' && '👑 '}
+                              {userItem.role === 'admin' && '⭐ '}
+                              {userItem.role === 'super_admin' ? 'Супер админ' :
+                               userItem.role === 'admin' ? 'Администратор' : 'Пользователь'}
+                            </span>
+                          </td>
+                          <td>
+                            <span className={`user-status-badge ${userItem.is_active ? 'active' : 'inactive'}`}>
+                              {userItem.is_active ? '✓ Активен' : '✗ Неактивен'}
+                            </span>
+                          </td>
+                          <td>
+                            <span className={`user-verified-badge ${userItem.is_verified ? 'verified' : 'unverified'}`}>
+                              {userItem.is_verified ? '✓ Да' : '✗ Нет'}
+                            </span>
+                          </td>
+                          <td>{new Date(userItem.created_at).toLocaleDateString('ru-RU', {
+                            year: 'numeric',
+                            month: 'short',
+                            day: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit'
+                          })}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Role Management Tab (Super Admin Only) */}
+        {activeTab === 'roles' && (
+          <div className="admin-panel-section">
+            <h2>Управление ролями пользователей</h2>
+            <p className="admin-panel-description">
+              Изменяйте роли пользователей: назначайте администраторами или понижайте до обычных пользователей
+            </p>
+
+            <div className="admin-panel-role-form">
+              <h3>Изменить роль пользователя</h3>
+              <form onSubmit={handleChangeRole}>
+                <div className="admin-panel-field">
+                  <label htmlFor="assign-email">Email пользователя:</label>
+                  <input
+                    id="assign-email"
+                    type="email"
+                    className="admin-panel-input"
+                    value={assignEmail}
+                    onChange={(e) => setAssignEmail(e.target.value)}
+                    placeholder="user@example.com"
+                    disabled={assigning}
+                    required
+                  />
+                  <small className="admin-panel-hint">
+                    Введите email пользователя, которому хотите изменить роль
+                  </small>
+                </div>
+
+                <div className="admin-panel-field">
+                  <label htmlFor="select-role">Выберите роль:</label>
+                  <select
+                    id="select-role"
+                    className="admin-panel-input admin-panel-select"
+                    value={selectedRole}
+                    onChange={(e) => setSelectedRole(e.target.value)}
+                    disabled={assigning}
+                  >
+                    <option value="admin">Администратор</option>
+                    <option value="user">Пользователь</option>
+                  </select>
+                  <small className="admin-panel-hint">
+                    Администраторы имеют доступ к панели управления, пользователи - только к основным функциям
+                  </small>
+                </div>
+
+                <div className="admin-panel-actions">
+                  <button
+                    type="submit"
+                    className="admin-panel-save-btn"
+                    disabled={assigning || !assignEmail.trim()}
+                  >
+                    {assigning ? 'Назначение...' : '✨ Выдать роль'}
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            <div className="admin-panel-info-box">
+              <h4>ℹ️ Важная информация</h4>
+              <ul>
+                <li>Только супер администратор может изменять роли пользователей</li>
+                <li>Администраторы имеют доступ ко всем функциям панели управления</li>
+                <li>Вы можете понижать администраторов до обычных пользователей</li>
+                <li>Супер администратор может быть только один (назначается вручную в БД)</li>
+                <li>Вы не можете изменить свою собственную роль</li>
+              </ul>
             </div>
           </div>
         )}

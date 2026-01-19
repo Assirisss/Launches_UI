@@ -4,7 +4,8 @@ from typing import Dict, Any
 from fastapi import APIRouter, HTTPException, Depends, status, UploadFile, File
 from pydantic import BaseModel
 
-from backend.app.core.dependencies import get_current_user
+from backend.app.core.dependencies import get_current_user, require_super_admin
+from backend.app.models.user import AssignAdminRequest, AssignAdminResponse, UserRole, ChangeRoleRequest, ChangeRoleResponse
 from backend.app.services.system_prompts_service import (
     get_system_prompt,
     save_system_prompt,
@@ -17,6 +18,7 @@ from backend.app.services.material_service import (
     list_system_materials,
     get_material_file_path
 )
+from backend.app.services.user_service import get_user_by_email
 
 router = APIRouter(prefix="/admin", tags=["Admin"])
 
@@ -26,18 +28,18 @@ logger = logging.getLogger(__name__)
 # Dependency для проверки роли admin
 def require_admin(current_user: dict = Depends(get_current_user)) -> dict:
     """
-    Require current user to have admin role.
+    Require current user to have admin or super admin role.
 
     Args:
         current_user: Current user from JWT token
 
     Returns:
-        Current user dict if admin
+        Current user dict if admin or super admin
 
     Raises:
-        HTTPException 403 if not admin
+        HTTPException 403 if not admin or super admin
     """
-    if current_user.get("role") != "admin":
+    if current_user.get("role") not in ["admin", "super_admin"]:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Admin access required. Only administrators can access this resource."
@@ -344,3 +346,109 @@ async def delete_system_material_endpoint(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Error deleting system material: {str(e)}"
         )
+
+
+# === Role Management Endpoints ===
+
+@router.post("/assign-admin", response_model=AssignAdminResponse)
+async def assign_admin_role(
+    request: AssignAdminRequest,
+    super_admin: dict = Depends(require_super_admin)
+):
+    """Assign admin role to a user by email. Super admin only."""
+    from backend.app.services.user_service import update_user_role
+
+    # Найти пользователя по email
+    user = await get_user_by_email(request.email)
+    if not user:
+        raise HTTPException(404, f"User with email '{request.email}' not found")
+
+    # Проверить текущую роль
+    if user.get("role") in ["admin", "super_admin"]:
+        raise HTTPException(400, f"User already has role '{user.get('role')}'")
+
+    # Обновить роль на admin
+    updated_user = await update_user_role(user["id"], UserRole.ADMIN)
+    if not updated_user:
+        raise HTTPException(500, "Failed to update user role")
+
+    # Логирование
+    logger.info(
+        f"Super admin {super_admin.get('username')} assigned admin role "
+        f"to {updated_user['username']} ({updated_user['email']})"
+    )
+
+    return {
+        "message": f"Admin role successfully assigned to {updated_user['email']}",
+        "user": updated_user
+    }
+
+
+@router.post("/change-role", response_model=ChangeRoleResponse)
+async def change_user_role(
+    request: ChangeRoleRequest,
+    super_admin: dict = Depends(require_super_admin)
+):
+    """
+    Change user role. Super admin only.
+
+    Can assign any role except super_admin (which can only be set manually in DB).
+    """
+    from backend.app.services.user_service import update_user_role
+
+    # Запретить назначение super_admin роли через API
+    if request.role == UserRole.SUPER_ADMIN:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Super admin role can only be assigned manually in the database"
+        )
+
+    # Найти пользователя по email
+    user = await get_user_by_email(request.email)
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"User with email '{request.email}' not found"
+        )
+
+    # Проверить, не пытается ли супер админ изменить свою собственную роль
+    if user["email"] == super_admin.get("email"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You cannot change your own role"
+        )
+
+    # Проверить текущую роль
+    current_role = user.get("role")
+    if current_role == request.role.value:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"User already has role '{request.role.value}'"
+        )
+
+    # Запретить изменение роли другого super_admin
+    if current_role == "super_admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Cannot change super admin role"
+        )
+
+    # Обновить роль
+    updated_user = await update_user_role(user["id"], request.role)
+    if not updated_user:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to update user role"
+        )
+
+    # Логирование
+    logger.info(
+        f"Super admin {super_admin.get('username')} changed role for "
+        f"{updated_user['username']} ({updated_user['email']}) "
+        f"from '{current_role}' to '{request.role.value}'"
+    )
+
+    return {
+        "message": f"Role successfully changed to {request.role.value} for {updated_user['email']}",
+        "user": updated_user
+    }
