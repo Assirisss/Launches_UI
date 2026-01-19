@@ -47,6 +47,9 @@ services:
     environment:
       - LIGHTRAG_URL=http://lightrag:9621
       - QDRANT_URL=http://qdrant:6333
+      - RESEND_API_KEY=${RESEND_API_KEY:-}
+      - EMAIL_FROM=${EMAIL_FROM:-}
+      - EMAIL_FROM_NAME=${EMAIL_FROM_NAME:-Launches UI}
       - POLZA_AI_API_KEY=${POLZA_AI_API_KEY:-}
       - POLZA_AI_API_URL=${POLZA_AI_API_URL:-https://api.polza.ai/v1}
       - DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY:-}

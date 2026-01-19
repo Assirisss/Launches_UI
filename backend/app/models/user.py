@@ -37,6 +37,7 @@ class UserResponse(BaseModel):
     email: str = Field(..., description="User email")
     role: UserRole = Field(..., description="User role: user or admin")
     is_active: bool = Field(..., description="Is user active")
+    is_verified: bool = Field(..., description="Is email verified")
     created_at: datetime = Field(..., description="Creation timestamp")
     updated_at: datetime = Field(..., description="Last update timestamp")
 
@@ -56,3 +57,25 @@ class TokenData(BaseModel):
     user_id: str = Field(..., description="User ID from token")
     username: str = Field(..., description="Username from token")
     role: UserRole = Field(..., description="User role from token")
+
+
+class EmailVerificationCode(BaseModel):
+    """Model for email verification code."""
+    user_id: str = Field(..., description="User ID")
+    code: str = Field(..., min_length=6, max_length=6, description="6-digit verification code")
+
+
+class EmailVerificationStatus(BaseModel):
+    """Model for email verification status response."""
+    is_verified: bool = Field(..., description="Whether email is verified")
+    attempts_left: Optional[int] = Field(None, description="Number of attempts left")
+    expires_at: Optional[datetime] = Field(None, description="Code expiration time")
+    can_resend: bool = Field(..., description="Whether code can be resent")
+    blocked_until: Optional[datetime] = Field(None, description="Block expiration time")
+
+
+class RegistrationResponse(BaseModel):
+    """Model for registration response (without token, requires verification)."""
+    user_id: str = Field(..., description="User ID for verification")
+    email: str = Field(..., description="Email where verification code was sent")
+    message: str = Field(..., description="Success message")

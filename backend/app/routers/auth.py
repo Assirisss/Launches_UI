@@ -6,15 +6,21 @@ from fastapi import APIRouter, HTTPException, status, Depends, Request
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
 from backend.app.models.user import (
-    UserCreate, UserLogin, UserResponse, Token, UserRole
+    UserCreate, UserLogin, UserResponse, Token, UserRole,
+    EmailVerificationCode, EmailVerificationStatus, RegistrationResponse
 )
 from backend.app.services.user_service import (
-    create_user, list_users, count_users, get_user_by_username, get_user_by_email
+    create_user, list_users, count_users, get_user_by_username, get_user_by_email, get_user_by_id
 )
 from backend.app.services.auth_service import login_user, get_current_user_from_token
 from backend.app.services.rate_limit_service import (
     check_rate_limit, record_failed_attempt, clear_rate_limit
 )
+from backend.app.services.email_verification_service import (
+    create_verification_request, verify_code, resend_code,
+    check_resend_availability, get_verification_status
+)
+from backend.app.services.email_service import send_verification_code
 from backend.app.services.lightrag_workspace_service import initialize_workspace_for_user
 from backend.app.core.dependencies import get_current_user
 
@@ -24,12 +30,13 @@ security = HTTPBearer()
 logger = logging.getLogger(__name__)
 
 
-@router.post("/auth/register", response_model=Token, status_code=status.HTTP_201_CREATED)
+@router.post("/auth/register", response_model=RegistrationResponse, status_code=status.HTTP_201_CREATED)
 async def register_user(user_data: UserCreate):
     """
-    Register a new user.
+    Register a new user (requires email verification).
 
     First registered user becomes admin automatically.
+    Creates unverified account and sends verification code to email.
     """
     try:
         # Check if username already exists
@@ -52,37 +59,36 @@ async def register_user(user_data: UserCreate):
         total_users = await count_users()
         role = UserRole.ADMIN if total_users == 0 else UserRole.USER
 
-        # Create user
+        # Create unverified user (inactive until email verified)
         user = await create_user(
             username=user_data.username,
             email=user_data.email,
             password=user_data.password,
-            role=role
+            role=role,
+            is_verified=False,
+            is_active=False
         )
 
-        # Initialize LightRAG workspace for the new user
-        # This creates the workspace storage structures in LightRAG
-        # Workspace identifier is the user's ID
-        workspace_initialized = await initialize_workspace_for_user(user["id"])
-        if workspace_initialized:
-            logger.info(f"LightRAG workspace initialized for user: {user_data.username} (id: {user['id']})")
-        else:
-            logger.warning(
-                f"LightRAG workspace initialization deferred for user: {user_data.username} "
-                f"(id: {user['id']}). Workspace will be created on first use."
-            )
+        # Generate and send verification code
+        code = await create_verification_request(user["id"], user_data.email)
+        
+        # Send verification email
+        email_sent = await send_verification_code(
+            email=user_data.email,
+            code=code,
+            username=user_data.username
+        )
+        
+        if not email_sent:
+            logger.warning(f"Failed to send verification email to {user_data.email}, but user created")
 
-        # Login and return token
-        token_data = await login_user(user_data.email, user_data.password)
-
-        if not token_data:
-            raise HTTPException(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail="Failed to login after registration"
-            )
-
-        logger.info(f"New user registered: {user_data.username} (role: {role.value})")
-        return token_data
+        logger.info(f"New user registered (unverified): {user_data.username} (role: {role.value})")
+        
+        return RegistrationResponse(
+            user_id=user["id"],
+            email=user_data.email,
+            message=f"Registration successful! Verification code sent to {user_data.email}"
+        )
 
     except ValueError as e:
         raise HTTPException(
@@ -96,6 +102,166 @@ async def register_user(user_data: UserCreate):
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to register user: {str(e)}"
+        )
+
+
+@router.post("/auth/verify-email", response_model=Token)
+async def verify_email(verification_data: EmailVerificationCode):
+    """
+    Verify email address with the code sent to user.
+    Returns auth token on success.
+    """
+    try:
+        user_id = verification_data.user_id
+        code = verification_data.code
+        
+        # Verify the code
+        success, error_message, attempts_left = await verify_code(user_id, code)
+        
+        if not success:
+            # Return appropriate status code based on error
+            if "blocked" in error_message.lower() or "too many" in error_message.lower():
+                raise HTTPException(
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                    detail=error_message
+                )
+            else:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=error_message
+                )
+        
+        # Get user info
+        user = await get_user_by_id(user_id)
+        if not user:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="User not found"
+            )
+        
+        # Initialize LightRAG workspace for the verified user
+        workspace_initialized = await initialize_workspace_for_user(user["id"])
+        if workspace_initialized:
+            logger.info(f"LightRAG workspace initialized for verified user: {user['username']} (id: {user['id']})")
+        else:
+            logger.warning(
+                f"LightRAG workspace initialization deferred for user: {user['username']} "
+                f"(id: {user['id']}). Workspace will be created on first use."
+            )
+        
+        # Since we can't authenticate with empty password, create token directly
+        from datetime import timedelta
+        from backend.app.core.security import create_access_token, ACCESS_TOKEN_EXPIRE_MINUTES
+        
+        access_token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+        access_token = create_access_token(
+            data={
+                "user_id": user["id"],
+                "username": user["username"],
+                "role": user["role"]
+            },
+            expires_delta=access_token_expires
+        )
+        
+        logger.info(f"Email verified successfully for user: {user['email']}")
+        
+        return {
+            "access_token": access_token,
+            "token_type": "bearer",
+            "user": {
+                "id": user["id"],
+                "username": user["username"],
+                "email": user["email"],
+                "role": user["role"],
+                "is_active": user["is_active"],
+                "is_verified": user["is_verified"],
+                "created_at": user["created_at"],
+                "updated_at": user["updated_at"]
+            }
+        }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error verifying email: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to verify email: {str(e)}"
+        )
+
+
+@router.post("/auth/resend-verification")
+async def resend_verification(user_id: str):
+    """
+    Resend verification code to user's email.
+    Has a cooldown period of 60 seconds between sends.
+    """
+    try:
+        # Get user info
+        user = await get_user_by_id(user_id)
+        if not user:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="User not found"
+            )
+        
+        if user["is_verified"]:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Email already verified"
+            )
+        
+        # Resend code
+        success, error_message, new_code = await resend_code(user_id, user["email"])
+        
+        if not success:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=error_message
+            )
+        
+        # Send email
+        email_sent = await send_verification_code(
+            email=user["email"],
+            code=new_code,
+            username=user["username"]
+        )
+        
+        if not email_sent:
+            logger.warning(f"Failed to send verification email to {user['email']}")
+        
+        logger.info(f"Verification code resent to {user['email']}")
+        
+        return {
+            "message": f"Verification code sent to {user['email']}",
+            "success": True
+        }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error resending verification code: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to resend verification code: {str(e)}"
+        )
+
+
+@router.get("/auth/verification-status/{user_id}", response_model=EmailVerificationStatus)
+async def get_user_verification_status(user_id: str):
+    """
+    Get verification status for a user.
+    Returns information about attempts left, expiration time, etc.
+    """
+    try:
+        status_info = await get_verification_status(user_id)
+        return status_info
+        
+    except Exception as e:
+        logger.error(f"Error getting verification status: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to get verification status: {str(e)}"
         )
 
 
@@ -162,6 +328,19 @@ async def login(user_data: UserLogin, request: Request):
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Incorrect email or password",
                 headers={"WWW-Authenticate": "Bearer"},
+            )
+        
+        # Check if email is verified
+        user = token_data["user"]
+        if not user.get("is_verified", False):
+            logger.warning(f"Login attempt by unverified user: {email}")
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={
+                    "message": "Email not verified. Please verify your email to continue.",
+                    "user_id": user["id"],
+                    "requires_verification": True
+                }
             )
 
         # Successful login - clear rate limit records

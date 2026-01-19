@@ -33,12 +33,13 @@ function RegisterPage() {
     try {
       const data = await authAPI.register(username, email, password);
 
-      // Save token and user to localStorage
-      localStorage.setItem('auth_token', data.access_token);
-      localStorage.setItem('user', JSON.stringify(data.user));
-
-      // Redirect to main page
-      navigate('/');
+      // Registration successful - redirect to email verification page
+      navigate('/verify-email', { 
+        state: { 
+          userId: data.user_id,
+          email: data.email
+        } 
+      });
     } catch (err) {
       console.error('Registration error:', err);
       setError(err.response?.data?.detail || 'Ошибка регистрации. Попробуйте еще раз.');

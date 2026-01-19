@@ -41,6 +41,7 @@ from backend.app.services.material_service import init_materials_table
 from backend.app.services.system_prompts_service import init_db as init_system_prompts_db
 from backend.app.services.telegram_bot_service import init_telegram_bot_tables
 from backend.app.services.rate_limit_service import init_login_attempts_table
+from backend.app.services.email_verification_service import init_email_verification_table
 from backend.app.services.qdrant_service import QdrantService
 
 
@@ -57,6 +58,8 @@ async def lifespan(app: FastAPI):
     await init_users_table()
     # Initialize login attempts table for rate limiting
     await init_login_attempts_table()
+    # Initialize email verification table
+    await init_email_verification_table()
     # Initialize offers table
     await init_offers_table()
     # Initialize user settings table

@@ -17,6 +17,7 @@ import AdminPanel from './components/AdminPanel'
 import TelegramBot from './components/TelegramBot'
 import LoginPage from './components/LoginPage'
 import RegisterPage from './components/RegisterPage'
+import EmailVerificationPage from './components/EmailVerificationPage'
 import ProtectedRoute from './components/ProtectedRoute'
 import { setupAxiosInterceptors } from './api/axiosSetup'
 import { authAPI } from './api/auth'
@@ -117,6 +118,7 @@ function App() {
           {/* Public routes */}
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+          <Route path="/verify-email" element={<EmailVerificationPage />} />
 
           {/* Protected routes */}
           <Route path="/*" element={

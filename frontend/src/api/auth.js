@@ -55,5 +55,28 @@ export const authAPI = {
   getUser() {
     const user = localStorage.getItem('user');
     return user ? JSON.parse(user) : null;
+  },
+
+  // Verify email with code
+  async verifyEmail(userId, code) {
+    const response = await axiosInstance.post(`${AUTH_URL}/auth/verify-email`, {
+      user_id: userId,
+      code: code
+    });
+    return response.data;
+  },
+
+  // Resend verification code
+  async resendVerificationCode(userId) {
+    const response = await axiosInstance.post(`${AUTH_URL}/auth/resend-verification`, null, {
+      params: { user_id: userId }
+    });
+    return response.data;
+  },
+
+  // Get verification status
+  async getVerificationStatus(userId) {
+    const response = await axiosInstance.get(`${AUTH_URL}/auth/verification-status/${userId}`);
+    return response.data;
   }
 };

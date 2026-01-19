@@ -45,6 +45,7 @@ async def login_user(email: str, password: str) -> Optional[dict]:
             "email": user["email"],
             "role": user["role"],
             "is_active": user["is_active"],
+            "is_verified": user["is_verified"],
             "created_at": user["created_at"],
             "updated_at": user["updated_at"]
         }
