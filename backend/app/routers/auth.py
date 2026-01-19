@@ -59,14 +59,13 @@ async def register_user(user_data: UserCreate):
         total_users = await count_users()
         role = UserRole.ADMIN if total_users == 0 else UserRole.USER
 
-        # Create unverified user (inactive until email verified)
+        # Create unverified user (email verification only during registration)
         user = await create_user(
             username=user_data.username,
             email=user_data.email,
             password=user_data.password,
             role=role,
-            is_verified=False,
-            is_active=False
+            is_verified=False
         )
 
         # Generate and send verification code
@@ -330,19 +329,6 @@ async def login(user_data: UserLogin, request: Request):
                 headers={"WWW-Authenticate": "Bearer"},
             )
         
-        # Check if email is verified
-        user = token_data["user"]
-        if not user.get("is_verified", False):
-            logger.warning(f"Login attempt by unverified user: {email}")
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail={
-                    "message": "Email not verified. Please verify your email to continue.",
-                    "user_id": user["id"],
-                    "requires_verification": True
-                }
-            )
-
         # Successful login - clear rate limit records
         await clear_rate_limit(email, ip_address)
         logger.info(f"User logged in successfully: {email} from {ip_address}")

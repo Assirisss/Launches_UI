@@ -26,22 +26,6 @@ function LoginPage() {
       navigate('/');
     } catch (err) {
       console.error('Login error:', err);
-      
-      // Check if email is not verified
-      if (err.response?.status === 403) {
-        const errorDetail = err.response?.data?.detail;
-        if (errorDetail && errorDetail.requires_verification) {
-          // Redirect to verification page
-          navigate('/verify-email', {
-            state: {
-              userId: errorDetail.user_id,
-              email: email
-            }
-          });
-          return;
-        }
-      }
-      
       setError(err.response?.data?.detail || 'Ошибка входа. Проверьте email и пароль.');
     } finally {
       setLoading(false);
