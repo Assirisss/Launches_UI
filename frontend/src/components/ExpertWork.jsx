@@ -15,7 +15,7 @@ function ExpertWork() {
         <nav className="expert-work-nav">
           <Link 
             to="/expert-work/graph" 
-            className={location.pathname === '/expert-work/graph' ? 'active' : ''}
+            className={location.pathname === '/expert-work/graph' || location.pathname === '/expert-work' ? 'active' : ''}
           >
             🕸️ Граф знаний
           </Link>
@@ -23,7 +23,7 @@ function ExpertWork() {
             to="/expert-work/post" 
             className={location.pathname === '/expert-work/post' ? 'active' : ''}
           >
-            ✍️ Написание текста для поста
+            ✍️ Написание поста
           </Link>
           <Link 
             to="/expert-work/content-plan" 
@@ -38,12 +38,7 @@ function ExpertWork() {
           <Route path="graph" element={<KnowledgeGraph />} />
           <Route path="post" element={<PostWriter />} />
           <Route path="content-plan" element={<ContentPlan />} />
-          <Route index element={
-            <div className="expert-work-welcome">
-              <h3>Добро пожаловать в Работу с экспертом</h3>
-              <p>Выберите раздел из меню выше</p>
-            </div>
-          } />
+          <Route index element={<KnowledgeGraph />} />
         </Routes>
       </div>
     </div>

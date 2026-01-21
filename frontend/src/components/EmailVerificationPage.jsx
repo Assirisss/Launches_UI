@@ -118,24 +118,39 @@ function EmailVerificationPage() {
     if (e.key === 'Backspace' && !code[index] && index > 0) {
       inputRefs.current[index - 1]?.focus();
     }
-    // Handle paste
-    if (e.key === 'v' && (e.ctrlKey || e.metaKey)) {
-      e.preventDefault();
-      handlePaste(e);
-    }
   };
 
   const handlePaste = (e) => {
     e.preventDefault();
     const pastedData = e.clipboardData.getData('text').trim();
-    
-    // Check if pasted data is 6 digits
-    if (/^\d{6}$/.test(pastedData)) {
-      const newCode = pastedData.split('');
+
+    // Extract only digits from pasted data (удаляем все нецифровые символы)
+    const digits = pastedData.replace(/\D/g, '');
+
+    // Если есть хотя бы одна цифра
+    if (digits.length > 0) {
+      // Берем первые 6 цифр (или меньше если их меньше)
+      const digitsToUse = digits.substring(0, 6);
+      const newCode = [...code];
+
+      // Заполняем поля
+      for (let i = 0; i < digitsToUse.length; i++) {
+        newCode[i] = digitsToUse[i];
+      }
+
       setCode(newCode);
-      inputRefs.current[5]?.focus();
-      // Auto-submit
-      handleSubmit(null, pastedData);
+
+      // Если вставили все 6 цифр - автоматически отправляем
+      if (digitsToUse.length === 6) {
+        inputRefs.current[5]?.focus();
+        setTimeout(() => {
+          handleSubmit(null, digitsToUse);
+        }, 150);
+      } else {
+        // Иначе фокусируемся на следующем пустом поле
+        const nextIndex = Math.min(digitsToUse.length, 5);
+        inputRefs.current[nextIndex]?.focus();
+      }
     }
   };
 
@@ -253,24 +268,12 @@ function EmailVerificationPage() {
           )}
 
           {success && (
-            <div className="success-message" style={{
-              padding: '12px',
-              marginBottom: '20px',
-              backgroundColor: '#d4edda',
-              color: '#155724',
-              borderRadius: '4px',
-              border: '1px solid #c3e6cb'
-            }}>
+            <div className="success-message">
               {success}
             </div>
           )}
 
-          <div className="verification-code-container" style={{
-            display: 'flex',
-            gap: '10px',
-            justifyContent: 'center',
-            marginBottom: '20px'
-          }}>
+          <div className="verification-code-container">
             {code.map((digit, index) => (
               <input
                 key={index}
@@ -284,39 +287,20 @@ function EmailVerificationPage() {
                 onPaste={handlePaste}
                 disabled={loading}
                 className="code-input"
-                style={{
-                  width: '50px',
-                  height: '60px',
-                  fontSize: '24px',
-                  fontWeight: 'bold',
-                  textAlign: 'center',
-                  border: '2px solid #ddd',
-                  borderRadius: '8px',
-                  transition: 'all 0.2s'
-                }}
+                autoComplete="off"
               />
             ))}
           </div>
 
           {attemptsLeft !== null && (
-            <div style={{
-              textAlign: 'center',
-              marginBottom: '15px',
-              color: attemptsLeft <= 2 ? '#dc3545' : '#666',
-              fontSize: '14px'
-            }}>
+            <div className={`verification-info ${attemptsLeft <= 2 ? 'warning' : ''}`}>
               Осталось попыток: <strong>{attemptsLeft}</strong>
             </div>
           )}
 
           {timeRemaining && expiresAt && (
-            <div style={{
-              textAlign: 'center',
-              marginBottom: '15px',
-              color: '#666',
-              fontSize: '14px'
-            }}>
-              ⏰ Код действителен: <strong>{timeRemaining}</strong>
+            <div className="verification-info">
+              Код действителен: <strong>{timeRemaining}</strong>
             </div>
           )}
 

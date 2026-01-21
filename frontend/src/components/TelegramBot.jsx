@@ -238,13 +238,13 @@ const TelegramBot = () => {
   return (
     <div className="telegram-bot-container">
       <div className="telegram-bot-header">
-        <h1>🤖 Telegram Бот-опросник</h1>
-        <p className="subtitle">Создавайте опросники для Telegram и собирайте ответы</p>
+        <h1>Telegram Бот-опросник</h1>
+        <p className="subtitle">Профессиональные инструменты для сбора данных в Telegram</p>
       </div>
 
       {error && (
         <div className="error-message">
-          {error}
+          <span>{error}</span>
           <button onClick={() => setError(null)} className="error-close">×</button>
         </div>
       )}
@@ -253,31 +253,30 @@ const TelegramBot = () => {
         /* Create Bot Form */
         <div className="bot-create-section">
           <div className="info-card">
-            <h3>Создание бота</h3>
+            <h3>Быстрый старт</h3>
             <ol>
-              <li>Создайте бота через @BotFather в Telegram</li>
-              <li>Получите токен бота</li>
-              <li>Введите токен и настройте вопросы ниже</li>
-              <li>Нажмите "Создать бота"</li>
+              <li>Создайте бота через <strong>@BotFather</strong> в Telegram</li>
+              <li>Получите уникальный API токен</li>
+              <li>Настройте вопросы и варианты ответов</li>
+              <li>Запустите своего бота в один клик</li>
             </ol>
           </div>
 
           <form onSubmit={handleCreateBot} className="bot-form" autoComplete="new-password">
-
             <div className="form-group">
               <label>Название бота</label>
               <input
                 type="text"
                 value={botName}
                 onChange={(e) => setBotName(e.target.value)}
-                placeholder="Мой опросник"
+                placeholder="Например: Опрос о качестве сервиса"
                 autoComplete="off"
                 required
               />
             </div>
 
             <div className="form-group">
-              <label>Bot Token (от @BotFather)</label>
+              <label>API Token</label>
               <input
                 type="text"
                 value={botToken}
@@ -290,14 +289,14 @@ const TelegramBot = () => {
                 spellCheck="false"
                 required
               />
-              <small>Токен будет зашифрован перед сохранением</small>
+              <small>Токен используется только для связи с серверами Telegram и надежно зашифрован.</small>
             </div>
 
             <div className="questions-section">
               <div className="section-header">
-                <h3>Вопросы опросника</h3>
+                <h3>Вопросы</h3>
                 <button type="button" onClick={addQuestion} className="btn-add">
-                  + Добавить вопрос
+                  <span>+</span> Добавить вопрос
                 </button>
               </div>
 
@@ -319,7 +318,7 @@ const TelegramBot = () => {
                     <textarea
                       value={question.question_text}
                       onChange={(e) => updateQuestion(qIndex, 'question_text', e.target.value)}
-                      placeholder="Введите текст вопроса"
+                      placeholder="О чем вы хотите спросить пользователя?"
                       required
                     />
                   </div>
@@ -351,7 +350,7 @@ const TelegramBot = () => {
                       onClick={() => addOption(qIndex)}
                       className="btn-add-option"
                     >
-                      + Добавить вариант
+                      <span>+</span> Добавить вариант
                     </button>
                   </div>
                 </div>
@@ -359,7 +358,7 @@ const TelegramBot = () => {
 
               {questions.length === 0 && (
                 <div className="empty-state">
-                  Нажмите "Добавить вопрос" чтобы создать первый вопрос
+                  Добавьте свой первый вопрос, чтобы начать опрос
                 </div>
               )}
             </div>
@@ -375,12 +374,12 @@ const TelegramBot = () => {
           <div className="status-card">
             <div className="status-header">
               <div>
-                <h3>{bot.name}</h3>
                 <div className="status-badge">
-                  {botStatus?.status === 'running' && <span className="badge badge-success">● Работает</span>}
+                  {botStatus?.status === 'running' && <span className="badge badge-success">● Активен</span>}
                   {botStatus?.status === 'stopped' && <span className="badge badge-warning">○ Остановлен</span>}
                   {botStatus?.status === 'error' && <span className="badge badge-error">✕ Ошибка</span>}
                 </div>
+                <h3>{bot.name}</h3>
               </div>
               <div className="status-actions">
                 {botStatus?.status !== 'running' && (
@@ -425,27 +424,27 @@ const TelegramBot = () => {
                 loadChartData();
               }}
             >
-              📊 Графики
+              Аналитика
             </button>
           </div>
 
           {activeTab === 'config' && (
             <div className="config-tab">
               <div className="questions-list">
-                <h3>Вопросы ({questions.length})</h3>
+                <div className="section-header">
+                  <h3>Список вопросов ({questions.length})</h3>
+                </div>
                 {botStatus?.status !== 'running' && (
-                  <p className="info-text">Чтобы редактировать вопросы, остановите бота</p>
+                  <p className="info-text">Чтобы изменить структуру бота, сначала остановите его работу.</p>
                 )}
                 {questions.map((question, index) => (
                   <div key={question.id} className="question-display">
-                    <div className="question-display-header">
-                      <span className="question-number">Вопрос {index + 1}</span>
-                    </div>
+                    <div className="question-number">Вопрос {index + 1}</div>
                     <div className="question-text">{question.question_text}</div>
                     <div className="options-list">
                       {question.options.map((option, oIdx) => (
                         <div key={oIdx} className="option-display">
-                          {oIdx + 1}. {option.option_text}
+                          {option.option_text}
                         </div>
                       ))}
                     </div>
@@ -458,7 +457,7 @@ const TelegramBot = () => {
           {activeTab === 'responses' && (
             <div className="responses-tab">
               <div className="responses-header">
-                <h3>Ответы пользователей</h3>
+                <h3>Активность пользователей</h3>
                 <button onClick={handleExportCSV} className="btn-secondary">
                   📥 Экспорт CSV
                 </button>
@@ -468,7 +467,7 @@ const TelegramBot = () => {
                 <div className="stats-cards">
                   <div className="stat-card">
                     <div className="stat-value">{stats.total_responses}</div>
-                    <div className="stat-label">Всего ответов</div>
+                    <div className="stat-label">Всего</div>
                   </div>
                   <div className="stat-card">
                     <div className="stat-value">{stats.completed_responses}</div>
@@ -476,7 +475,7 @@ const TelegramBot = () => {
                   </div>
                   <div className="stat-card">
                     <div className="stat-value">{stats.completion_rate.toFixed(1)}%</div>
-                    <div className="stat-label">Процент завершения</div>
+                    <div className="stat-label">Конверсия</div>
                   </div>
                 </div>
               )}
@@ -487,20 +486,23 @@ const TelegramBot = () => {
                     <thead>
                       <tr>
                         <th>Пользователь</th>
-                        <th>Имя</th>
                         <th>Дата</th>
-                        <th>Ответы</th>
+                        <th>Детали</th>
                       </tr>
                     </thead>
                     <tbody>
                       {responses.map((response) => (
                         <tr key={response.id}>
-                          <td>@{response.telegram_username || response.telegram_user_id}</td>
-                          <td>{response.telegram_first_name} {response.telegram_last_name}</td>
-                          <td>{new Date(response.completed_at).toLocaleString('ru-RU')}</td>
+                          <td>
+                            <strong>@{response.telegram_username || response.telegram_user_id}</strong>
+                            <div style={{ fontSize: '12px', color: 'var(--apple-text-secondary)' }}>
+                              {response.telegram_first_name} {response.telegram_last_name}
+                            </div>
+                          </td>
+                          <td>{new Date(response.completed_at).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })}</td>
                           <td>
                             <details>
-                              <summary>Показать ответы</summary>
+                              <summary>Показать</summary>
                               <div className="response-details">
                                 {Object.entries(response.responses).map(([key, value]) => (
                                   <div key={key} className="response-item">
@@ -515,7 +517,7 @@ const TelegramBot = () => {
                     </tbody>
                   </table>
                 ) : (
-                  <div className="empty-state">Пока нет ответов</div>
+                  <div className="empty-state">Данные об ответах появятся здесь после запуска бота</div>
                 )}
               </div>
             </div>
@@ -530,33 +532,33 @@ const TelegramBot = () => {
               {distribution && distribution.questions && distribution.questions.length > 0 ? (
                 <div className="charts-container">
                   {distribution.questions.map((questionData, index) => {
-                    const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884D8', '#82CA9D', '#FFC658'];
+                    const COLORS = ['#0a84ff', '#30d158', '#ff9f0a', '#ff453a', '#bf5af2', '#64d2ff', '#ffd60a'];
 
                     return (
                       <div key={questionData.question_key} className="chart-card">
                         <h4>Вопрос {questionData.question_index + 1}</h4>
                         <p className="chart-question-text">{questionData.question_text}</p>
-                        <p className="chart-info">Всего ответов: {questionData.total_responses}</p>
+                        <p className="chart-info">Участий: {questionData.total_responses}</p>
 
-                        <ResponsiveContainer width="100%" height={220}>
-                          <BarChart data={questionData.answers} margin={{ top: 10, right: 10, left: 10, bottom: 50 }}>
-                            <CartesianGrid strokeDasharray="3 3" />
+                        <ResponsiveContainer width="100%" height={180}>
+                          <BarChart data={questionData.answers} margin={{ top: 10, right: 10, left: -25, bottom: 5 }}>
+                            <CartesianGrid strokeDasharray="3 3" stroke="#333" vertical={false} />
                             <XAxis
                               dataKey="answer"
-                              angle={-45}
-                              textAnchor="end"
-                              height={70}
-                              tick={{ fontSize: 12 }}
+                              hide={true}
                             />
-                            <YAxis tick={{ fontSize: 12 }} />
+                            <YAxis tick={{ fontSize: 10, fill: '#8e8e93' }} />
                             <Tooltip
-                              formatter={(value, name) => {
-                                if (name === 'count') return [value, 'Количество'];
-                                return [value, name];
+                              contentStyle={{ 
+                                backgroundColor: 'rgba(28, 28, 30, 0.9)', 
+                                border: '1px solid rgba(255,255,255,0.1)',
+                                borderRadius: '8px',
+                                color: '#fff'
                               }}
-                              labelFormatter={(label) => `Ответ: ${label}`}
+                              itemStyle={{ color: '#fff' }}
+                              labelStyle={{ display: 'none' }}
                             />
-                            <Bar dataKey="count" name="count">
+                            <Bar dataKey="count" radius={[4, 4, 0, 0]}>
                               {questionData.answers.map((entry, index) => (
                                 <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                               ))}
@@ -567,8 +569,9 @@ const TelegramBot = () => {
                         <div className="answer-stats">
                           {questionData.answers.map((answer, idx) => (
                             <div key={idx} className="stat-item">
-                              <span className="stat-label" style={{ color: COLORS[idx % COLORS.length] }}>
-                                ● {answer.answer}
+                              <span className="stat-label">
+                                <span style={{ color: COLORS[idx % COLORS.length], marginRight: '6px' }}>●</span>
+                                {answer.answer}
                               </span>
                               <span className="stat-value">
                                 {answer.count} ({answer.percentage}%)
@@ -582,7 +585,7 @@ const TelegramBot = () => {
                 </div>
               ) : (
                 <div className="empty-state">
-                  {distribution === null ? 'Загрузка графиков...' : 'Нет данных для отображения графиков'}
+                  {distribution === null ? 'Загрузка аналитики...' : 'Недостаточно данных для формирования отчетов'}
                 </div>
               )}
             </div>

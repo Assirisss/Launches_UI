@@ -114,3 +114,33 @@ class ChangePasswordRequest(BaseModel):
 class ChangePasswordResponse(BaseModel):
     """Model for password change response."""
     message: str = Field(..., description="Success message")
+
+
+class ForgotPasswordRequest(BaseModel):
+    """Model for forgot password request."""
+    email: EmailStr = Field(..., description="Email address to send reset code")
+
+
+class ForgotPasswordResponse(BaseModel):
+    """Model for forgot password response."""
+    user_id: str = Field(..., description="User ID for verification")
+    email: str = Field(..., description="Email where reset code was sent")
+    message: str = Field(..., description="Success message")
+
+
+class VerifyResetCodeRequest(BaseModel):
+    """Model for verifying password reset code."""
+    user_id: str = Field(..., description="User ID")
+    code: str = Field(..., min_length=6, max_length=6, description="6-digit reset code")
+
+
+class ResetPasswordRequest(BaseModel):
+    """Model for resetting password with code."""
+    user_id: str = Field(..., description="User ID")
+    code: str = Field(..., min_length=6, max_length=6, description="6-digit reset code")
+    new_password: str = Field(..., min_length=6, description="New password")
+
+
+class ResetPasswordResponse(BaseModel):
+    """Model for reset password response."""
+    message: str = Field(..., description="Success message")

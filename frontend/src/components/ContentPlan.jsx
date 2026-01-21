@@ -8,7 +8,7 @@ import './ContentPlan.css';
 const API_BASE_URL = import.meta.env.VITE_API_URL || '';
 
 function ContentPlan() {
-  const [viewMode, setViewMode] = useState('blocks'); // 'blocks' or 'calendar'
+  const [viewMode, setViewMode] = useState('calendar'); // 'blocks' or 'calendar'
   const [posts, setPosts] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -275,11 +275,6 @@ function ContentPlan() {
       <div className="content-plan-header">
         <div>
           <h2>📅 Контент план</h2>
-          {viewMode === 'blocks' && (
-            <p className="content-plan-hint">
-              💡 Перетащите от одного поста к другому, чтобы создать связь "продолжение"
-            </p>
-          )}
         </div>
         <div className="content-plan-controls">
           <div style={{ fontSize: '12px', color: '#666', marginBottom: '10px' }}>
@@ -287,16 +282,16 @@ function ContentPlan() {
           </div>
           <div className="view-mode-toggle">
             <button
-              className={viewMode === 'blocks' ? 'active' : ''}
-              onClick={() => setViewMode('blocks')}
-            >
-              Блоки
-            </button>
-            <button
               className={viewMode === 'calendar' ? 'active' : ''}
               onClick={() => setViewMode('calendar')}
             >
               Календарь
+            </button>
+            <button
+              className={viewMode === 'blocks' ? 'active' : ''}
+              onClick={() => setViewMode('blocks')}
+            >
+              Блоки
             </button>
           </div>
           <button className="add-post-btn" onClick={() => setShowAddModal(true)}>

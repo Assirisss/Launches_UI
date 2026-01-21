@@ -344,3 +344,17 @@ async def update_user_role(
     except Exception as e:
         logger.error(f"Error updating user role: {e}")
         raise
+
+
+async def update_user_password(user_id: str, new_password: str) -> Optional[dict]:
+    """
+    Update user password (for password reset).
+
+    Args:
+        user_id: User ID
+        new_password: New plain password (will be hashed)
+
+    Returns:
+        Updated user dict
+    """
+    return await update_user(user_id, password=new_password)

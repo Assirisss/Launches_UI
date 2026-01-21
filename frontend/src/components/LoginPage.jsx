@@ -76,6 +76,20 @@ function LoginPage() {
           <button type="submit" className="auth-button" disabled={loading}>
             {loading ? 'Вход...' : 'Войти'}
           </button>
+
+          <div style={{ textAlign: 'center', marginTop: '16px' }}>
+            <Link
+              to="/forgot-password"
+              style={{
+                color: '#007aff',
+                textDecoration: 'none',
+                fontSize: '14px',
+                fontWeight: '600'
+              }}
+            >
+              Забыли пароль?
+            </Link>
+          </div>
         </form>
 
         <div className="auth-footer">

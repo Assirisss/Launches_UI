@@ -1,67 +1,84 @@
 .tools-container {
   width: 100%;
-  padding: 30px;
+  padding: 40px 20px;
   min-height: 100vh;
+  max-width: 1200px;
+  margin: 0 auto;
 }
 
 .tools-header {
-  margin-bottom: 30px;
+  margin-bottom: 40px;
 }
 
 .tools-header h2 {
-  color: #e0e0e0;
-  margin-bottom: 20px;
-  font-size: 2rem;
+  color: #ffffff;
+  margin-bottom: 24px;
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
 }
 
 .tools-nav {
-  display: flex;
-  gap: 15px;
-  flex-wrap: wrap;
-  border-bottom: 2px solid #444;
-  padding-bottom: 15px;
+  display: inline-flex;
+  gap: 4px;
+  background: rgba(118, 118, 128, 0.24);
+  padding: 3px;
+  border-radius: 12px;
+  backdrop-filter: blur(10px);
 }
 
 .tools-nav a {
-  padding: 10px 20px;
+  padding: 8px 16px;
   text-decoration: none;
-  color: #aaa;
-  border-radius: 8px;
-  transition: all 0.3s ease;
-  font-size: 1rem;
-  border: 1px solid transparent;
+  color: #ffffff;
+  border-radius: 9px;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  font-size: 15px;
+  font-weight: 500;
+  white-space: nowrap;
 }
 
-.tools-nav a:hover {
-  color: #fff;
-  background: #2a2a2a;
-  border-color: #667eea;
+.tools-nav a:hover:not(.active) {
+  background: rgba(255, 255, 255, 0.1);
 }
 
 .tools-nav a.active {
-  color: #667eea;
-  background: #2a2a3a;
-  border-color: #667eea;
-  font-weight: 600;
+  background: #636366;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.2);
 }
 
 .tools-content {
-  margin-top: 20px;
+  margin-top: 30px;
 }
 
 .tools-welcome {
   text-align: center;
-  padding: 60px 20px;
-  color: #888;
+  padding: 80px 20px;
+  color: #86868b;
 }
 
 .tools-welcome h3 {
-  color: #e0e0e0;
-  margin-bottom: 15px;
-  font-size: 1.5rem;
+  color: #ffffff;
+  margin-bottom: 16px;
+  font-size: 24px;
+  font-weight: 600;
 }
 
 .tools-welcome p {
-  font-size: 1.1rem;
+  font-size: 17px;
+  max-width: 500px;
+  margin: 0 auto;
+  line-height: 1.5;
 }
 
+@media (max-width: 768px) {
+  .tools-container {
+    padding: 24px 16px;
+  }
+  
+  .tools-nav {
+    display: flex;
+    overflow-x: auto;
+    width: 100%;
+  }
+}

@@ -18,6 +18,8 @@ import TelegramBot from './components/TelegramBot'
 import LoginPage from './components/LoginPage'
 import RegisterPage from './components/RegisterPage'
 import EmailVerificationPage from './components/EmailVerificationPage'
+import ForgotPasswordPage from './components/ForgotPasswordPage'
+import PasswordResetVerificationPage from './components/PasswordResetVerificationPage'
 import ProtectedRoute from './components/ProtectedRoute'
 import { setupAxiosInterceptors } from './api/axiosSetup'
 import { authAPI } from './api/auth'
@@ -119,6 +121,8 @@ function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/verify-email" element={<EmailVerificationPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password-verify" element={<PasswordResetVerificationPage />} />
 
           {/* Protected routes */}
           <Route path="/*" element={

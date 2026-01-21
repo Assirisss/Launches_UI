@@ -184,12 +184,14 @@
   font-size: 14px;
 }
 
-/* Processing Indicator Styles */
+/* Processing Indicator Styles - Transcriber Style */
 .processing-indicator {
-  background: #1a1a1a;
-  border: 1px solid #2a2a2a;
-  border-radius: 8px;
-  padding: 20px;
+  background: rgba(28, 28, 30, 0.5);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 20px;
+  padding: 24px;
   margin-top: 10px;
 }
 
@@ -203,19 +205,21 @@
 .processing-title {
   color: #ffffff;
   font-weight: 600;
-  font-size: 14px;
+  font-size: 17px;
+  letter-spacing: -0.3px;
 }
 
 .processing-progress {
-  color: #4a90e2;
+  color: #007aff;
   font-weight: 600;
-  font-size: 14px;
+  font-size: 17px;
+  letter-spacing: -0.3px;
 }
 
 .processing-stages {
   display: flex;
   flex-wrap: wrap;
-  gap: 15px;
+  gap: 12px;
   margin-bottom: 20px;
 }
 
@@ -223,31 +227,31 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 12px;
-  border-radius: 6px;
-  background: #2a2a2a;
-  border: 1px solid #3a3a3a;
-  transition: all 0.3s;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: rgba(44, 44, 46, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   flex: 1;
   min-width: 150px;
 }
 
 .processing-stage.pending {
   opacity: 0.5;
-  color: #666;
+  color: #86868b;
 }
 
 .processing-stage.active {
-  background: #2a3a4a;
-  border-color: #4a90e2;
-  color: #ffffff;
-  box-shadow: 0 0 10px rgba(74, 144, 226, 0.3);
+  background: rgba(0, 122, 255, 0.15);
+  border-color: rgba(0, 122, 255, 0.3);
+  color: #007aff;
+  box-shadow: 0 0 0 4px rgba(0, 122, 255, 0.08);
 }
 
 .processing-stage.completed {
-  background: #1a2a1a;
-  border-color: #4caf50;
-  color: #4caf50;
+  background: rgba(50, 215, 75, 0.15);
+  border-color: rgba(50, 215, 75, 0.3);
+  color: #32d74b;
 }
 
 .stage-icon {
@@ -255,12 +259,14 @@
 }
 
 .stage-label {
-  font-size: 12px;
+  font-size: 14px;
   flex: 1;
+  font-weight: 500;
+  letter-spacing: -0.2px;
 }
 
 .stage-spinner {
-  font-size: 14px;
+  font-size: 16px;
   animation: spin 1s linear infinite;
 }
 
@@ -271,51 +277,55 @@
 
 .processing-progress-bar {
   width: 100%;
-  height: 8px;
-  background: #2a2a2a;
-  border-radius: 4px;
+  height: 6px;
+  background: rgba(44, 44, 46, 0.4);
+  border-radius: 8px;
   overflow: hidden;
-  margin-top: 10px;
+  margin-top: 16px;
 }
 
 .processing-progress-fill {
   height: 100%;
-  background: linear-gradient(90deg, #4a90e2, #5aa0f2);
-  border-radius: 4px;
-  transition: width 0.3s ease;
-  animation: pulse 2s ease-in-out infinite;
-}
-
-@keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.7; }
+  background: #007aff;
+  border-radius: 8px;
+  transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .processing-status-info {
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px solid #2a2a2a;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
   text-align: center;
 }
 
-/* Upload Status Indicator */
+.processing-status-info small {
+  color: #86868b !important;
+  font-size: 13px !important;
+  font-weight: 500;
+}
+
+/* Upload Status Indicator - Transcriber Style */
 .upload-status {
-  background: #1a2a3a;
-  border: 1px solid #2a4a6a;
-  border-radius: 8px;
-  padding: 15px 20px;
+  background: rgba(28, 28, 30, 0.5);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 20px;
+  padding: 24px;
   margin-bottom: 20px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 16px;
 }
 
 .upload-indicator {
   display: flex;
   align-items: center;
   gap: 12px;
-  color: #4a90e2;
-  font-weight: 500;
+  color: #007aff;
+  font-weight: 600;
+  font-size: 17px;
+  letter-spacing: -0.3px;
 }
 
 .upload-spinner {
@@ -325,16 +335,16 @@
 
 .upload-progress-bar {
   width: 100%;
-  height: 8px;
-  background: #2a2a2a;
-  border-radius: 4px;
+  height: 6px;
+  background: rgba(44, 44, 46, 0.4);
+  border-radius: 8px;
   overflow: hidden;
 }
 
 .upload-progress-fill {
   height: 100%;
-  background: linear-gradient(90deg, #4a90e2, #5aa0f2);
-  border-radius: 4px;
-  transition: width 0.3s ease;
+  background: #007aff;
+  border-radius: 8px;
+  transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 

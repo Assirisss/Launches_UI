@@ -48,66 +48,66 @@ def get_verification_email_html(code: str, username: str, expires_minutes: int =
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Подтверждение email</title>
 </head>
-<body style="margin: 0; padding: 0; font-family: Arial, sans-serif; background-color: #f4f4f4;">
-    <table role="presentation" style="width: 100%; border-collapse: collapse;">
+<body style="margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #000000;">
+    <table role="presentation" style="width: 100%; border-collapse: collapse; background-color: #000000;">
         <tr>
-            <td align="center" style="padding: 40px 0;">
-                <table role="presentation" style="width: 600px; border-collapse: collapse; background-color: #ffffff; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);">
+            <td align="center" style="padding: 40px 20px;">
+                <table role="presentation" style="width: 100%; max-width: 600px; border-collapse: collapse; background: linear-gradient(180deg, #1c1c1e 0%, #2c2c2e 100%); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 20px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);">
                     <!-- Header -->
                     <tr>
-                        <td style="padding: 40px 40px 20px; text-align: center; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
-                            <h1 style="margin: 0; color: #ffffff; font-size: 28px; font-weight: bold;">
+                        <td style="padding: 40px 40px 30px; text-align: center;">
+                            <h1 style="margin: 0; color: #ffffff; font-size: 34px; font-weight: 700; letter-spacing: -0.5px;">
                                 {EMAIL_FROM_NAME}
                             </h1>
                         </td>
                     </tr>
-                    
+
                     <!-- Content -->
                     <tr>
-                        <td style="padding: 40px;">
-                            <h2 style="margin: 0 0 20px; color: #333333; font-size: 24px;">
+                        <td style="padding: 0 40px 40px;">
+                            <h2 style="margin: 0 0 16px; color: #ffffff; font-size: 24px; font-weight: 600; text-align: center;">
                                 Подтвердите ваш email
                             </h2>
-                            <p style="margin: 0 0 20px; color: #666666; font-size: 16px; line-height: 1.6;">
-                                Здравствуйте, <strong>{username}</strong>!
+                            <p style="margin: 0 0 12px; color: #86868b; font-size: 17px; line-height: 1.5; text-align: center;">
+                                Здравствуйте, <strong style="color: #ffffff;">{username}</strong>!
                             </p>
-                            <p style="margin: 0 0 30px; color: #666666; font-size: 16px; line-height: 1.6;">
-                                Спасибо за регистрацию! Для завершения процесса регистрации, пожалуйста, введите этот код подтверждения:
+                            <p style="margin: 0 0 32px; color: #86868b; font-size: 17px; line-height: 1.5; text-align: center;">
+                                Спасибо за регистрацию! Для завершения процесса регистрации введите этот код подтверждения:
                             </p>
-                            
+
                             <!-- Verification Code -->
                             <table role="presentation" style="width: 100%; border-collapse: collapse;">
                                 <tr>
-                                    <td align="center" style="padding: 20px;">
-                                        <div style="background-color: #f8f9fa; border: 2px dashed #667eea; border-radius: 10px; padding: 20px; display: inline-block;">
-                                            <span style="font-size: 36px; font-weight: bold; color: #667eea; letter-spacing: 8px; font-family: 'Courier New', monospace;">
+                                    <td align="center" style="padding: 20px 0;">
+                                        <div style="background: rgba(44, 44, 46, 0.6); border: 1px solid rgba(0, 122, 255, 0.3); border-radius: 16px; padding: 24px; display: inline-block; backdrop-filter: blur(20px);">
+                                            <span style="font-size: 42px; font-weight: 700; color: #007aff; letter-spacing: 12px; font-family: -apple-system-ui-monospace, ui-monospace, 'SF Mono', Menlo, Monaco, 'Courier New', monospace;">
                                                 {code}
                                             </span>
                                         </div>
                                     </td>
                                 </tr>
                             </table>
-                            
-                            <p style="margin: 30px 0 20px; color: #666666; font-size: 14px; line-height: 1.6; text-align: center;">
-                                ⏰ Код действителен в течение <strong>{expires_minutes} минут</strong>
+
+                            <p style="margin: 32px 0 24px; color: #86868b; font-size: 15px; line-height: 1.6; text-align: center;">
+                                Код действителен в течение <strong style="color: #ffffff;">{expires_minutes} минут</strong>
                             </p>
-                            
-                            <div style="margin: 30px 0; padding: 20px; background-color: #fff3cd; border-left: 4px solid #ffc107; border-radius: 4px;">
-                                <p style="margin: 0; color: #856404; font-size: 14px; line-height: 1.6;">
-                                    <strong>⚠️ Важно:</strong> Если вы не регистрировались на нашем сайте, пожалуйста, проигнорируйте это письмо.
+
+                            <div style="margin: 24px 0 0; padding: 20px; background: rgba(255, 69, 58, 0.1); border: 1px solid rgba(255, 69, 58, 0.2); border-radius: 12px; backdrop-filter: blur(10px);">
+                                <p style="margin: 0; color: #ff453a; font-size: 15px; line-height: 1.6;">
+                                    <strong>Важно:</strong> Если вы не регистрировались в {EMAIL_FROM_NAME}, проигнорируйте это письмо.
                                 </p>
                             </div>
                         </td>
                     </tr>
-                    
+
                     <!-- Footer -->
                     <tr>
-                        <td style="padding: 30px 40px; background-color: #f8f9fa; border-top: 1px solid #e9ecef;">
-                            <p style="margin: 0 0 10px; color: #999999; font-size: 12px; line-height: 1.6; text-align: center;">
+                        <td style="padding: 32px 40px; border-top: 1px solid rgba(255, 255, 255, 0.1);">
+                            <p style="margin: 0 0 8px; color: #86868b; font-size: 13px; line-height: 1.6; text-align: center;">
                                 Это автоматическое письмо, пожалуйста, не отвечайте на него.
                             </p>
-                            <p style="margin: 0; color: #999999; font-size: 12px; line-height: 1.6; text-align: center;">
-                                © 2024 {EMAIL_FROM_NAME}. Все права защищены.
+                            <p style="margin: 0; color: #86868b; font-size: 13px; line-height: 1.6; text-align: center;">
+                                © 2026 {EMAIL_FROM_NAME}. Все права защищены.
                             </p>
                         </td>
                     </tr>
@@ -201,6 +201,179 @@ async def send_verification_code(email: str, code: str, username: str) -> bool:
             logger.info(f"Development mode: Verification code for {email} is {code}")
             return True
         return False
+
+
+async def send_password_reset_code(email: str, code: str, username: str) -> bool:
+    """
+    Send password reset code to user's email via Resend.
+
+    Args:
+        email: Recipient email address
+        code: 6-digit reset code
+        username: User's username
+
+    Returns:
+        True if email sent successfully, False otherwise
+    """
+    if not RESEND_CONFIGURED:
+        logger.warning(f"Resend not configured. Would send reset code {code} to {email}")
+        logger.info(f"🔐 PASSWORD RESET CODE for {email}: {code}")
+        return True
+
+    try:
+        # Prepare email content (reuse verification template with different text)
+        html_content = get_password_reset_email_html(code, username)
+        text_content = get_password_reset_email_text(code, username)
+
+        # Send email via Resend
+        params = {
+            "from": f"{EMAIL_FROM_NAME} <{EMAIL_FROM}>",
+            "to": [email],
+            "subject": f"Код восстановления пароля: {code}",
+            "html": html_content,
+            "text": text_content,
+        }
+
+        response = resend.Emails.send(params)
+
+        if response.get("id"):
+            logger.info(f"✅ Password reset email sent successfully to {email} (ID: {response['id']})")
+            return True
+        else:
+            logger.error(f"❌ Failed to send password reset email to {email}: {response}")
+            return False
+
+    except Exception as e:
+        logger.error(f"❌ Error sending password reset email to {email}: {e}")
+        if not RESEND_CONFIGURED:
+            logger.info(f"Development mode: Password reset code for {email} is {code}")
+            return True
+        return False
+
+
+def get_password_reset_email_html(code: str, username: str, expires_minutes: int = 15) -> str:
+    """
+    Generate HTML template for password reset email.
+
+    Args:
+        code: 6-digit reset code
+        username: User's username
+        expires_minutes: Code expiration time in minutes
+
+    Returns:
+        HTML string
+    """
+    return f"""
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Восстановление пароля</title>
+</head>
+<body style="margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #000000;">
+    <table role="presentation" style="width: 100%; border-collapse: collapse; background-color: #000000;">
+        <tr>
+            <td align="center" style="padding: 40px 20px;">
+                <table role="presentation" style="width: 100%; max-width: 600px; border-collapse: collapse; background: linear-gradient(180deg, #1c1c1e 0%, #2c2c2e 100%); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 20px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);">
+                    <!-- Header -->
+                    <tr>
+                        <td style="padding: 40px 40px 30px; text-align: center;">
+                            <h1 style="margin: 0; color: #ffffff; font-size: 34px; font-weight: 700; letter-spacing: -0.5px;">
+                                {EMAIL_FROM_NAME}
+                            </h1>
+                        </td>
+                    </tr>
+
+                    <!-- Content -->
+                    <tr>
+                        <td style="padding: 0 40px 40px;">
+                            <h2 style="margin: 0 0 16px; color: #ffffff; font-size: 24px; font-weight: 600; text-align: center;">
+                                Восстановление пароля
+                            </h2>
+                            <p style="margin: 0 0 12px; color: #86868b; font-size: 17px; line-height: 1.5; text-align: center;">
+                                Здравствуйте, <strong style="color: #ffffff;">{username}</strong>!
+                            </p>
+                            <p style="margin: 0 0 32px; color: #86868b; font-size: 17px; line-height: 1.5; text-align: center;">
+                                Получен запрос на восстановление пароля. Используйте этот код для сброса пароля:
+                            </p>
+
+                            <!-- Reset Code -->
+                            <table role="presentation" style="width: 100%; border-collapse: collapse;">
+                                <tr>
+                                    <td align="center" style="padding: 20px 0;">
+                                        <div style="background: rgba(44, 44, 46, 0.6); border: 1px solid rgba(0, 122, 255, 0.3); border-radius: 16px; padding: 24px; display: inline-block; backdrop-filter: blur(20px);">
+                                            <span style="font-size: 42px; font-weight: 700; color: #007aff; letter-spacing: 12px; font-family: -apple-system-ui-monospace, ui-monospace, 'SF Mono', Menlo, Monaco, 'Courier New', monospace;">
+                                                {code}
+                                            </span>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </table>
+
+                            <p style="margin: 32px 0 24px; color: #86868b; font-size: 15px; line-height: 1.6; text-align: center;">
+                                Код действителен в течение <strong style="color: #ffffff;">{expires_minutes} минут</strong>
+                            </p>
+
+                            <div style="margin: 24px 0 0; padding: 20px; background: rgba(255, 69, 58, 0.1); border: 1px solid rgba(255, 69, 58, 0.2); border-radius: 12px; backdrop-filter: blur(10px);">
+                                <p style="margin: 0; color: #ff453a; font-size: 15px; line-height: 1.6;">
+                                    <strong>Важно:</strong> Если вы не запрашивали восстановление пароля, проигнорируйте это письмо. Ваш пароль останется без изменений.
+                                </p>
+                            </div>
+                        </td>
+                    </tr>
+
+                    <!-- Footer -->
+                    <tr>
+                        <td style="padding: 32px 40px; border-top: 1px solid rgba(255, 255, 255, 0.1);">
+                            <p style="margin: 0 0 8px; color: #86868b; font-size: 13px; line-height: 1.6; text-align: center;">
+                                Это автоматическое письмо, пожалуйста, не отвечайте на него.
+                            </p>
+                            <p style="margin: 0; color: #86868b; font-size: 13px; line-height: 1.6; text-align: center;">
+                                © 2026 {EMAIL_FROM_NAME}. Все права защищены.
+                            </p>
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+</body>
+</html>
+    """
+
+
+def get_password_reset_email_text(code: str, username: str, expires_minutes: int = 15) -> str:
+    """
+    Generate plain text version for password reset email.
+
+    Args:
+        code: 6-digit reset code
+        username: User's username
+        expires_minutes: Code expiration time in minutes
+
+    Returns:
+        Plain text string
+    """
+    return f"""
+{EMAIL_FROM_NAME}
+
+Восстановление пароля
+
+Здравствуйте, {username}!
+
+Получен запрос на восстановление пароля. Используйте этот код для сброса пароля:
+
+{code}
+
+Код действителен в течение {expires_minutes} минут.
+
+ВАЖНО: Если вы не запрашивали восстановление пароля, проигнорируйте это письмо. Ваш пароль останется без изменений.
+
+---
+Это автоматическое письмо, пожалуйста, не отвечайте на него.
+© 2026 {EMAIL_FROM_NAME}. Все права защищены.
+    """
 
 
 async def send_welcome_email(email: str, username: str) -> bool:

@@ -1,32 +1,35 @@
 /* Content Plan Container */
 .content-plan-container {
   width: 100%;
-  padding: 20px;
+  padding: 40px 20px;
   min-height: 100vh;
-  background: #0a0a0a;
+  max-width: 1000px;
+  margin: 0 auto;
   color: #ffffff;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
 
 .content-plan-header {
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  margin-bottom: 20px;
-  padding-bottom: 15px;
-  border-bottom: 1px solid #2a2a2a;
+  align-items: flex-start;
+  margin-bottom: 40px;
 }
 
 .content-plan-header h2 {
   color: #ffffff;
-  font-size: 1.8em;
-  margin: 0 0 5px 0;
+  margin: 0 0 12px 0;
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
 }
 
 .content-plan-hint {
-  color: #6a6a6a;
-  font-size: 0.9em;
+  color: #86868b;
+  font-size: 17px;
   margin: 0;
-  font-style: italic;
+  font-weight: 400;
+  line-height: 1.4;
 }
 
 .content-plan-controls {
@@ -36,84 +39,104 @@
 }
 
 .view-mode-toggle {
-  display: flex;
-  gap: 5px;
-  background: #1a1a1a;
-  border-radius: 5px;
+  display: inline-flex;
+  gap: 4px;
+  background: rgba(118, 118, 128, 0.24);
   padding: 3px;
+  border-radius: 12px;
+  backdrop-filter: blur(10px);
 }
 
 .view-mode-toggle button {
   padding: 8px 16px;
+  text-decoration: none;
+  color: #ffffff;
+  border-radius: 9px;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  font-size: 15px;
+  font-weight: 500;
+  white-space: nowrap;
   background: transparent;
   border: none;
-  color: #a0a0a0;
   cursor: pointer;
-  border-radius: 3px;
-  transition: all 0.3s;
-  font-weight: 500;
 }
 
-.view-mode-toggle button:hover {
-  background: #2a2a2a;
-  color: #ffffff;
+.view-mode-toggle button:hover:not(.active) {
+  background: rgba(255, 255, 255, 0.1);
 }
 
 .view-mode-toggle button.active {
-  background: #2a2a2a;
+  background: #636366;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.2);
   color: #ffffff;
 }
 
 .add-post-btn {
-  padding: 10px 20px;
-  background: #4a4a4a;
-  border: 1px solid #5a5a5a;
-  border-radius: 5px;
-  color: #ffffff;
-  cursor: pointer;
+  padding: 10px 16px;
+  background: #007aff;
+  color: white;
+  border: none;
+  border-radius: 9px;
+  font-size: 15px;
   font-weight: 500;
-  transition: all 0.3s;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  white-space: nowrap;
 }
 
 .add-post-btn:hover {
-  background: #5a5a5a;
-  border-color: #6a6a6a;
+  background: #0071e3;
+  transform: scale(1.02);
+}
+
+.add-post-btn:active {
+  transform: scale(0.98);
 }
 
 .content-plan-error {
-  padding: 15px;
-  background: #3a1a1a;
-  border: 1px solid #5a2a2a;
-  border-radius: 5px;
-  margin-bottom: 20px;
+  background: rgba(255, 69, 58, 0.1);
+  border: 1px solid rgba(255, 69, 58, 0.2);
+  border-radius: 12px;
+  padding: 16px 20px;
+  margin-bottom: 24px;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  color: #ffaaaa;
+  color: #ff453a;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
 }
 
 .content-plan-error button {
   background: transparent;
   border: none;
-  color: #ffaaaa;
+  color: #ff453a;
   cursor: pointer;
-  font-size: 1.2em;
+  font-size: 20px;
   padding: 0 10px;
+  transition: all 0.2s;
+}
+
+.content-plan-error button:hover {
+  opacity: 0.7;
 }
 
 .content-plan-loading {
   text-align: center;
   padding: 60px 20px;
-  color: #a0a0a0;
+  color: #86868b;
+  font-size: 17px;
 }
 
 .content-plan-empty {
   text-align: center;
   padding: 60px 20px;
-  color: #a0a0a0;
-  background: #1a1a1a;
-  border-radius: 8px;
-  border: 1px solid #2a2a2a;
+  color: #86868b;
+  background: rgba(44, 44, 46, 0.4);
+  border-radius: 20px;
+  border: 1px dashed rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
 }
 
 /* Modal */
@@ -326,42 +349,45 @@
 
 /* Post Node Styles */
 .post-node {
-  background: #1a1a1a;
-  border: 1px solid #2a2a2a;
-  border-radius: 8px;
-  padding: 15px;
-  min-width: 280px;
-  max-width: 300px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
-  transition: all 0.3s;
+  background: rgba(44, 44, 46, 0.4);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  padding: 12px;
+  min-width: 220px;
+  max-width: 260px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   position: relative;
   cursor: pointer;
 }
 
 .post-node:hover {
-  border-color: #4a4a4a;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  border-color: rgba(255, 255, 255, 0.2);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  transform: translateY(-2px);
 }
 
 .post-node-header {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 
 .post-node-title {
   margin: 0;
   color: #ffffff;
-  font-size: 1.1em;
+  font-size: 15px;
   font-weight: 600;
   flex: 1;
-  margin-right: 10px;
+  margin-right: 8px;
 }
 
 .post-node-actions {
   display: flex;
-  gap: 5px;
+  gap: 4px;
 }
 
 .post-node-edit,
@@ -369,40 +395,40 @@
   background: transparent;
   border: none;
   cursor: pointer;
-  font-size: 1em;
-  padding: 5px;
-  border-radius: 3px;
-  transition: all 0.3s;
-  opacity: 0.7;
+  font-size: 16px;
+  padding: 4px;
+  border-radius: 6px;
+  transition: all 0.2s;
+  opacity: 0.6;
 }
 
 .post-node-edit:hover,
 .post-node-delete:hover {
   opacity: 1;
-  background: #2a2a2a;
+  background: rgba(255, 255, 255, 0.1);
 }
 
 .post-node-content {
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 
 .post-node-text {
   margin: 0;
-  color: #a0a0a0;
-  font-size: 0.9em;
+  color: #86868b;
+  font-size: 13px;
   line-height: 1.4;
 }
 
 .post-node-footer {
   display: flex;
   align-items: center;
-  padding-top: 10px;
-  border-top: 1px solid #2a2a2a;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 .post-node-date {
-  color: #6a6a6a;
-  font-size: 0.85em;
+  color: #86868b;
+  font-size: 12px;
 }
 
 /* Calendar View */

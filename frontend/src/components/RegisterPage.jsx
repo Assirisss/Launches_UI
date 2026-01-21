@@ -74,6 +74,7 @@ function RegisterPage() {
               autoFocus
               disabled={loading}
               minLength={3}
+              autoComplete="off"
             />
           </div>
 
@@ -86,6 +87,7 @@ function RegisterPage() {
               onChange={(e) => setEmail(e.target.value)}
               required
               disabled={loading}
+              autoComplete="off"
             />
           </div>
 
@@ -99,6 +101,8 @@ function RegisterPage() {
               required
               disabled={loading}
               minLength={6}
+              autoComplete="off"
+              data-lpignore="true"
             />
           </div>
 
@@ -112,6 +116,8 @@ function RegisterPage() {
               required
               disabled={loading}
               minLength={6}
+              autoComplete="off"
+              data-lpignore="true"
             />
           </div>
 

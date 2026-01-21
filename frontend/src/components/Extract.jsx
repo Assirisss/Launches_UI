@@ -177,23 +177,24 @@ function Extract() {
 
   return (
     <div className="extract-container">
-      <div className="extract-header">
-        <h2>📝 Выжимка</h2>
+      <header className="extract-header">
+        <h2>Выжимка</h2>
         <p className="extract-subtitle">
-          Создайте краткую выжимку из текстовых файлов с помощью DeepSeek AI
+          Создайте краткую структурированную выжимку из текстовых файлов. 
+          Искусственный интеллект выделит ключевые моменты и тезисы.
         </p>
-      </div>
+      </header>
 
-      <div className="extract-content">
+      <main className="extract-content">
         {error && (
           <div className="extract-error-message">
             {error}
           </div>
         )}
 
-        <div className="extract-input-section">
+        <section className="extract-input-section">
           <div className="extract-type-selector">
-            <label htmlFor="extract-type-select">Выберите тематику:</label>
+            <label htmlFor="extract-type-select">Выберите тематику</label>
             <select
               id="extract-type-select"
               className="extract-type-dropdown"
@@ -211,7 +212,7 @@ function Extract() {
           </div>
 
           <div className="extract-file-upload">
-            <label htmlFor="extract-file-input">Загрузите файл:</label>
+            <label htmlFor="extract-file-input">Загрузите файл</label>
             <input
               id="extract-file-input"
               type="file"
@@ -235,9 +236,8 @@ function Extract() {
                 <div
                   className="extract-progress-bar"
                   style={{ width: `${progress}%` }}
-                >
-                  <span className="extract-progress-text">{progress}%</span>
-                </div>
+                />
+                <span className="extract-progress-text">{progress}%</span>
               </div>
               {progressMessage && (
                 <div className="extract-progress-message">
@@ -248,7 +248,7 @@ function Extract() {
                 className="extract-cancel-button"
                 onClick={handleCancel}
               >
-                ❌ Отменить
+                Отменить
               </button>
             </div>
           )}
@@ -259,29 +259,31 @@ function Extract() {
               onClick={handleProcess}
               disabled={loading || !file}
             >
-              ✨ Создать выжимку
+              Создать выжимку
             </button>
           )}
-        </div>
+        </section>
 
         {result && (
-          <div className="extract-result-section">
+          <section className="extract-result-section">
             <div className="extract-result-header">
-              <h3>✅ Результат</h3>
+              <h3>
+                <span style={{ color: '#32d74b' }}>✓</span> Результат
+              </h3>
               <div className="extract-result-actions">
                 <button
                   className="extract-copy-button"
                   onClick={handleCopyResult}
-                  title="Копировать результат"
+                  title="Копировать в буфер обмена"
                 >
-                  📋 Копировать
+                  <span>Скопировать</span>
                 </button>
                 <button
                   className="extract-reset-button"
                   onClick={handleReset}
                   title="Обработать новый файл"
                 >
-                  🔄 Новый файл
+                  <span>Новый файл</span>
                 </button>
               </div>
             </div>
@@ -289,9 +291,9 @@ function Extract() {
             <div className="extract-result-text">
               <pre>{result}</pre>
             </div>
-          </div>
+          </section>
         )}
-      </div>
+      </main>
     </div>
   );
 }

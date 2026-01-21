@@ -309,7 +309,6 @@ function PostWriter() {
         <div className="header-content">
           <div>
             <h2>✍️ Написание поста</h2>
-            <p>Генерация поста для Telegram на основе информации из LightRAG</p>
           </div>
           <button
             className="settings-btn"
@@ -331,7 +330,7 @@ function PostWriter() {
             className="topic-input"
             value={topic}
             onChange={(e) => setTopic(e.target.value)}
-            placeholder="Введите тему поста (например: 'Автоматизация бизнес-процессов')"
+            placeholder="Автоматизация бизнес-процессов"
             disabled={loading}
             rows={3}
           />
@@ -343,7 +342,7 @@ function PostWriter() {
             className="topic-input"
             value={meaning}
             onChange={(e) => setMeaning(e.target.value)}
-            placeholder="Опишите, какой смысл вы хотите раскрыть в посте (например: 'Показать, как автоматизация помогает сократить время выполнения задач и повысить эффективность')"
+            placeholder="Показать, как AI ускоряет работу"
             disabled={loading}
             rows={3}
           />

@@ -597,6 +597,14 @@ const UnifiedTranscriber = () => {
 
   return (
     <div className="unified-transcriber">
+      <div className="unified-transcriber-header">
+        <h2>Транскрибация</h2>
+        <p className="unified-transcriber-subtitle">
+          Преобразуйте аудио и видео в текст с высокой точностью. 
+          Поддерживаются форматы: MP3, WAV, OGG, M4A, MP4, WEBM, MOV, AVI, MKV.
+        </p>
+      </div>
+
       {/* Зона загрузки файла */}
       <div
         className={`upload-zone ${file ? 'has-file' : ''} ${loading ? 'disabled' : ''}`}
@@ -644,7 +652,7 @@ const UnifiedTranscriber = () => {
             <span className="upload-icon">📁</span>
             <p>Перетащите файл сюда или нажмите для выбора</p>
             <span className="upload-hint">
-              Поддерживаются: Аудио (MP3, WAV, OGG, M4A) и Видео (MP4, WEBM, MOV, AVI, MKV)
+              Максимальный размер файла не ограничен
             </span>
           </div>
         )}
@@ -654,7 +662,7 @@ const UnifiedTranscriber = () => {
       {file && !loading && (
         <div className="transcription-title-section-before">
           <label htmlFor="transcription-title-before" className="transcription-title-label">
-            📌 Название транскрибации (необязательно):
+            Название транскрибации (необязательно)
           </label>
           <input
             id="transcription-title-before"
@@ -683,7 +691,7 @@ const UnifiedTranscriber = () => {
           onClick={startTranscription}
           disabled={!file || loading}
         >
-          {loading ? '⏳ Транскрибирую...' : '🎤 Транскрибировать'}
+          {loading ? '⏳ Транскрибирую...' : '🎤 Начать транскрибацию'}
         </button>
 
         {transcription && (
@@ -711,7 +719,7 @@ const UnifiedTranscriber = () => {
       {/* Результат транскрибации */}
       {transcription && (
         <div className="transcription-result">
-          <h4>📝 Результат транскрибации</h4>
+          <h4>Результат транскрибации</h4>
           <textarea
             className="transcription-text"
             value={transcription}
@@ -724,7 +732,7 @@ const UnifiedTranscriber = () => {
       {/* Логи */}
       {logs.length > 0 && (
         <div className="logs-section">
-          <h4>📋 Лог операций</h4>
+          <h4>Лог операций</h4>
           <div className="logs-container">
             {logs.map((log, index) => (
               <div key={index} className={`log-entry log-${log.type}`}>
@@ -739,13 +747,14 @@ const UnifiedTranscriber = () => {
       {/* Сохраненные транскрибации */}
       <div className="saved-transcriptions">
         <div className="saved-transcriptions-header">
-          <h3>📚 Сохраненные транскрибации</h3>
+          <h3>История транскрибаций</h3>
           <button
             className="btn-refresh"
             onClick={loadTranscriptions}
             disabled={loadingTranscriptions}
+            title="Обновить список"
           >
-            🔄 Обновить
+            🔄
           </button>
         </div>
 
@@ -760,9 +769,9 @@ const UnifiedTranscriber = () => {
                 <div className="transcription-item-header">
                   <div className="transcription-item-info">
                     {item.title ? (
-                      <span className="transcription-title-display">📌 {item.title}</span>
+                      <span className="transcription-title-display">{item.title}</span>
                     ) : null}
-                    <span className="transcription-filename">📄 {item.filename}</span>
+                    <span className="transcription-filename">{item.filename}</span>
                     <span className="transcription-meta">
                       {(item.file_size / 1024 / 1024).toFixed(2)} MB • {item.text_length} символов
                     </span>
@@ -833,20 +842,22 @@ const UnifiedTranscriber = () => {
         <div className="confirm-modal-overlay" onClick={() => handleConfirm(false)}>
           <div className="confirm-modal" onClick={(e) => e.stopPropagation()}>
             <div className="confirm-modal-content">
-              <h3>⚠️ Подтверждение</h3>
+              <h3>Подтверждение</h3>
               <p>{confirmMessage}</p>
               <div className="confirm-modal-actions">
                 <button
                   className="btn-secondary"
                   onClick={() => handleConfirm(false)}
+                  style={{ marginRight: '10px' }}
                 >
                   Отмена
                 </button>
                 <button
                   className="btn-primary"
                   onClick={() => handleConfirm(true)}
+                  style={{ background: '#ff453a' }}
                 >
-                  Подтвердить
+                  Удалить
                 </button>
               </div>
             </div>
@@ -861,9 +872,9 @@ const UnifiedTranscriber = () => {
             <div className="view-transcription-header">
               <h3>
                 {viewingTranscription.title ? (
-                  <>📌 {viewingTranscription.title}</>
+                  <>{viewingTranscription.title}</>
                 ) : (
-                  <>📄 {viewingTranscription.filename}</>
+                  <>{viewingTranscription.filename}</>
                 )}
               </h3>
               <button
@@ -876,7 +887,7 @@ const UnifiedTranscriber = () => {
             </div>
             <div className="view-transcription-meta">
               {viewingTranscription.title && (
-                <span className="view-transcription-filename">📄 {viewingTranscription.filename}</span>
+                <span className="view-transcription-filename">{viewingTranscription.filename}</span>
               )}
               <span>Размер: {(viewingTranscription.file_size / 1024 / 1024).toFixed(2)} MB</span>
               <span>Символов: {viewingTranscription.text_length}</span>

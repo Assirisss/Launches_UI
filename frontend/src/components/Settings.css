@@ -1,62 +1,89 @@
 .settings-page {
-  padding: 20px 30px;
-  max-width: 800px;
+  padding: 32px 40px;
+  max-width: 900px;
   margin: 0 auto;
+  min-height: 100vh;
 }
 
 .settings-header {
-  margin-bottom: 30px;
+  margin-bottom: 40px;
+  text-align: center;
 }
 
 .settings-header h1 {
-  color: #fff;
-  font-size: 28px;
+  color: rgba(255, 255, 255, 0.95);
+  font-size: 36px;
+  font-weight: 600;
   margin: 0;
+  letter-spacing: -0.5px;
 }
 
 .settings-loading {
   text-align: center;
-  padding: 40px;
-  color: #888;
+  padding: 60px;
+  color: rgba(255, 255, 255, 0.4);
+  font-size: 15px;
 }
 
 .settings-content {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 16px;
 }
 
 .settings-alert {
-  padding: 12px 16px;
-  border-radius: 8px;
+  padding: 16px 20px;
+  border-radius: 12px;
   font-size: 14px;
+  font-weight: 500;
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  animation: slideIn 0.3s ease-out;
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .settings-alert-error {
-  background: rgba(239, 68, 68, 0.1);
-  border: 1px solid rgba(239, 68, 68, 0.3);
-  color: #ef4444;
+  background: rgba(255, 59, 48, 0.12);
+  border: 1px solid rgba(255, 59, 48, 0.25);
+  color: rgba(255, 100, 90, 0.95);
+  box-shadow: 0 4px 16px rgba(255, 59, 48, 0.08);
 }
 
 .settings-alert-success {
-  background: rgba(34, 197, 94, 0.1);
-  border: 1px solid rgba(34, 197, 94, 0.3);
-  color: #22c55e;
+  background: rgba(52, 199, 89, 0.12);
+  border: 1px solid rgba(52, 199, 89, 0.25);
+  color: rgba(52, 199, 89, 0.95);
+  box-shadow: 0 4px 16px rgba(52, 199, 89, 0.08);
 }
 
 .settings-card {
-  background: #1e1e1e;
-  border: 1px solid #333;
-  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
   padding: 24px;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.12);
 }
 
 .settings-card h2 {
-  color: #fff;
-  font-size: 18px;
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 20px;
+  font-weight: 600;
   margin: 0 0 20px 0;
-  padding-bottom: 12px;
-  border-bottom: 1px solid #333;
+  padding-bottom: 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  letter-spacing: -0.3px;
 }
 
 .settings-field {
@@ -69,134 +96,115 @@
 
 .settings-field label {
   display: block;
-  color: #fff;
+  color: rgba(255, 255, 255, 0.85);
   font-size: 14px;
   font-weight: 500;
-  margin-bottom: 6px;
+  margin-bottom: 8px;
 }
 
 .settings-field-description {
-  color: #888;
-  font-size: 13px;
-  margin: 0 0 12px 0;
-  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 14px;
+  margin: 0 0 16px 0;
+  line-height: 1.6;
+  letter-spacing: -0.2px;
 }
 
 .settings-field-description a {
-  color: #3b82f6;
+  color: rgba(10, 132, 255, 0.9);
   text-decoration: none;
+  transition: color 0.2s ease;
 }
 
 .settings-field-description a:hover {
+  color: rgba(10, 132, 255, 1);
   text-decoration: underline;
 }
 
 .settings-input-group {
   display: flex;
-  gap: 8px;
+  gap: 10px;
 }
 
 .settings-input {
   flex: 1;
-  padding: 12px 16px;
-  background: #2a2a2a;
-  border: 1px solid #444;
-  border-radius: 8px;
-  color: #fff;
-  font-size: 14px;
-  font-family: monospace;
-  transition: border-color 0.2s, box-shadow 0.2s;
+  padding: 14px 18px;
+  background: rgba(255, 255, 255, 0.04);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 15px;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .settings-input:focus {
   outline: none;
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(10, 132, 255, 0.5);
+  box-shadow: 0 0 0 4px rgba(10, 132, 255, 0.08);
 }
 
 .settings-input::placeholder {
-  color: #666;
+  color: rgba(255, 255, 255, 0.3);
 }
 
 .settings-toggle-visibility {
-  padding: 12px 16px;
-  background: #2a2a2a;
-  border: 1px solid #444;
-  border-radius: 8px;
-  color: #fff;
+  padding: 14px 18px;
+  background: rgba(255, 255, 255, 0.04);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  color: rgba(255, 255, 255, 0.75);
   cursor: pointer;
-  transition: background 0.2s, border-color 0.2s;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   font-size: 16px;
 }
 
 .settings-toggle-visibility:hover {
-  background: #333;
-  border-color: #555;
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.15);
 }
 
 .settings-field-hint {
-  color: #666;
-  font-size: 12px;
-  margin: 8px 0 0 0;
-  font-family: monospace;
-}
-
-.settings-actions {
-  display: flex;
-  justify-content: flex-end;
-  padding-top: 10px;
-}
-
-.settings-save-button {
-  padding: 12px 24px;
-  background: #3b82f6;
-  border: none;
-  border-radius: 8px;
-  color: #fff;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background 0.2s, transform 0.1s;
-}
-
-.settings-save-button:hover:not(:disabled) {
-  background: #2563eb;
-}
-
-.settings-save-button:active:not(:disabled) {
-  transform: scale(0.98);
-}
-
-.settings-save-button:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
+  color: rgba(255, 255, 255, 0.4);
+  font-size: 13px;
+  margin: 10px 0 0 0;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
 /* Library Button */
 .settings-library-button {
   width: 100%;
-  padding: 12px 24px;
-  background: #2a2a2a;
-  border: 1px solid #444;
-  border-radius: 8px;
-  color: #fff;
-  font-size: 14px;
+  padding: 14px 24px;
+  background: rgba(255, 255, 255, 0.04);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 15px;
   font-weight: 500;
   cursor: pointer;
-  transition: background 0.2s, border-color 0.2s;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   margin-top: 12px;
 }
 
 .settings-library-button:hover {
-  background: #333;
-  border-color: #555;
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.15);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
 }
 
 /* User Info */
 .settings-user-info {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
   margin-bottom: 20px;
 }
 
@@ -204,97 +212,118 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 12px 16px;
-  background: #2a2a2a;
-  border: 1px solid #444;
-  border-radius: 8px;
+  padding: 16px 20px;
+  background: rgba(255, 255, 255, 0.03);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
 }
 
 .settings-user-field label {
-  color: #888;
-  font-size: 14px;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 15px;
   font-weight: 500;
 }
 
 .settings-user-value {
-  color: #fff;
-  font-size: 14px;
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 15px;
   font-weight: 500;
 }
 
 .settings-user-role {
-  padding: 4px 12px;
-  background: #3b82f6;
-  border-radius: 6px;
+  padding: 6px 14px;
+  background: rgba(10, 132, 255, 0.15);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(10, 132, 255, 0.3);
+  border-radius: 8px;
   font-size: 12px;
+  font-weight: 600;
   text-transform: uppercase;
+  color: rgba(10, 132, 255, 0.95);
+  letter-spacing: 0.5px;
 }
 
 /* Logout Button */
 .settings-logout-button {
   width: 100%;
-  padding: 12px 24px;
-  background: #ef4444;
-  border: none;
-  border-radius: 8px;
-  color: #fff;
-  font-size: 14px;
-  font-weight: 500;
+  padding: 14px 24px;
+  background: rgba(255, 59, 48, 0.12);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 59, 48, 0.25);
+  border-radius: 12px;
+  color: rgba(255, 100, 90, 0.95);
+  font-size: 15px;
+  font-weight: 600;
   cursor: pointer;
-  transition: background 0.2s, transform 0.1s;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .settings-logout-button:hover {
-  background: #dc2626;
+  background: rgba(255, 59, 48, 0.18);
+  border-color: rgba(255, 59, 48, 0.35);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 16px rgba(255, 59, 48, 0.15);
 }
 
 .settings-logout-button:active {
-  transform: scale(0.98);
+  transform: translateY(0);
+  box-shadow: 0 2px 8px rgba(255, 59, 48, 0.12);
 }
 
 /* Password Change Form */
 .settings-password-form {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  margin-top: 12px;
+  gap: 18px;
+  margin-top: 16px;
 }
 
 .settings-form-group {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
 
 .settings-form-group label {
-  color: #fff;
+  color: rgba(255, 255, 255, 0.85);
   font-size: 14px;
   font-weight: 500;
 }
 
 .settings-change-password-button {
   width: 100%;
-  padding: 12px 24px;
-  background: #22c55e;
-  border: none;
-  border-radius: 8px;
-  color: #fff;
-  font-size: 14px;
-  font-weight: 500;
+  padding: 14px 24px;
+  background: rgba(52, 199, 89, 0.15);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(52, 199, 89, 0.3);
+  border-radius: 12px;
+  color: rgba(52, 199, 89, 0.95);
+  font-size: 15px;
+  font-weight: 600;
   cursor: pointer;
-  transition: background 0.2s, transform 0.1s;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   margin-top: 8px;
 }
 
 .settings-change-password-button:hover:not(:disabled) {
-  background: #16a34a;
+  background: rgba(52, 199, 89, 0.22);
+  border-color: rgba(52, 199, 89, 0.4);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 16px rgba(52, 199, 89, 0.15);
 }
 
 .settings-change-password-button:active:not(:disabled) {
-  transform: scale(0.98);
+  transform: translateY(0);
+  box-shadow: 0 2px 8px rgba(52, 199, 89, 0.12);
 }
 
 .settings-change-password-button:disabled {
-  opacity: 0.6;
+  opacity: 0.5;
   cursor: not-allowed;
+  transform: none;
 }

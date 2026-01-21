@@ -1,9 +1,10 @@
 .transcription-progress {
-  background: white;
-  border-radius: 12px;
+  background: rgba(28, 28, 30, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 20px;
   padding: 30px;
   margin: 30px 0;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+  backdrop-filter: blur(20px);
 }
 
 /* Stages Indicators */
@@ -13,6 +14,7 @@
   align-items: center;
   margin-bottom: 40px;
   position: relative;
+  padding: 0 10px;
 }
 
 .stages-indicators::before {
@@ -22,7 +24,7 @@
   left: 10%;
   right: 10%;
   height: 2px;
-  background: #e0e0e0;
+  background: rgba(255, 255, 255, 0.1);
   z-index: 0;
 }
 
@@ -31,7 +33,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   flex: 1;
   z-index: 1;
 }
@@ -40,174 +42,182 @@
   width: 50px;
   height: 50px;
   border-radius: 50%;
-  background: #f5f5f5;
+  background: #1c1c1e;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.5rem;
-  border: 3px solid #e0e0e0;
-  transition: all 0.3s ease;
+  font-size: 20px;
+  border: 2px solid rgba(255, 255, 255, 0.1);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  color: #86868b;
 }
 
 .stage-indicator.completed .stage-icon {
-  background: #4caf50;
-  border-color: #4caf50;
+  background: rgba(50, 215, 75, 0.1);
+  border-color: #32d74b;
+  color: #32d74b;
 }
 
 .stage-indicator.active .stage-icon {
-  background: #667eea;
-  border-color: #667eea;
-  animation: pulse 2s infinite;
+  background: rgba(0, 122, 255, 0.1);
+  border-color: #007aff;
+  color: #007aff;
+  box-shadow: 0 0 0 4px rgba(0, 122, 255, 0.15);
+  transform: scale(1.1);
 }
 
 .stage-indicator.upcoming .stage-icon {
-  background: #f5f5f5;
-  border-color: #e0e0e0;
-  opacity: 0.6;
+  background: #1c1c1e;
+  border-color: rgba(255, 255, 255, 0.1);
+  opacity: 0.5;
 }
 
 .stage-label {
-  font-size: 0.85rem;
-  color: #666;
+  font-size: 13px;
+  color: #86868b;
   text-align: center;
   font-weight: 500;
+  transition: all 0.3s;
 }
 
 .stage-indicator.active .stage-label {
-  color: #667eea;
+  color: #ffffff;
   font-weight: 600;
 }
 
 .stage-indicator.completed .stage-label {
-  color: #4caf50;
+  color: #32d74b;
 }
 
 .stage-checkmark {
   position: absolute;
-  top: 0;
-  right: 0;
-  background: white;
+  top: -2px;
+  right: -2px;
+  background: #32d74b;
   border-radius: 50%;
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #4caf50;
+  color: white;
   font-weight: bold;
-  font-size: 0.9rem;
-}
-
-@keyframes pulse {
-  0%, 100% {
-    transform: scale(1);
-    box-shadow: 0 0 0 0 rgba(102, 126, 234, 0.7);
-  }
-  50% {
-    transform: scale(1.05);
-    box-shadow: 0 0 0 10px rgba(102, 126, 234, 0);
-  }
+  font-size: 10px;
+  border: 2px solid #1c1c1e;
 }
 
 /* Current Stage Details */
 .current-stage-details {
   margin-bottom: 30px;
+  text-align: center;
 }
 
 .stage-title {
-  text-align: center;
-  color: #333;
-  margin-bottom: 20px;
-  font-size: 1.3rem;
+  color: #ffffff;
+  margin-bottom: 24px;
+  font-size: 20px;
+  font-weight: 600;
 }
 
 .progress-bar-container {
-  margin-bottom: 15px;
+  margin-bottom: 20px;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 10px;
+  padding: 4px;
 }
 
 .progress-bar {
-  height: 30px;
-  background: #f5f5f5;
-  border-radius: 15px;
+  height: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 6px;
   overflow: hidden;
   position: relative;
 }
 
 .progress-fill {
   height: 100%;
-  background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
-  transition: width 0.3s ease;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: white;
-  font-weight: 600;
-  font-size: 0.9rem;
+  background: #007aff;
+  transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  border-radius: 6px;
+  position: relative;
+}
+
+.progress-percent {
+  display: none; /* Hide text inside thin bar */
 }
 
 .progress-message {
   text-align: center;
-  color: #666;
-  font-size: 1rem;
-  margin-top: 10px;
+  color: #86868b;
+  font-size: 15px;
+  margin-top: 16px;
+  font-weight: 500;
 }
 
 /* Chunks Progress */
 .chunks-progress {
-  margin-top: 20px;
-  padding: 15px;
-  background: #f9f9f9;
-  border-radius: 8px;
+  margin-top: 24px;
+  padding: 20px;
+  background: rgba(0, 0, 0, 0.2);
+  border-radius: 16px;
 }
 
 .chunks-info {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 10px;
+  margin-bottom: 12px;
 }
 
 .chunks-label {
-  font-weight: 600;
-  color: #333;
+  font-weight: 500;
+  color: #86868b;
+  font-size: 14px;
 }
 
 .chunks-counter {
   font-weight: 600;
-  color: #667eea;
-  font-size: 1.1rem;
+  color: #ffffff;
+  font-size: 14px;
 }
 
 .chunks-bar {
-  height: 8px;
-  background: #e0e0e0;
-  border-radius: 4px;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 3px;
   overflow: hidden;
 }
 
 .chunks-fill {
   height: 100%;
-  background: #667eea;
+  background: #32d74b; /* Green for chunks to differentiate */
   transition: width 0.3s ease;
+  border-radius: 3px;
 }
 
 /* Progress Actions */
 .progress-actions {
   text-align: center;
-  margin-top: 20px;
+  margin-top: 24px;
 }
 
 .btn-cancel {
-  padding: 10px 20px;
-  background: #ff4444;
-  color: white;
-  border: none;
-  border-radius: 6px;
+  padding: 10px 24px;
+  background: rgba(255, 69, 58, 0.1);
+  color: #ff453a;
+  border: 1px solid rgba(255, 69, 58, 0.2);
+  border-radius: 20px;
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.2s;
+  transition: all 0.2s;
+  font-size: 14px;
 }
 
 .btn-cancel:hover {
-  background: #cc0000;
+  background: rgba(255, 69, 58, 0.2);
+  transform: scale(1.02);
+}
+
+.btn-cancel:active {
+  transform: scale(0.98);
 }

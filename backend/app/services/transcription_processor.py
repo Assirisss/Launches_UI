@@ -6,7 +6,6 @@ import shutil
 import base64
 import httpx
 import asyncio
-import uuid
 from typing import List, Optional
 from backend.app.models.transcription import (
     ProgressUpdate,
@@ -146,9 +145,6 @@ class TranscriptionProcessor:
                 "Результаты объединены"
             )
 
-            # Автосохранение в Qdrant
-            saved_id = await self.save_to_qdrant(final_text)
-
             # Отправка финального результата
             result = TranscriptionResult(
                 task_id=self.task_id,
@@ -156,8 +152,7 @@ class TranscriptionProcessor:
                     "text": final_text,
                     "filename": self.filename,
                     "file_size": len(self.content),
-                    "chunks_processed": len(chunks),
-                    "saved_id": saved_id
+                    "chunks_processed": len(chunks)
                 }
             )
 
@@ -507,26 +502,3 @@ class TranscriptionProcessor:
 
             # Если вышли из цикла без результата
             raise Exception(f"RunPod job timeout after {max_attempts * 5} seconds")
-
-    async def save_to_qdrant(self, text: str) -> Optional[str]:
-        """Сохранить результат в Qdrant."""
-        try:
-            # Импортируем Qdrant сервис
-            from backend.app.services.qdrant_service import QdrantService
-
-            qdrant = QdrantService(collection_name="transcriptions")
-            transcription_id = str(uuid.uuid4())
-
-            qdrant.save_transcription(
-                transcription_id=transcription_id,
-                text=text,
-                filename=self.filename,
-                file_size=len(self.content),
-                user_id=self.user_id
-            )
-            logger.info(f"Saved to Qdrant with ID: {transcription_id}")
-            return transcription_id
-        except Exception as e:
-            logger.error(f"Failed to save to Qdrant: {e}", exc_info=True)
-            # Не критичная ошибка - продолжаем
-            return None

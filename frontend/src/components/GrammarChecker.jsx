@@ -58,76 +58,93 @@ function GrammarChecker() {
 
   return (
     <div className="grammar-checker-container">
-      <div className="grammar-checker-header">
-        <h2>📝 Проверка грамматики и орфографии</h2>
+      <header className="grammar-checker-header">
+        <h2>Проверка текста</h2>
         <p className="grammar-checker-subtitle">
-          Проверьте текст на орфографические и грамматические ошибки с помощью YandexGPT-5.1-Pro
+          Профессиональная коррекция грамматики и орфографии. Совершенствуйте каждое слово.
         </p>
-      </div>
+      </header>
 
-      <div className="grammar-checker-content">
+      <main className="grammar-checker-content">
         {error && (
           <div className="grammar-error-message">
             {error}
           </div>
         )}
 
-        <div className="grammar-input-section">
-          <label htmlFor="grammar-text-input">Введите текст для проверки:</label>
+        <section className="grammar-input-section">
+          <label htmlFor="grammar-text-input">Ваш текст</label>
           <textarea
             id="grammar-text-input"
             className="grammar-text-input"
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder="Вставьте текст, который нужно проверить на орфографические и грамматические ошибки..."
-            rows={15}
+            placeholder="Вставьте текст, который нужно проверить..."
+            rows={10}
           />
           <button
             className="grammar-check-button"
             onClick={handleCheck}
             disabled={loading || !text.trim()}
           >
-            {loading ? 'Проверяю...' : '🔍 Проверить грамматику'}
+            {loading ? (
+              <>
+                <div className="grammar-spinner" />
+                <span>Проверка...</span>
+              </>
+            ) : (
+              <>
+                <span>Проверить текст</span>
+              </>
+            )}
           </button>
-        </div>
+        </section>
 
         {correctedText && (
-          <div className="grammar-result-section">
+          <section className="grammar-result-section">
             <div className="grammar-result-header">
               <h3>
-                {hasErrors ? '✅ Текст исправлен' : '✓ Ошибок не обнаружено'}
+                {hasErrors ? (
+                  <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <span style={{ color: '#34c759' }}>✅</span> Исправленный вариант
+                  </span>
+                ) : (
+                  <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <span style={{ color: '#34c759' }}>✓</span> Ошибок не обнаружено
+                  </span>
+                )}
               </h3>
               <div className="grammar-result-actions">
                 <button
                   className="grammar-copy-button"
                   onClick={handleCopyCorrected}
-                  title="Копировать исправленный текст"
+                  title="Копировать в буфер обмена"
                 >
-                  📋 Копировать
+                  <span>Скопировать</span>
                 </button>
                 <button
                   className="grammar-replace-button"
                   onClick={handleReplace}
-                  title="Заменить исходный текст исправленным"
+                  title="Заменить текущий текст исправленным"
                 >
-                  🔄 Заменить
+                  <span>Заменить оригинал</span>
                 </button>
               </div>
             </div>
 
             <div className="grammar-corrected-text">
-              <label>Исправленный текст:</label>
+              <label>Результат</label>
               <textarea
                 className="grammar-corrected-textarea"
                 value={correctedText}
                 readOnly
-                rows={15}
+                rows={10}
               />
             </div>
 
             {hasErrors && changes.length > 0 && (
               <div className="grammar-changes-section">
-                <label>Список изменений:</label>
+                <label>Примененные изменения</label>
                 <ul className="grammar-changes-list">
                   {changes.map((change, index) => (
                     <li key={index}>{change}</li>
@@ -135,13 +152,11 @@ function GrammarChecker() {
                 </ul>
               </div>
             )}
-          </div>
+          </section>
         )}
-      </div>
+      </main>
     </div>
   );
 }
 
 export default GrammarChecker;
-
-

@@ -9,7 +9,6 @@ function Settings() {
   const navigate = useNavigate();
   const user = authAPI.getUser();
   const [loading, setLoading] = useState(false);
-  const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(null);
 
@@ -61,22 +60,6 @@ function Settings() {
     }
   };
 
-  const handleSave = async () => {
-    try {
-      setSaving(true);
-      setError(null);
-      setSuccess(null);
-
-      // Настройки могут быть сохранены без API ключа
-      setSuccess('Настройки успешно сохранены');
-      setTimeout(() => setSuccess(null), 3000);
-    } catch (e) {
-      console.error('Error saving settings:', e);
-      setError('Ошибка сохранения настроек');
-    } finally {
-      setSaving(false);
-    }
-  };
 
   return (
     <div className="settings-page">
@@ -108,32 +91,6 @@ function Settings() {
             onClick={() => navigate('/library')}
           >
             📚 Перейти в библиотеку
-          </button>
-        </div>
-
-        {/* Telegram авторизация */}
-        <div className="settings-card">
-          <TelegramAuth />
-        </div>
-
-        {/* Информация о пользователе */}
-        <div className="settings-card">
-          <h2>Профиль</h2>
-          <div className="settings-user-info">
-            <div className="settings-user-field">
-              <label>Имя пользователя:</label>
-              <span className="settings-user-value">{user?.username || 'Пользователь'}</span>
-            </div>
-            <div className="settings-user-field">
-              <label>Роль:</label>
-              <span className="settings-user-value settings-user-role">{user?.role || 'user'}</span>
-            </div>
-          </div>
-          <button
-            className="settings-logout-button"
-            onClick={handleLogout}
-          >
-            🚪 Выйти из аккаунта
           </button>
         </div>
 
@@ -178,13 +135,29 @@ function Settings() {
           </div>
         </div>
 
-        <div className="settings-actions">
+        {/* Telegram авторизация */}
+        <div className="settings-card">
+          <TelegramAuth />
+        </div>
+
+        {/* Информация о пользователе */}
+        <div className="settings-card">
+          <h2>Профиль</h2>
+          <div className="settings-user-info">
+            <div className="settings-user-field">
+              <label>Имя пользователя:</label>
+              <span className="settings-user-value">{user?.username || 'Пользователь'}</span>
+            </div>
+            <div className="settings-user-field">
+              <label>Роль:</label>
+              <span className="settings-user-value settings-user-role">{user?.role || 'user'}</span>
+            </div>
+          </div>
           <button
-            className="settings-save-button"
-            onClick={handleSave}
-            disabled={saving}
+            className="settings-logout-button"
+            onClick={handleLogout}
           >
-            {saving ? 'Сохранение...' : 'Сохранить настройки'}
+            🚪 Выйти из аккаунта
           </button>
         </div>
       </div>

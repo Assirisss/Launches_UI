@@ -8,7 +8,9 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from backend.app.models.user import (
     UserCreate, UserLogin, UserResponse, Token, UserRole,
     EmailVerificationCode, EmailVerificationStatus, RegistrationResponse,
-    ChangePasswordRequest, ChangePasswordResponse
+    ChangePasswordRequest, ChangePasswordResponse,
+    ForgotPasswordRequest, ForgotPasswordResponse, VerifyResetCodeRequest,
+    ResetPasswordRequest, ResetPasswordResponse
 )
 from backend.app.services.user_service import (
     create_user, list_users, count_users, get_user_by_username, get_user_by_email, get_user_by_id,
@@ -22,7 +24,11 @@ from backend.app.services.email_verification_service import (
     create_verification_request, verify_code, resend_code,
     check_resend_availability, get_verification_status
 )
-from backend.app.services.email_service import send_verification_code
+from backend.app.services.email_service import send_verification_code, send_password_reset_code
+from backend.app.services.password_reset_service import (
+    create_password_reset_request, verify_reset_code,
+    reset_password_with_code, resend_reset_code, get_reset_status
+)
 from backend.app.services.lightrag_workspace_service import initialize_workspace_for_user
 from backend.app.core.dependencies import get_current_user
 
@@ -425,4 +431,185 @@ async def change_password(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to change password: {str(e)}"
+        )
+
+
+@router.post("/auth/forgot-password", response_model=ForgotPasswordResponse)
+async def forgot_password(request_data: ForgotPasswordRequest):
+    """
+    Request password reset code.
+    Sends a 6-digit code to the user's email.
+    """
+    try:
+        # Check if user exists
+        user = await get_user_by_email(request_data.email)
+        if not user:
+            # Don't reveal that email doesn't exist
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="If this email is registered, you will receive a password reset code"
+            )
+
+        # Generate and send reset code
+        code = await create_password_reset_request(user["id"], request_data.email)
+
+        # Send reset email
+        email_sent = await send_password_reset_code(
+            email=request_data.email,
+            code=code,
+            username=user["username"]
+        )
+
+        if not email_sent:
+            logger.warning(f"Failed to send password reset email to {request_data.email}")
+
+        logger.info(f"Password reset requested for: {request_data.email}")
+
+        return ForgotPasswordResponse(
+            user_id=user["id"],
+            email=request_data.email,
+            message=f"Password reset code sent to {request_data.email}"
+        )
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error in forgot password: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to process password reset request: {str(e)}"
+        )
+
+
+@router.post("/auth/verify-reset-code")
+async def verify_password_reset_code(request_data: VerifyResetCodeRequest):
+    """
+    Verify password reset code without resetting password.
+    This is an optional step to check code validity before asking for new password.
+    """
+    try:
+        success, error_message, attempts_left = await verify_reset_code(
+            request_data.user_id,
+            request_data.code
+        )
+
+        if not success:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=error_message
+            )
+
+        return {
+            "success": True,
+            "message": "Reset code verified successfully"
+        }
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error verifying reset code: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to verify reset code: {str(e)}"
+        )
+
+
+@router.post("/auth/reset-password", response_model=ResetPasswordResponse)
+async def reset_password(request_data: ResetPasswordRequest):
+    """
+    Reset password with verified code.
+    """
+    try:
+        success, error_message = await reset_password_with_code(
+            request_data.user_id,
+            request_data.code,
+            request_data.new_password
+        )
+
+        if not success:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=error_message
+            )
+
+        logger.info(f"Password reset successful for user_id: {request_data.user_id}")
+
+        return ResetPasswordResponse(
+            message="Password has been reset successfully"
+        )
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error resetting password: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to reset password: {str(e)}"
+        )
+
+
+@router.post("/auth/resend-reset-code")
+async def resend_password_reset_code(user_id: str):
+    """
+    Resend password reset code.
+    """
+    try:
+        # Get user info
+        user = await get_user_by_id(user_id)
+        if not user:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="User not found"
+            )
+
+        # Resend code
+        success, error_message, new_code = await resend_reset_code(user_id, user["email"])
+
+        if not success:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=error_message
+            )
+
+        # Send email
+        email_sent = await send_password_reset_code(
+            email=user["email"],
+            code=new_code,
+            username=user["username"]
+        )
+
+        if not email_sent:
+            logger.warning(f"Failed to send password reset email to {user['email']}")
+
+        logger.info(f"Password reset code resent to {user['email']}")
+
+        return {
+            "message": f"Reset code sent to {user['email']}",
+            "success": True
+        }
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error resending reset code: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to resend reset code: {str(e)}"
+        )
+
+
+@router.get("/auth/reset-status/{user_id}")
+async def get_password_reset_status(user_id: str):
+    """
+    Get password reset status for a user.
+    """
+    try:
+        status_data = await get_reset_status(user_id)
+        return status_data
+
+    except Exception as e:
+        logger.error(f"Error getting reset status: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to get reset status: {str(e)}"
         )

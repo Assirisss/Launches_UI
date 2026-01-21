@@ -263,7 +263,7 @@ function Materials() {
     <div className="materials-page">
       <div className="materials-header">
         <h1>📎 Материалы</h1>
-        <div className="upload-section" style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+        <div className="upload-section">
           <button
             className="material-add-folder-button"
             onClick={() => setShowAddFolderModal(true)}
@@ -348,21 +348,9 @@ function Materials() {
                           onDragEnd={handleDragEnd}
                         >
                           <div className="material-info">
-                            <div className="material-name">
-                              {material.name}
-                              {material.is_system ? (
-                                <span className="material-system-badge" title="Системный материал (доступен всем пользователям)">
-                                  🌐 Системный
-                                </span>
-                              ) : (
-                                <span className="material-user-badge" title="Ваш личный материал">
-                                  👤 Личный
-                                </span>
-                              )}
-                            </div>
                             <div className="material-details">
                               <span className="material-source">
-                                {material.is_system ? '📋 Программный файл' : '📎 Ваш файл'}
+                                {material.is_system ? '🌐' : '👤'}
                               </span>
                               <span className="material-filename">{material.filename}</span>
                               <span className="material-size">{formatFileSize(material.file_size)}</span>
@@ -437,21 +425,9 @@ function Materials() {
                         onDragEnd={handleDragEnd}
                       >
                         <div className="material-info">
-                          <div className="material-name">
-                            {material.name}
-                            {material.is_system ? (
-                              <span className="material-system-badge" title="Системный материал (доступен всем пользователям)">
-                                🌐 Системный
-                              </span>
-                            ) : (
-                              <span className="material-user-badge" title="Ваш личный материал">
-                                👤 Личный
-                              </span>
-                            )}
-                          </div>
                           <div className="material-details">
                             <span className="material-source">
-                              {material.is_system ? '📋 Программный файл' : '📎 Ваш файл'}
+                              {material.is_system ? '🌐' : '👤'}
                             </span>
                             <span className="material-filename">{material.filename}</span>
                             <span className="material-size">{formatFileSize(material.file_size)}</span>

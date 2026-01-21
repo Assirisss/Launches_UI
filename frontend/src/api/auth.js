@@ -87,5 +87,46 @@ export const authAPI = {
       new_password: newPassword
     });
     return response.data;
+  },
+
+  // Request password reset code
+  async forgotPassword(email) {
+    const response = await axiosInstance.post(`${AUTH_URL}/auth/forgot-password`, {
+      email
+    });
+    return response.data;
+  },
+
+  // Verify password reset code
+  async verifyResetCode(userId, code) {
+    const response = await axiosInstance.post(`${AUTH_URL}/auth/verify-reset-code`, {
+      user_id: userId,
+      code: code
+    });
+    return response.data;
+  },
+
+  // Reset password with code
+  async resetPassword(userId, code, newPassword) {
+    const response = await axiosInstance.post(`${AUTH_URL}/auth/reset-password`, {
+      user_id: userId,
+      code: code,
+      new_password: newPassword
+    });
+    return response.data;
+  },
+
+  // Resend password reset code
+  async resendResetCode(userId) {
+    const response = await axiosInstance.post(`${AUTH_URL}/auth/resend-reset-code`, null, {
+      params: { user_id: userId }
+    });
+    return response.data;
+  },
+
+  // Get password reset status
+  async getResetStatus(userId) {
+    const response = await axiosInstance.get(`${AUTH_URL}/auth/reset-status/${userId}`);
+    return response.data;
   }
 };
