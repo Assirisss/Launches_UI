@@ -1,19 +1,19 @@
 .tools-container {
   width: 100%;
-  padding: 40px 20px;
+  padding: 30px 20px;
   min-height: 100vh;
   max-width: 1200px;
   margin: 0 auto;
 }
 
 .tools-header {
-  margin-bottom: 40px;
+  margin-bottom: 30px;
 }
 
 .tools-header h2 {
   color: #ffffff;
   margin-bottom: 24px;
-  font-size: 34px;
+  font-size: 28px;
   font-weight: 700;
   letter-spacing: -0.5px;
 }
@@ -73,7 +73,7 @@
 
 @media (max-width: 768px) {
   .tools-container {
-    padding: 24px 16px;
+    padding: 20px 16px;
   }
   
   .tools-nav {

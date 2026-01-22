@@ -1,6 +1,6 @@
 .knowledge-graph {
   width: 100%;
-  padding: 40px 20px;
+  padding: 30px 20px;
   min-height: 100vh;
   display: flex;
   flex-direction: column;
@@ -21,7 +21,7 @@
 .graph-header h2 {
   margin: 0;
   color: #ffffff;
-  font-size: 34px;
+  font-size: 28px;
   font-weight: 700;
   letter-spacing: -0.5px;
 }
@@ -65,7 +65,7 @@
 
 .loading {
   text-align: center;
-  padding: 40px;
+  padding: 30px;
   color: #a0a0a0;
   font-size: 16px;
 }
@@ -91,7 +91,7 @@
 
 .empty-graph-message {
   text-align: center;
-  padding: 40px;
+  padding: 30px;
   color: #a0a0a0;
 }
 
@@ -173,7 +173,7 @@
 .node-info-header h3 {
   margin: 0;
   color: #ffffff;
-  font-size: 18px;
+  font-size: 16px;
 }
 
 .close-button {

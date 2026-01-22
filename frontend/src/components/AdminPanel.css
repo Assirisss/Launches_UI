@@ -1,19 +1,19 @@
 .admin-panel {
   width: 100%;
-  padding: 40px 20px;
+  padding: 30px 20px;
   min-height: 100vh;
   max-width: 1200px;
   margin: 0 auto;
 }
 
 .admin-panel-header {
-  margin-bottom: 40px;
+  margin-bottom: 30px;
 }
 
 .admin-panel-header h1 {
   color: #ffffff;
   margin-bottom: 8px;
-  font-size: 34px;
+  font-size: 28px;
   font-weight: 700;
   letter-spacing: -0.5px;
 }
@@ -123,7 +123,7 @@
   -webkit-backdrop-filter: blur(20px);
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 16px;
-  padding: 32px;
+  padding: 28px;
   box-shadow: 0 4px 24px rgba(0, 0, 0, 0.12);
 }
 
@@ -261,7 +261,7 @@
 
 .admin-panel-upload-section {
   margin-bottom: 32px;
-  padding: 32px;
+  padding: 28px;
   background: rgba(255, 255, 255, 0.03);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
@@ -316,7 +316,7 @@
 
 .admin-panel-loading-small {
   text-align: center;
-  padding: 40px 20px;
+  padding: 30px 20px;
   color: rgba(255, 255, 255, 0.4);
   font-size: 15px;
 }
@@ -430,7 +430,7 @@
 .admin-panel-role-form h3 {
   margin-top: 0;
   margin-bottom: 24px;
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 600;
   color: rgba(255, 255, 255, 0.92);
   letter-spacing: -0.3px;
@@ -484,7 +484,7 @@
   -webkit-backdrop-filter: blur(10px);
   border: 1px solid rgba(10, 132, 255, 0.2);
   border-radius: 12px;
-  padding: 24px;
+  padding: 20px;
   margin-top: 28px;
 }
 
@@ -585,7 +585,7 @@
 /* Responsive */
 @media (max-width: 768px) {
   .admin-panel {
-    padding: 24px 16px;
+    padding: 20px 16px;
   }
 
   .admin-panel-tabs {

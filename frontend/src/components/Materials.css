@@ -1,6 +1,6 @@
 .materials-page {
   width: 100%;
-  padding: 40px 20px;
+  padding: 30px 20px;
   min-height: 100vh;
   max-width: 1200px;
   margin: 0 auto;
@@ -10,7 +10,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 40px;
+  margin-bottom: 30px;
   flex-wrap: wrap;
   gap: 20px;
 }
@@ -18,7 +18,7 @@
 .materials-header h1 {
   margin: 0;
   color: #ffffff;
-  font-size: 34px;
+  font-size: 28px;
   font-weight: 700;
   letter-spacing: -0.5px;
 }
@@ -150,7 +150,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 20px 24px;
+  padding: 18px 20px;
   background: rgba(255, 255, 255, 0.04);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
@@ -251,7 +251,7 @@
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   border-radius: 6px;
-  font-size: 18px;
+  font-size: 16px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -395,7 +395,7 @@
 }
 
 .material-folder-icon {
-  font-size: 18px;
+  font-size: 16px;
   transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
@@ -573,7 +573,7 @@
   -webkit-backdrop-filter: blur(20px);
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 16px;
-  padding: 32px;
+  padding: 28px;
   width: 100%;
   max-width: 450px;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
@@ -694,7 +694,7 @@
 /* Responsive design */
 @media (max-width: 768px) {
   .materials-page {
-    padding: 24px 16px;
+    padding: 20px 16px;
   }
 
   .materials-header {
@@ -731,7 +731,7 @@
   }
 
   .material-modal-content {
-    padding: 24px;
+    padding: 20px;
   }
 }
 

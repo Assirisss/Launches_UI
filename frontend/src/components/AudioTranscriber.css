@@ -18,7 +18,7 @@
 .upload-zone {
   border: 3px dashed #2a2a2a;
   border-radius: 10px;
-  padding: 40px;
+  padding: 30px;
   text-align: center;
   cursor: pointer;
   transition: all 0.3s ease;
@@ -540,7 +540,7 @@
   }
   
   .upload-zone {
-    padding: 24px;
+    padding: 20px;
   }
   
   .controls {
@@ -600,7 +600,7 @@
 .loading-transcriptions,
 .no-transcriptions {
   text-align: center;
-  padding: 40px;
+  padding: 30px;
   color: #a0a0a0;
   font-size: 1rem;
 }
@@ -721,7 +721,7 @@
   background: #1a1a1a;
   border: 1px solid #2a2a2a;
   border-radius: 16px;
-  padding: 32px;
+  padding: 28px;
   max-width: 480px;
   width: 90%;
   box-shadow: 0 12px 48px rgba(0, 0, 0, 0.6);
@@ -843,7 +843,7 @@
 .view-transcription-modal {
   background: #1a1a1a;
   border-radius: 12px;
-  padding: 24px;
+  padding: 20px;
   max-width: 900px;
   width: 90%;
   max-height: 90vh;
