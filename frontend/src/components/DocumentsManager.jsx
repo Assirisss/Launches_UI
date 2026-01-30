@@ -80,8 +80,10 @@ function DocumentsManager() {
   const [error, setError] = useState(null);
   const pollingIntervalRef = useRef(null);
 
-  const loadDocuments = useCallback(async () => {
-    setLoading(true);
+  const loadDocuments = useCallback(async (silentUpdate = false) => {
+    if (!silentUpdate) {
+      setLoading(true);
+    }
     setError(null);
     try {
       const data = await documentsAPI.getDocuments(page, 10);
@@ -91,16 +93,22 @@ function DocumentsManager() {
     } catch (error) {
       // Не логируем ошибку в консоль, если это просто недоступность сервиса
       if (error.code === 'ERR_NETWORK' || error.message?.includes('CONNECTION_REFUSED')) {
-        setError('LightRAG недоступен. Убедитесь, что сервис запущен на порту 9621.');
-        setDocuments([]); // Показываем пустой список вместо ошибки
+        if (!silentUpdate) {
+          setError('LightRAG недоступен. Убедитесь, что сервис запущен на порту 9621.');
+          setDocuments([]); // Показываем пустой список вместо ошибки
+        }
       } else {
         console.error('Error loading documents:', error);
         const errorMsg = error.response?.data?.detail || error.message;
         const errorText = Array.isArray(errorMsg) ? errorMsg.map(e => e.msg || e).join(', ') : String(errorMsg);
-        setError('Ошибка загрузки документов: ' + errorText);
+        if (!silentUpdate) {
+          setError('Ошибка загрузки документов: ' + errorText);
+        }
       }
     } finally {
-      setLoading(false);
+      if (!silentUpdate) {
+        setLoading(false);
+      }
     }
   }, [page]);
 
@@ -118,9 +126,9 @@ function DocumentsManager() {
     );
 
     if (hasProcessingDocs && !pollingIntervalRef.current) {
-      // Обновляем статус каждые 3 секунды
+      // Обновляем статус каждые 3 секунды БЕЗ индикатора загрузки
       pollingIntervalRef.current = setInterval(() => {
-        loadDocuments();
+        loadDocuments(true); // silentUpdate = true
       }, 3000);
       console.log('Started polling for processing documents');
     } else if (!hasProcessingDocs && pollingIntervalRef.current) {
@@ -175,11 +183,21 @@ function DocumentsManager() {
         // Успешная загрузка
         setUploadProgress(100);
         
+        // Сразу добавляем документ в список со статусом "pending"
+        const newDocument = {
+          id: response.document_id || file.name,
+          filename: file.name,
+          status: 'pending',
+          created_at: new Date().toISOString()
+        };
+        
+        setDocuments(prevDocs => [newDocument, ...prevDocs]);
+        
         // Небольшая задержка для визуального эффекта
         await new Promise(resolve => setTimeout(resolve, 300));
         
-        // Перезагрузить список документов
-        await loadDocuments();
+        // Тихо обновляем список документов в фоне
+        await loadDocuments(true);
       }
       
       // Сбросить input
@@ -260,15 +278,15 @@ function DocumentsManager() {
         // Если сервер занят, возвращаем документ обратно в список
         setError('Система занята обработкой других документов. Попробуйте позже.');
         // Перезагружаем список, чтобы вернуть документ
-        loadDocuments();
+        loadDocuments(false);
       } else if (result.status === 'not_allowed') {
         setError('Удаление не разрешено: ' + (result.message || ''));
         // Перезагружаем список, чтобы вернуть документ
-        loadDocuments();
+        loadDocuments(false);
       } else {
         setError('Неизвестный статус удаления: ' + (result.message || ''));
         // Перезагружаем список, чтобы вернуть документ
-        loadDocuments();
+        loadDocuments(false);
       }
     } catch (error) {
       console.error('Error deleting document:', error);
@@ -301,7 +319,7 @@ function DocumentsManager() {
       
       setError(errorMessage);
       // При ошибке возвращаем документ обратно в список
-      loadDocuments();
+      loadDocuments(false);
     }
   }, [loadDocuments]);
 

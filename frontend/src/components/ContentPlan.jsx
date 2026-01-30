@@ -351,12 +351,15 @@ function ContentPlan() {
               </div>
               <div className="form-group">
                 <label>Текст</label>
-                <textarea
-                  value={formData.text}
-                  onChange={(e) => setFormData({ ...formData, text: e.target.value })}
-                  placeholder="Введите текст поста"
-                  rows="6"
-                />
+                <div className="telegram-preview-content">
+                  <textarea
+                    className="telegram-preview-textarea"
+                    value={formData.text}
+                    onChange={(e) => setFormData({ ...formData, text: e.target.value })}
+                    placeholder="Введите текст поста..."
+                    rows="10"
+                  />
+                </div>
               </div>
               <div className="form-group">
                 <label>Дата размещения</label>

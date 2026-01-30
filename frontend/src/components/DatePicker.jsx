@@ -4,28 +4,30 @@ import './ContentPlan.css';
 function DatePicker({ value, onChange, onBlur }) {
   const [isOpen, setIsOpen] = useState(false);
   const [selectedDate, setSelectedDate] = useState(value || '');
+  const [currentMonth, setCurrentMonth] = useState(new Date().getMonth());
+  const [currentYear, setCurrentYear] = useState(new Date().getFullYear());
 
-  // Group dates for 5 weeks: previous week + current week + next 3 weeks
+  // Generate calendar days for the current month
   const calendarDays = useMemo(() => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-
-    // Start from 7 days ago (previous week)
-    const startDate = new Date(today);
-    startDate.setDate(today.getDate() - 7);
-
-    // Get the day of week for the start date (0 = Sunday, 6 = Saturday)
-    const startDayOfWeek = startDate.getDay();
-
-    // Adjust start date to the beginning of the week (Sunday)
-    const weekStart = new Date(startDate);
-    weekStart.setDate(startDate.getDate() - startDayOfWeek);
-
+    const firstDay = new Date(currentYear, currentMonth, 1);
+    const lastDay = new Date(currentYear, currentMonth + 1, 0);
+    
+    // Get the day of week for the first day (0 = Sunday, 6 = Saturday)
+    let firstDayOfWeek = firstDay.getDay();
+    // Convert Sunday (0) to 7, so Monday becomes 0
+    firstDayOfWeek = firstDayOfWeek === 0 ? 6 : firstDayOfWeek - 1;
+    
+    // Start from the beginning of the week containing the first day (Monday)
+    const calendarStart = new Date(firstDay);
+    calendarStart.setDate(firstDay.getDate() - firstDayOfWeek);
+    
+    // Calculate how many weeks we need (to fill the grid)
+    const totalDays = 42; // 6 weeks max
+    
     const days = [];
-    const currentDate = new Date(weekStart);
-
-    // Generate 5 weeks (35 days)
-    for (let i = 0; i < 35; i++) {
+    const currentDate = new Date(calendarStart);
+    
+    for (let i = 0; i < totalDays; i++) {
       const dateKey = currentDate.toISOString().split('T')[0];
       days.push({
         day: currentDate.getDate(),
@@ -36,19 +38,19 @@ function DatePicker({ value, onChange, onBlur }) {
       });
       currentDate.setDate(currentDate.getDate() + 1);
     }
-
+    
     return days;
-  }, []);
+  }, [currentMonth, currentYear]);
 
-  const weekDays = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
+  const weekDays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
   const monthNames = [
     'Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь',
     'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'
   ];
 
   const today = new Date();
-  const displayMonth = today.getMonth();
-  const displayYear = today.getFullYear();
+  const displayMonth = currentMonth;
+  const displayYear = currentYear;
 
   const formatDisplayDate = (dateString) => {
     if (!dateString) return '';
@@ -75,6 +77,30 @@ function DatePicker({ value, onChange, onBlur }) {
 
   const handleInputClick = () => {
     setIsOpen(true);
+  };
+
+  const goToPreviousMonth = () => {
+    if (currentMonth === 0) {
+      setCurrentMonth(11);
+      setCurrentYear(currentYear - 1);
+    } else {
+      setCurrentMonth(currentMonth - 1);
+    }
+  };
+
+  const goToNextMonth = () => {
+    if (currentMonth === 11) {
+      setCurrentMonth(0);
+      setCurrentYear(currentYear + 1);
+    } else {
+      setCurrentMonth(currentMonth + 1);
+    }
+  };
+
+  const goToToday = () => {
+    const today = new Date();
+    setCurrentMonth(today.getMonth());
+    setCurrentYear(today.getFullYear());
   };
 
   React.useEffect(() => {
@@ -118,7 +144,12 @@ function DatePicker({ value, onChange, onBlur }) {
       {isOpen && (
         <div className="date-picker-calendar">
           <div className="date-picker-header">
+            <button className="date-picker-nav-btn" onClick={goToPreviousMonth}>←</button>
             <h4>{monthNames[displayMonth]} {displayYear}</h4>
+            <button className="date-picker-nav-btn" onClick={goToNextMonth}>→</button>
+          </div>
+          <div className="date-picker-today-btn-container">
+            <button className="date-picker-today-btn" onClick={goToToday}>Сегодня</button>
           </div>
           <div className="date-picker-grid">
             {weekDays.map(day => (

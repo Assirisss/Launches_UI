@@ -87,4 +87,3 @@ export const moveMaterialToFolder = async (materialId, folderId) => {
   });
   return response.data;
 };
-

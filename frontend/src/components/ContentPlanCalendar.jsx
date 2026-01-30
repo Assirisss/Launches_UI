@@ -2,7 +2,8 @@ import React, { useState, useMemo } from 'react';
 import './ContentPlan.css';
 
 function ContentPlanCalendar({ posts, onEdit, onDelete, onUpdatePost, onCreatePost }) {
-  const [currentDate, setCurrentDate] = useState(new Date());
+  const [currentMonth, setCurrentMonth] = useState(new Date().getMonth());
+  const [currentYear, setCurrentYear] = useState(new Date().getFullYear());
   const [draggedPost, setDraggedPost] = useState(null);
   const [dragOverDate, setDragOverDate] = useState(null);
 
@@ -19,50 +20,71 @@ function ContentPlanCalendar({ posts, onEdit, onDelete, onUpdatePost, onCreatePo
     return grouped;
   }, [posts]);
 
-  // Calculate date range: previous week + current week + next 3 weeks = 5 weeks total
+  // Generate calendar days for the current month
   const calendarDays = useMemo(() => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-
-    // Start from 7 days ago (previous week)
-    const startDate = new Date(today);
-    startDate.setDate(today.getDate() - 7);
-
-    // Get the day of week for the start date (0 = Sunday, 6 = Saturday)
-    const startDayOfWeek = startDate.getDay();
-
-    // Adjust start date to the beginning of the week (Sunday)
-    const weekStart = new Date(startDate);
-    weekStart.setDate(startDate.getDate() - startDayOfWeek);
-
+    const firstDay = new Date(currentYear, currentMonth, 1);
+    const lastDay = new Date(currentYear, currentMonth + 1, 0);
+    
+    // Get the day of week for the first day (0 = Sunday, 6 = Saturday)
+    let firstDayOfWeek = firstDay.getDay();
+    // Convert Sunday (0) to 7, so Monday becomes 0
+    firstDayOfWeek = firstDayOfWeek === 0 ? 6 : firstDayOfWeek - 1;
+    
+    // Start from the beginning of the week containing the first day (Monday)
+    const calendarStart = new Date(firstDay);
+    calendarStart.setDate(firstDay.getDate() - firstDayOfWeek);
+    
+    // Calculate how many weeks we need (to fill the grid)
+    const totalDays = 42; // 6 weeks max
+    
     const days = [];
-    const currentDate = new Date(weekStart);
-
-    // Generate 5 weeks (35 days)
-    for (let i = 0; i < 35; i++) {
+    const currentDate = new Date(calendarStart);
+    
+    for (let i = 0; i < totalDays; i++) {
       const dateKey = currentDate.toISOString().split('T')[0];
       days.push({
         day: currentDate.getDate(),
         date: new Date(currentDate),
         dateKey,
+        month: currentDate.getMonth(),
+        year: currentDate.getFullYear(),
         posts: postsByDate[dateKey] || []
       });
       currentDate.setDate(currentDate.getDate() + 1);
     }
-
+    
     return days;
-  }, [postsByDate, currentDate]);
+  }, [postsByDate, currentMonth, currentYear]);
 
   const goToToday = () => {
-    setCurrentDate(new Date());
+    const today = new Date();
+    setCurrentMonth(today.getMonth());
+    setCurrentYear(today.getFullYear());
   };
 
-  const weekDays = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
+  const goToPreviousMonth = () => {
+    if (currentMonth === 0) {
+      setCurrentMonth(11);
+      setCurrentYear(currentYear - 1);
+    } else {
+      setCurrentMonth(currentMonth - 1);
+    }
+  };
 
-  // Get display month/year from today
-  const today = new Date();
-  const displayMonth = today.getMonth();
-  const displayYear = today.getFullYear();
+  const goToNextMonth = () => {
+    if (currentMonth === 11) {
+      setCurrentMonth(0);
+      setCurrentYear(currentYear + 1);
+    } else {
+      setCurrentMonth(currentMonth + 1);
+    }
+  };
+
+  const weekDays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+
+  // Get display month/year from current state
+  const displayMonth = currentMonth;
+  const displayYear = currentYear;
 
   const monthNames = [
     'Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь',
@@ -140,9 +162,17 @@ function ContentPlanCalendar({ posts, onEdit, onDelete, onUpdatePost, onCreatePo
   return (
     <div className="content-plan-calendar">
       <div className="calendar-header">
+        <button className="calendar-nav-btn" onClick={goToPreviousMonth}>
+          ← Назад
+        </button>
         <h3 className="calendar-month-year">
           {monthNames[displayMonth]} {displayYear}
         </h3>
+        <button className="calendar-nav-btn" onClick={goToNextMonth}>
+          Вперед →
+        </button>
+      </div>
+      <div className="calendar-today-btn-container">
         <button className="calendar-today-btn" onClick={goToToday}>
           Сегодня
         </button>
@@ -158,9 +188,10 @@ function ContentPlanCalendar({ posts, onEdit, onDelete, onUpdatePost, onCreatePo
 
         {/* Calendar days */}
         {calendarDays.map((dayData, index) => {
-          const { day, dateKey, posts: dayPosts } = dayData;
+          const { day, dateKey, month: dayMonth, posts: dayPosts } = dayData;
           const isToday = dateKey === new Date().toISOString().split('T')[0];
           const isEmpty = dayPosts.length === 0;
+          const isCurrentMonth = dayMonth === currentMonth;
 
           const handleDayClick = (e) => {
             // Only handle click on empty day if clicking on the day itself, not on posts
@@ -174,7 +205,7 @@ function ContentPlanCalendar({ posts, onEdit, onDelete, onUpdatePost, onCreatePo
           return (
             <div
               key={dateKey}
-              className={`calendar-day ${isToday ? 'today' : ''} ${dayPosts.length > 0 ? 'has-posts' : ''} ${dragOverDate === dateKey ? 'drag-over' : ''} ${isEmpty ? 'empty-day' : ''}`}
+              className={`calendar-day ${isToday ? 'today' : ''} ${dayPosts.length > 0 ? 'has-posts' : ''} ${dragOverDate === dateKey ? 'drag-over' : ''} ${isEmpty ? 'empty-day' : ''} ${!isCurrentMonth ? 'other-month' : ''}`}
               onDragOver={(e) => handleDragOver(e, dateKey)}
               onDragLeave={handleDragLeave}
               onDrop={(e) => handleDrop(e, dateKey)}

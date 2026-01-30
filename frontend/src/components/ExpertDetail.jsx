@@ -8,6 +8,75 @@ import './ExpertDetail.css';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || '';
 
+// Custom Priority Select Component
+function CustomPrioritySelect({ value, options, onSave, dataAttribute }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const dropdownRef = useRef(null);
+
+  const handleToggle = (e) => {
+    e.stopPropagation();
+    setIsOpen(!isOpen);
+  };
+
+  const handleSelect = async (option) => {
+    setIsOpen(false);
+    if (option !== value) {
+      await onSave(option);
+    }
+  };
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
+        setIsOpen(false);
+      }
+    };
+
+    if (isOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+      return () => {
+        document.removeEventListener('mousedown', handleClickOutside);
+      };
+    }
+  }, [isOpen]);
+
+  const displayValue = value || 'Не выбран';
+
+  return (
+    <div className="custom-priority-select-wrapper" ref={dropdownRef}>
+      <div
+        className={`expert-detail-priority expert-detail-clickable ${!value ? 'expert-detail-empty' : ''}`}
+        onClick={handleToggle}
+        {...(dataAttribute ? { [dataAttribute.name]: dataAttribute.value } : {})}
+      >
+        {value ? value : <span className="expert-detail-placeholder-text">{displayValue}</span>}
+      </div>
+      {isOpen && (
+        <div className="custom-priority-dropdown">
+          <div
+            className="custom-priority-option custom-priority-option-none"
+            onClick={() => handleSelect(null)}
+          >
+            Не выбран
+          </div>
+          {options.map(opt => (
+            <div
+              key={opt}
+              className={`custom-priority-option custom-priority-option-${
+                opt === 'Низкий' ? 'low' : opt === 'Средний' ? 'medium' : 'high'
+              }`}
+              onClick={() => handleSelect(opt)}
+            >
+              {opt}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // Editable Field Component
 function EditableField({ 
   label, 
@@ -35,14 +104,6 @@ function EditableField({
       if (type === 'textarea') {
         inputRef.current.focus();
         inputRef.current.select();
-      } else if (type === 'select') {
-        // For select, immediately focus to prepare for dropdown
-        // The dropdown will open on the next click or automatically in some browsers
-        requestAnimationFrame(() => {
-          if (inputRef.current) {
-            inputRef.current.focus();
-          }
-        });
       } else {
         inputRef.current.focus();
       }
@@ -52,11 +113,6 @@ function EditableField({
   const handleClick = (e) => {
     if (!isEditing) {
       setIsEditing(true);
-      // For select type, prevent default to avoid double-click issue
-      if (type === 'select') {
-        e.preventDefault();
-        e.stopPropagation();
-      }
     }
   };
 
@@ -101,6 +157,31 @@ function EditableField({
 
   const displayValue = value || placeholder || 'Нажмите для редактирования';
 
+  // For select type, use CustomPrioritySelect instead
+  if (type === 'select') {
+    const handleSelectSave = async (newValue) => {
+      const valueToSave = newValue === '' || newValue === null ? null : newValue;
+      try {
+        await onSave(fieldName, valueToSave);
+      } catch (err) {
+        console.error('Error saving field:', err);
+        alert(err.message || 'Ошибка сохранения приоритета');
+      }
+    };
+
+    return (
+      <div className={`expert-detail-info-item ${className}`}>
+        <label>{label}</label>
+        <CustomPrioritySelect
+          value={value}
+          options={options}
+          onSave={handleSelectSave}
+          dataAttribute={dataAttribute}
+        />
+      </div>
+    );
+  }
+
   if (isEditing) {
     if (type === 'textarea') {
       return (
@@ -117,77 +198,6 @@ function EditableField({
               placeholder={placeholder}
               rows={4}
             />
-            {isSaving && (
-              <span style={{ marginLeft: '8px', color: '#666', fontSize: '12px' }}>Сохранение...</span>
-            )}
-          </div>
-        </div>
-      );
-    } else if (type === 'select') {
-      const handleSelectChange = async (e) => {
-        const newValue = e.target.value;
-        const valueToSave = newValue === '' ? null : newValue;
-        const currentValue = value || '';
-        
-        // Save immediately with new value
-        if (newValue !== currentValue) {
-          setIsSaving(true);
-          try {
-            console.log('Saving priority:', fieldName, 'old:', currentValue, 'new:', valueToSave);
-            await onSave(fieldName, valueToSave);
-            // Don't update editValue here - it will be updated via useEffect when value prop changes
-          } catch (err) {
-            console.error('Error saving field:', err);
-            // Revert to original value on error
-            setEditValue(value || '');
-            alert(err.message || 'Ошибка сохранения приоритета');
-          } finally {
-            setIsSaving(false);
-            // Close editing after a short delay to allow state update
-            setTimeout(() => {
-              setIsEditing(false);
-            }, 100);
-          }
-        } else {
-          // No change, just close editing
-          setIsEditing(false);
-        }
-      };
-
-      // Get priority class and data attribute for select to maintain styling
-      const getPriorityDataAttr = () => {
-        if (!editValue) return null;
-        if (editValue === 'Низкий') return { 'data-priority': 'low' };
-        if (editValue === 'Средний') return { 'data-priority': 'medium' };
-        if (editValue === 'Высокий') return { 'data-priority': 'high' };
-        return null;
-      };
-      
-      const priorityDataAttr = getPriorityDataAttr();
-      const priorityClass = priorityDataAttr 
-        ? `expert-detail-priority expert-detail-editable`
-        : 'expert-detail-info-value expert-detail-editable';
-      
-      return (
-        <div className={`expert-detail-info-item ${className}`}>
-          <label>{label}</label>
-          <div className="expert-detail-editing-wrapper">
-            <select
-              ref={inputRef}
-              className={priorityClass}
-              value={editValue}
-              onChange={handleSelectChange}
-              disabled={isSaving}
-              {...priorityDataAttr}
-            >
-              <option value="">Не выбран</option>
-              {options.map(opt => (
-                <option key={opt} value={opt}>{opt}</option>
-              ))}
-            </select>
-            {isSaving && (
-              <span style={{ marginLeft: '8px', color: '#666' }}>Сохранение...</span>
-            )}
           </div>
         </div>
       );
@@ -206,9 +216,6 @@ function EditableField({
               onBlur={handleBlur}
               placeholder={placeholder}
             />
-            {isSaving && (
-              <span style={{ marginLeft: '8px', color: '#666', fontSize: '12px' }}>Сохранение...</span>
-            )}
           </div>
         </div>
       );
@@ -216,9 +223,7 @@ function EditableField({
   }
 
   // Display mode
-  const displayClassName = type === 'select' && value 
-    ? `expert-detail-info-value expert-detail-clickable expert-detail-priority ${!value ? 'expert-detail-empty' : ''}`
-    : `expert-detail-info-value expert-detail-clickable ${!value ? 'expert-detail-empty' : ''}`;
+  const displayClassName = `expert-detail-info-value expert-detail-clickable ${!value ? 'expert-detail-empty' : ''}`;
 
   // For telegram and youtube, show as link if it's a URL
   const renderDisplayValue = () => {
@@ -258,33 +263,12 @@ function EditableField({
     return value;
   };
 
-  // Special handling for select to open immediately
-  const handleSelectClick = (e) => {
-    if (!isEditing) {
-      e.preventDefault();
-      setIsEditing(true);
-      // Immediately focus the select after state update
-      setTimeout(() => {
-        if (inputRef.current) {
-          inputRef.current.focus();
-          // Try to open dropdown by dispatching mousedown
-          const mouseEvent = new MouseEvent('mousedown', {
-            bubbles: true,
-            cancelable: true,
-            view: window
-          });
-          inputRef.current.dispatchEvent(mouseEvent);
-        }
-      }, 0);
-    }
-  };
-
   return (
     <div className={`expert-detail-info-item ${className}`}>
       <label>{label}</label>
       <div 
         className={displayClassName}
-        onClick={type === 'select' ? handleSelectClick : handleClick}
+        onClick={handleClick}
         {...(dataAttribute ? { [dataAttribute.name]: dataAttribute.value } : {})}
       >
         {renderDisplayValue()}
@@ -314,6 +298,7 @@ function ExpertDetail() {
   const [analysisResult, setAnalysisResult] = useState(null);
   const [analyzingExpert, setAnalyzingExpert] = useState(false);
   const [expertAnalysis, setExpertAnalysis] = useState(null);
+  const [expertAnalysisVisible, setExpertAnalysisVisible] = useState(false);
   const [offerText, setOfferText] = useState('');
   const [offerMode, setOfferMode] = useState('manual'); // 'manual' or 'ai'
   const [offerTopic, setOfferTopic] = useState('');
@@ -324,6 +309,8 @@ function ExpertDetail() {
   const [offerDate, setOfferDate] = useState(null);
   const [telegramAuthStatus, setTelegramAuthStatus] = useState(null);
   const [checkingTelegramAuth, setCheckingTelegramAuth] = useState(false);
+  const [postsModalOpen, setPostsModalOpen] = useState(false);
+  const [postsData, setPostsData] = useState(null);
 
   useEffect(() => {
     loadExpert();
@@ -363,6 +350,7 @@ function ExpertDetail() {
           style: expertData.analysis_style,
           context: expertData.analysis_context
         });
+        setExpertAnalysisVisible(true);
         setAnalysisDate(expertData.analyzed_at);
       }
 
@@ -495,10 +483,6 @@ function ExpertDetail() {
   const handleViewPosts = async () => {
     setViewingPosts(true);
     try {
-      // Загружаем актуальные данные эксперта
-      const expertResponse = await axios.get(`${API_BASE_URL}/api/v1/experts/${expertId}`);
-      const currentExpert = expertResponse.data;
-      
       const response = await axios.get(`${API_BASE_URL}/api/v1/experts/${expertId}/telegram-posts`);
       const { posts, posts_count } = response.data;
       
@@ -507,49 +491,9 @@ function ExpertDetail() {
         return;
       }
       
-      // Показываем JSON в новом окне
-      const jsonString = JSON.stringify(posts, null, 2);
-      const newWindow = window.open();
-      if (newWindow) {
-        newWindow.document.write(`
-          <html>
-            <head>
-              <title>Telegram Posts - ${escapeHtml(currentExpert?.name || 'Expert')}</title>
-              <style>
-                body {
-                  font-family: 'Courier New', monospace;
-                  padding: 20px;
-                  background: #1a1a1a;
-                  color: #ffffff;
-                }
-                pre {
-                  background: #2a2a2a;
-                  padding: 20px;
-                  border-radius: 8px;
-                  overflow-x: auto;
-                  white-space: pre-wrap;
-                  word-wrap: break-word;
-                }
-                h1 {
-                  color: #4A90E2;
-                }
-                .info {
-                  color: #a0a0a0;
-                  margin-bottom: 20px;
-                  line-height: 1.5;
-                }
-              </style>
-            </head>
-            <body>
-              <h1>📱 Telegram Posts</h1>
-              <div class="info">Эксперт: ${escapeHtml(currentExpert?.name || 'Unknown')}</div>
-              <div class="info">Всего постов: ${posts_count}</div>
-              <pre>${jsonString}</pre>
-            </body>
-          </html>
-        `);
-        newWindow.document.close();
-      }
+      // Сохраняем данные постов и открываем модальное окно
+      setPostsData({ posts, posts_count });
+      setPostsModalOpen(true);
     } catch (err) {
       console.error('Error loading posts:', err);
       const errorMsg = err.response?.data?.detail || err.message || 'Ошибка загрузки постов';
@@ -628,6 +572,12 @@ function ExpertDetail() {
   };
 
   const handleAnalyzeExpert = async () => {
+    // If analysis exists but is hidden, just show it
+    if (expertAnalysis && !expertAnalysisVisible) {
+      setExpertAnalysisVisible(true);
+      return;
+    }
+
     setAnalyzingExpert(true);
 
     try {
@@ -644,6 +594,7 @@ function ExpertDetail() {
       // Call analyze endpoint
       const response = await axios.post(`${API_BASE_URL}/api/v1/experts/${expertId}/analyze`);
       setExpertAnalysis(response.data);
+      setExpertAnalysisVisible(true);
       setAnalysisDate(new Date().toISOString());
 
     } catch (err) {
@@ -883,66 +834,6 @@ function ExpertDetail() {
           </div>
           {expert.telegram && (
             <div className="expert-detail-parse-section">
-              {/* Telegram Auth Status Indicator */}
-              <div className="telegram-auth-status-indicator" style={{ marginBottom: '12px' }}>
-                {checkingTelegramAuth ? (
-                  <div style={{
-                    padding: '8px 12px',
-                    background: '#f0f0f0',
-                    borderRadius: '6px',
-                    fontSize: '0.9rem',
-                    color: '#666'
-                  }}>
-                    ⏳ Проверка авторизации Telegram...
-                  </div>
-                ) : telegramAuthStatus?.authorized ? (
-                  <div style={{
-                    padding: '8px 12px',
-                    background: '#d4edda',
-                    borderRadius: '6px',
-                    border: '1px solid #c3e6cb',
-                    fontSize: '0.9rem',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    color: '#155724'
-                  }}>
-                    <span>✅ Telegram авторизован</span>
-                    {telegramAuthStatus.username && (
-                      <span style={{ fontSize: '0.85rem', opacity: 0.8 }}>
-                        (@{telegramAuthStatus.username})
-                      </span>
-                    )}
-                  </div>
-                ) : (
-                  <div style={{
-                    padding: '10px 14px',
-                    background: '#fff3cd',
-                    borderRadius: '6px',
-                    border: '1px solid #ffc107',
-                    fontSize: '0.9rem',
-                    color: '#856404'
-                  }}>
-                    <span style={{ marginRight: '8px' }}>⚠️ Telegram не авторизован.</span>
-                    <a
-                      href="/settings"
-                      style={{
-                        color: '#0088cc',
-                        textDecoration: 'underline',
-                        fontWeight: 'bold',
-                        cursor: 'pointer'
-                      }}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        navigate('/settings');
-                      }}
-                    >
-                      Перейти в Настройки
-                    </a>
-                  </div>
-                )}
-              </div>
-
               <div className="expert-detail-parse-buttons">
                 <button
                   className="expert-detail-parse-button"
@@ -976,19 +867,22 @@ function ExpertDetail() {
                   className="expert-detail-analyze-expert-button"
                   onClick={handleAnalyzeExpert}
                   disabled={analyzingExpert}
-                  title="Анализ эксперта: общая информация, обучение, оффер"
+                  title={
+                    expertAnalysis && !expertAnalysisVisible
+                      ? "Показать существующий анализ эксперта"
+                      : "Анализ эксперта: общая информация, обучение, оффер"
+                  }
                 >
                   {analyzingExpert
                     ? '⏳ Анализ...'
-                    : (expertAnalysis ? '🔄 Обновить анализ' : '🤖 Анализ эксперта')
+                    : expertAnalysis && !expertAnalysisVisible
+                    ? '📋 Показать анализ'
+                    : expertAnalysis
+                    ? '🔄 Обновить анализ'
+                    : '🤖 Анализ эксперта'
                   }
                 </button>
               </div>
-              {expertAnalysis && analysisDate && (
-                <div className="analysis-status">
-                  ✅ Анализ выполнен {new Date(analysisDate).toLocaleString('ru-RU')}
-                </div>
-              )}
               {parseMessage && (
                 <div className={`expert-detail-parse-message expert-detail-parse-message-${parseMessage.type}`}>
                   {parseMessage.type === 'success' ? '✓' : '✕'} {parseMessage.text}
@@ -1059,12 +953,19 @@ function ExpertDetail() {
                   </div>
                 </div>
               )}
-              {expertAnalysis && (
+              {expertAnalysis && expertAnalysisVisible && (
                 <div className="expert-detail-expert-analysis">
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', paddingBottom: '12px', borderBottom: '2px solid #3a3a3a' }}>
-                    <h4 style={{ margin: 0 }}>📋 Общая информация о эксперте</h4>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flex: 1 }}>
+                      <h4 style={{ margin: 0 }}>📋 Общая информация о эксперте</h4>
+                      {analysisDate && (
+                        <span style={{ color: '#a0a0a0', fontSize: '14px', fontWeight: 'normal' }}>
+                          {new Date(analysisDate).toLocaleString('ru-RU')}
+                        </span>
+                      )}
+                    </div>
                     <button
-                      onClick={() => setExpertAnalysis(null)}
+                      onClick={() => setExpertAnalysisVisible(false)}
                       style={{
                         background: 'transparent',
                         border: 'none',
@@ -1226,6 +1127,39 @@ function ExpertDetail() {
           setOfferSettings(settings);
         }}
       />
+
+      {/* Posts Modal */}
+      {postsModalOpen && postsData && (
+        <div className="posts-modal-overlay" onClick={() => setPostsModalOpen(false)}>
+          <div className="posts-modal-content" onClick={(e) => e.stopPropagation()}>
+            <div className="posts-modal-header">
+              <h2 className="posts-modal-title">📱 Telegram Posts</h2>
+              <button 
+                className="posts-modal-close-btn"
+                onClick={() => setPostsModalOpen(false)}
+                title="Закрыть"
+              >
+                ×
+              </button>
+            </div>
+            <div className="posts-modal-info">
+              <div className="posts-modal-info-item">
+                <span className="posts-modal-info-label">Эксперт:</span>
+                <span className="posts-modal-info-value">{expert?.name || 'Unknown'}</span>
+              </div>
+              <div className="posts-modal-info-item">
+                <span className="posts-modal-info-label">Всего постов:</span>
+                <span className="posts-modal-info-value">{postsData.posts_count}</span>
+              </div>
+            </div>
+            <div className="posts-modal-body">
+              <pre className="posts-modal-json">
+                {JSON.stringify(postsData.posts, null, 2)}
+              </pre>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

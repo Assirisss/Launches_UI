@@ -70,6 +70,50 @@ function ContentPlanBlocks({ posts, onEdit, onDelete, onUpdatePost }) {
   const onUpdatePostRef = useRef(onUpdatePost);
   const postsRef = useRef(posts);
 
+  // Load saved positions from localStorage
+  const loadSavedPositions = useCallback(() => {
+    try {
+      const saved = localStorage.getItem('contentPlanBlockPositions');
+      return saved ? JSON.parse(saved) : {};
+    } catch (error) {
+      console.error('Error loading saved positions:', error);
+      return {};
+    }
+  }, []);
+
+  // Save positions to localStorage
+  const savePositions = useCallback((nodes) => {
+    try {
+      const positions = {};
+      nodes.forEach(node => {
+        positions[node.id] = node.position;
+      });
+      localStorage.setItem('contentPlanBlockPositions', JSON.stringify(positions));
+    } catch (error) {
+      console.error('Error saving positions:', error);
+    }
+  }, []);
+
+  // Load saved viewport from localStorage
+  const loadSavedViewport = useCallback(() => {
+    try {
+      const saved = localStorage.getItem('contentPlanBlockViewport');
+      return saved ? JSON.parse(saved) : { x: 0, y: 0, zoom: 1 };
+    } catch (error) {
+      console.error('Error loading saved viewport:', error);
+      return { x: 0, y: 0, zoom: 1 };
+    }
+  }, []);
+
+  // Save viewport to localStorage
+  const saveViewport = useCallback((viewport) => {
+    try {
+      localStorage.setItem('contentPlanBlockViewport', JSON.stringify(viewport));
+    } catch (error) {
+      console.error('Error saving viewport:', error);
+    }
+  }, []);
+
   // Update refs when props change
   useEffect(() => {
     onEditRef.current = onEdit;
@@ -84,10 +128,13 @@ function ContentPlanBlocks({ posts, onEdit, onDelete, onUpdatePost }) {
       return { initialNodes: [], initialEdges: [] };
     }
 
+    // Load saved positions
+    const savedPositions = loadSavedPositions();
+
     const nodes = posts.map((post, index) => ({
       id: post.id,
       type: 'post',
-      position: { x: 100, y: index * VERTICAL_SPACING + 50 },
+      position: savedPositions[post.id] || { x: 100, y: index * VERTICAL_SPACING + 50 },
       data: {
         title: post.title,
         text: post.text.length > 100 ? post.text.substring(0, 100) + '...' : post.text,
@@ -117,7 +164,7 @@ function ContentPlanBlocks({ posts, onEdit, onDelete, onUpdatePost }) {
     });
 
     return { initialNodes: nodes, initialEdges: edges };
-  }, [posts]);
+  }, [posts, loadSavedPositions]);
 
   const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
@@ -127,6 +174,28 @@ function ContentPlanBlocks({ posts, onEdit, onDelete, onUpdatePost }) {
   useEffect(() => {
     nodesRef.current = nodes;
   }, [nodes]);
+
+  // Custom nodes change handler that saves positions
+  const handleNodesChange = useCallback((changes) => {
+    onNodesChange(changes);
+    
+    // Save positions after node position changes
+    const hasPositionChange = changes.some(change => 
+      change.type === 'position' && change.dragging === false
+    );
+    
+    if (hasPositionChange) {
+      // Use setTimeout to ensure state has updated
+      setTimeout(() => {
+        savePositions(nodesRef.current);
+      }, 0);
+    }
+  }, [onNodesChange, savePositions]);
+
+  // Handle viewport changes (zoom and pan)
+  const handleMove = useCallback((event, viewport) => {
+    saveViewport(viewport);
+  }, [saveViewport]);
 
   // Handle node click for editing
   const onNodeClick = useCallback(
@@ -239,11 +308,15 @@ function ContentPlanBlocks({ posts, onEdit, onDelete, onUpdatePost }) {
       existingPositions.set(node.id, node.position);
     });
 
+    // Load saved positions from localStorage
+    const savedPositions = loadSavedPositions();
+
     // Create new nodes, preserving positions where possible
     const newNodes = currentPosts.map((post, index) => {
-      // Try to preserve existing position if node exists
+      // Priority: existing position > saved position > default position
       const existingPosition = existingPositions.get(post.id);
-      const position = existingPosition || { x: 100, y: index * VERTICAL_SPACING + 50 };
+      const savedPosition = savedPositions[post.id];
+      const position = existingPosition || savedPosition || { x: 100, y: index * VERTICAL_SPACING + 50 };
 
       return {
         id: post.id,
@@ -292,7 +365,7 @@ function ContentPlanBlocks({ posts, onEdit, onDelete, onUpdatePost }) {
       setNodes(newNodes);
       setEdges(newEdges);
     }
-  }, [posts, setNodes, setEdges, nodes, edges]);
+  }, [posts, setNodes, setEdges, nodes, edges, loadSavedPositions]);
 
   if (posts.length === 0) {
     return (
@@ -302,21 +375,24 @@ function ContentPlanBlocks({ posts, onEdit, onDelete, onUpdatePost }) {
     );
   }
 
+  const savedViewport = loadSavedViewport();
+
   return (
     <div className="content-plan-blocks">
       <ReactFlow
         nodes={nodes}
         edges={edges}
-        onNodesChange={onNodesChange}
+        onNodesChange={handleNodesChange}
         onEdgesChange={handleEdgesChange}
         onConnect={onConnect}
         onNodeClick={onNodeClick}
+        onMoveEnd={handleMove}
         nodeTypes={nodeTypes}
-        fitView
         minZoom={0.1}
         maxZoom={2}
         nodesDraggable={true}
         nodesConnectable={true}
+        defaultViewport={savedViewport}
       >
         <Background />
         <Controls />
