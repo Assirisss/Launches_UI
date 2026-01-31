@@ -403,10 +403,12 @@ class TranscriptionProcessor:
         base64_audio = base64.b64encode(chunk).decode('utf-8')
 
         # Подготавливаем payload для RunPod (правильный формат)
+        # Начинаем с модели medium, при необходимости можем переключиться на small
+        current_model = "medium"
         payload = {
             "input": {
                 "audio_base64": base64_audio,  # Правильный ключ!
-                "model": "medium",
+                "model": current_model,
                 "language": "ru"
             }
         }
@@ -416,42 +418,99 @@ class TranscriptionProcessor:
 
         timeout = httpx.Timeout(30.0, connect=30.0)
         async with httpx.AsyncClient(timeout=timeout) as client:
-            # Шаг 1: Создаем job
-            try:
-                response = await client.post(
-                    run_url,
-                    headers={
-                        "Content-Type": "application/json",
-                        "Authorization": f"Bearer {runpod_api_key}"
-                    },
-                    json=payload
-                )
+            # Шаг 1: Создаем job с retry логикой
+            job_id = None
+            max_create_retries = 3
+            create_retry_delay = 2.0
 
-                if response.status_code != 200:
-                    raise Exception(f"Failed to create RunPod job: {response.text[:200]}")
+            for create_attempt in range(max_create_retries):
+                try:
+                    logger.info(f"[TASK {self.task_id}] Creating RunPod job (attempt {create_attempt + 1}/{max_create_retries})")
 
-                result = response.json()
-                job_id = result.get("id")
+                    response = await client.post(
+                        run_url,
+                        headers={
+                            "Content-Type": "application/json",
+                            "Authorization": f"Bearer {runpod_api_key}"
+                        },
+                        json=payload
+                    )
 
-                if not job_id:
-                    raise Exception(f"No job_id in RunPod response: {result}")
+                    if response.status_code != 200:
+                        error_text = response.text[:500]
+                        logger.warning(f"[TASK {self.task_id}] Failed to create RunPod job (attempt {create_attempt + 1}): {error_text}")
 
-                logger.info(f"[TASK {self.task_id}] RunPod job created: {job_id}")
+                        # Если это не последняя попытка, ждем и пробуем снова
+                        if create_attempt < max_create_retries - 1:
+                            await asyncio.sleep(create_retry_delay)
+                            create_retry_delay *= 2  # Exponential backoff
+                            continue
+                        else:
+                            raise Exception(f"Failed to create RunPod job after {max_create_retries} attempts: {error_text}")
 
-            except Exception as e:
-                logger.error(f"[TASK {self.task_id}] Failed to create RunPod job: {e}")
-                raise
+                    result = response.json()
+                    job_id = result.get("id")
 
-            # Шаг 2: Polling - проверяем статус job'а
+                    if not job_id:
+                        logger.warning(f"[TASK {self.task_id}] No job_id in RunPod response: {result}")
+
+                        if create_attempt < max_create_retries - 1:
+                            await asyncio.sleep(create_retry_delay)
+                            create_retry_delay *= 2
+                            continue
+                        else:
+                            raise Exception(f"No job_id in RunPod response after {max_create_retries} attempts: {result}")
+
+                    logger.info(f"[TASK {self.task_id}] RunPod job created successfully: {job_id}")
+                    break  # Успешно создали job, выходим из retry цикла
+
+                except (httpx.ReadError, httpx.ConnectError, httpx.NetworkError) as e:
+                    logger.warning(f"[TASK {self.task_id}] Network error creating RunPod job (attempt {create_attempt + 1}): {str(e)}")
+
+                    if create_attempt < max_create_retries - 1:
+                        await asyncio.sleep(create_retry_delay)
+                        create_retry_delay *= 2
+                        continue
+                    else:
+                        logger.error(f"[TASK {self.task_id}] Failed to create RunPod job after {max_create_retries} network errors")
+                        raise Exception(f"Network error creating RunPod job after {max_create_retries} attempts: {str(e)}")
+
+                except httpx.TimeoutException as e:
+                    logger.warning(f"[TASK {self.task_id}] Timeout creating RunPod job (attempt {create_attempt + 1})")
+
+                    if create_attempt < max_create_retries - 1:
+                        await asyncio.sleep(create_retry_delay)
+                        create_retry_delay *= 2
+                        continue
+                    else:
+                        raise Exception(f"Timeout creating RunPod job after {max_create_retries} attempts")
+
+            if not job_id:
+                raise Exception("Failed to create RunPod job: no job_id received")
+
+            # Шаг 2: Polling - проверяем статус job'а с exponential backoff
             status_url = f"https://api.runpod.ai/v2/{runpod_endpoint_id}/status/{job_id}"
-            max_attempts = 120  # Максимум 10 минут ожидания (120 * 5 секунд)
+            max_polling_attempts = 180  # Увеличили с 120 до 180 (до 15 минут для больших файлов)
 
-            for attempt in range(max_attempts):
+            # Динамическая задержка с exponential backoff
+            polling_delay = 2.0  # Начинаем с 2 секунд
+            max_polling_delay = 10.0  # Максимум 10 секунд между проверками
+
+            # Счетчик для retry при FAILED статусе (холодный старт)
+            failed_retry_count = 0
+            max_failed_retries = 2  # Пробуем 2 раза при FAILED (может быть холодный старт)
+
+            for attempt in range(max_polling_attempts):
                 # Проверка отмены
                 if transcription_manager.is_cancelled(self.task_id):
                     raise Exception("Task cancelled by user")
 
-                await asyncio.sleep(5)  # Ждем 5 секунд между проверками
+                # Ждем перед следующей проверкой (с exponential backoff)
+                await asyncio.sleep(polling_delay)
+
+                # Увеличиваем задержку для следующей итерации (но не больше максимума)
+                if polling_delay < max_polling_delay:
+                    polling_delay = min(polling_delay * 1.3, max_polling_delay)
 
                 try:
                     status_response = await client.get(
@@ -460,13 +519,13 @@ class TranscriptionProcessor:
                     )
 
                     if status_response.status_code != 200:
-                        logger.warning(f"[TASK {self.task_id}] Status check failed: {status_response.text[:200]}")
+                        logger.warning(f"[TASK {self.task_id}] Status check failed (attempt {attempt + 1}): {status_response.text[:200]}")
                         continue
 
                     status_result = status_response.json()
                     job_status = status_result.get("status")
 
-                    logger.info(f"[TASK {self.task_id}] Job {job_id} status: {job_status} (attempt {attempt+1}/{max_attempts})")
+                    logger.info(f"[TASK {self.task_id}] Job {job_id} status: {job_status} (attempt {attempt+1}/{max_polling_attempts}, delay: {polling_delay:.1f}s)")
 
                     if job_status == "COMPLETED":
                         # Получаем результат
@@ -487,18 +546,95 @@ class TranscriptionProcessor:
 
                     elif job_status == "FAILED":
                         error_msg = status_result.get("error", "Unknown error")
-                        raise Exception(f"RunPod job failed: {error_msg}")
+                        error_details = str(status_result)[:500]
+
+                        # Проверяем, может ли это быть ошибка холодного старта
+                        is_cold_start_error = any(keyword in error_msg.lower() for keyword in [
+                            "model", "initialization", "loading", "startup", "not ready", "cold start",
+                            "cuda failed", "cuda error", "gpu error", "device error", "failed to load"
+                        ])
+
+                        if is_cold_start_error and failed_retry_count < max_failed_retries:
+                            failed_retry_count += 1
+                            logger.warning(
+                                f"[TASK {self.task_id}] Job failed with possible cold start error "
+                                f"(retry {failed_retry_count}/{max_failed_retries}): {error_msg}"
+                            )
+
+                            # Пытаемся отменить проблемный job, чтобы освободить worker
+                            try:
+                                cancel_url = f"https://api.runpod.ai/v2/{runpod_endpoint_id}/cancel/{job_id}"
+                                cancel_response = await client.post(
+                                    cancel_url,
+                                    headers={"Authorization": f"Bearer {runpod_api_key}"}
+                                )
+                                logger.info(f"[TASK {self.task_id}] Cancelled failed job {job_id}: {cancel_response.status_code}")
+                            except Exception as cancel_error:
+                                logger.warning(f"[TASK {self.task_id}] Could not cancel job: {cancel_error}")
+
+                            # Ждем дольше перед повторной попыткой (даем время worker'у освободиться)
+                            # Увеличиваем время ожидания с каждой попыткой
+                            wait_time = 15.0 * failed_retry_count  # 15s, 30s
+                            logger.info(f"[TASK {self.task_id}] Waiting {wait_time}s before retry...")
+                            await asyncio.sleep(wait_time)
+
+                            # Создаем новый job для retry
+                            try:
+                                # Если это последняя попытка и проблема с CUDA/GPU, пробуем легкую модель
+                                retry_payload = payload.copy()
+                                if failed_retry_count == max_failed_retries and any(keyword in error_msg.lower() for keyword in ["cuda", "gpu", "vram", "memory"]):
+                                    current_model = "small"
+                                    retry_payload = {
+                                        "input": {
+                                            "audio_base64": base64_audio,
+                                            "model": current_model,
+                                            "language": "ru"
+                                        }
+                                    }
+                                    logger.info(f"[TASK {self.task_id}] Switching to lighter model '{current_model}' due to GPU/VRAM issues")
+
+                                logger.info(f"[TASK {self.task_id}] Creating new RunPod job after FAILED status (retry {failed_retry_count}/{max_failed_retries}, model: {retry_payload['input']['model']})...")
+                                response = await client.post(
+                                    run_url,
+                                    headers={
+                                        "Content-Type": "application/json",
+                                        "Authorization": f"Bearer {runpod_api_key}"
+                                    },
+                                    json=retry_payload
+                                )
+
+                                if response.status_code == 200:
+                                    result = response.json()
+                                    new_job_id = result.get("id")
+
+                                    if new_job_id:
+                                        logger.info(f"[TASK {self.task_id}] New RunPod job created after failed: {new_job_id}")
+                                        job_id = new_job_id
+                                        status_url = f"https://api.runpod.ai/v2/{runpod_endpoint_id}/status/{job_id}"
+                                        polling_delay = 5.0  # Сбрасываем задержку для нового job
+                                        continue
+                            except Exception as retry_error:
+                                logger.warning(f"[TASK {self.task_id}] Failed to create retry job: {retry_error}")
+
+                        # Если не холодный старт или исчерпаны попытки retry
+                        logger.error(f"[TASK {self.task_id}] RunPod job failed: {error_msg}")
+                        raise Exception(f"RunPod job failed: {error_msg}\nDetails: {error_details}")
 
                     # Если статус IN_QUEUE или IN_PROGRESS - продолжаем ждать
 
                 except httpx.TimeoutException:
-                    logger.warning(f"[TASK {self.task_id}] Status check timeout, retrying...")
+                    logger.warning(f"[TASK {self.task_id}] Status check timeout (attempt {attempt + 1}), retrying...")
                     continue
                 except Exception as e:
-                    if attempt == max_attempts - 1:
+                    # Если это наша собственная Exception (FAILED или Empty output), пробрасываем дальше
+                    if "RunPod job failed" in str(e) or "Empty transcription" in str(e):
                         raise
-                    logger.warning(f"[TASK {self.task_id}] Status check error: {e}, retrying...")
+
+                    if attempt == max_polling_attempts - 1:
+                        raise
+                    logger.warning(f"[TASK {self.task_id}] Status check error (attempt {attempt + 1}): {e}, retrying...")
                     continue
 
             # Если вышли из цикла без результата
-            raise Exception(f"RunPod job timeout after {max_attempts * 5} seconds")
+            total_time = sum([2.0 * (1.3 ** i) if 2.0 * (1.3 ** i) < 10.0 else 10.0 for i in range(max_polling_attempts)])
+            raise Exception(f"RunPod job timeout after {max_polling_attempts} attempts (~{total_time/60:.1f} minutes)")

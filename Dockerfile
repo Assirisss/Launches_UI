@@ -62,5 +62,14 @@ EXPOSE 8000
 # Note: Using 1 worker to avoid issues with in-memory task storage (TranscriptionManager)
 # For WebSocket connections and task tracking, single worker is required
 # If you need multiple workers, consider using Redis for task storage
-CMD ["poetry", "run", "uvicorn", "backend.app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Параметры:
+# --timeout-keep-alive 300: увеличенный таймаут для долгих запросов (транскрибация)
+# --limit-max-requests 0: без лимита на количество запросов (для long-running сервиса)
+# --ws-max-size: максимальный размер WebSocket сообщения (для больших результатов транскрибации)
+CMD ["poetry", "run", "uvicorn", "backend.app.main:app", \
+     "--host", "0.0.0.0", \
+     "--port", "8000", \
+     "--timeout-keep-alive", "300", \
+     "--limit-max-requests", "0", \
+     "--ws-max-size", "16777216"]
 

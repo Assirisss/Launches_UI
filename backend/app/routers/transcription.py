@@ -80,7 +80,14 @@ async def start_transcription(
         }
     """
     # Читаем содержимое файла
+    logger.info(f"[START] Receiving file: {file.filename} (content_type: {file.content_type})")
+    start_time = __import__('time').time()
+
     content = await file.read()
+
+    read_time = __import__('time').time() - start_time
+    file_size_mb = len(content) / (1024 * 1024)
+    logger.info(f"[START] File read complete: {file_size_mb:.2f} MB in {read_time:.2f}s")
 
     if not content:
         raise HTTPException(status_code=400, detail="Empty file")
@@ -90,7 +97,7 @@ async def start_transcription(
         filename=file.filename,
         file_size=len(content)
     )
-    logger.info(f"[START] Created task {task_id} for file {file.filename}")
+    logger.info(f"[START] Created task {task_id} for file {file.filename} ({file_size_mb:.2f} MB)")
 
     # Запускаем обработку в фоне, передаем user_id
     user_id = current_user["id"]

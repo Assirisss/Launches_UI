@@ -355,6 +355,15 @@ const UnifiedTranscriber = () => {
 
       addLog('Отправка файла на сервер...', 'info');
 
+      // Рассчитываем timeout в зависимости от размера файла
+      // Минимум 5 минут, +1 минута на каждые 50MB
+      const fileSizeMB = file.size / (1024 * 1024);
+      const baseTimeout = 300000; // 5 минут базовый
+      const additionalTimeout = Math.ceil(fileSizeMB / 50) * 60000; // +1 минута на каждые 50MB
+      const totalTimeout = baseTimeout + additionalTimeout;
+
+      addLog(`Размер файла: ${fileSizeMB.toFixed(2)} MB (timeout: ${(totalTimeout/60000).toFixed(1)} минут)`, 'info');
+
       const response = await axios.post(
         `${API_BASE_URL}/api/v1/transcription/start`,
         formData,
@@ -362,7 +371,17 @@ const UnifiedTranscriber = () => {
           headers: {
             'Content-Type': 'multipart/form-data'
           },
-          timeout: 60000  // 1 минута на загрузку
+          timeout: totalTimeout,
+          // Показываем прогресс загрузки
+          onUploadProgress: (progressEvent) => {
+            if (progressEvent.total) {
+              const percentCompleted = Math.round((progressEvent.loaded * 100) / progressEvent.total);
+              setProgress(prev => ({
+                ...prev,
+                message: `Загрузка файла на сервер: ${percentCompleted}%`
+              }));
+            }
+          }
         }
       );
 
