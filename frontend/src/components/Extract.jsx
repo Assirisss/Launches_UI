@@ -87,6 +87,24 @@ function Extract() {
   const handleFileChange = (e) => {
     const selectedFile = e.target.files[0];
     if (selectedFile) {
+      // Проверка типа файла на клиенте
+      const allowedExtensions = ['.txt', '.pdf', '.docx', '.doc', '.rtf'];
+      const fileExt = '.' + selectedFile.name.split('.').pop().toLowerCase();
+      
+      if (!allowedExtensions.includes(fileExt)) {
+        setError(`Неподдерживаемый формат файла. Поддерживаются: TXT, PDF, DOCX, DOC, RTF`);
+        setFile(null);
+        return;
+      }
+      
+      // Проверка размера файла (макс 10MB)
+      const maxSize = 10 * 1024 * 1024; // 10MB
+      if (selectedFile.size > maxSize) {
+        setError(`Файл слишком большой. Максимальный размер: 10MB`);
+        setFile(null);
+        return;
+      }
+      
       setFile(selectedFile);
       setError(null);
       setResult('');
@@ -180,7 +198,8 @@ function Extract() {
       <header className="extract-header">
         <h2>Выжимка</h2>
         <p className="extract-subtitle">
-          Создайте краткую структурированную выжимку из текстовых файлов. 
+          Создайте краткую структурированную выжимку из документов. 
+          Поддержка форматов: TXT, PDF, DOCX, DOC, RTF.
           Искусственный интеллект выделит ключевые моменты и тезисы.
         </p>
       </header>
@@ -213,6 +232,9 @@ function Extract() {
 
           <div className="extract-file-upload">
             <label htmlFor="extract-file-input">Загрузите файл</label>
+            <div className="extract-file-hint">
+              Поддерживаемые форматы: TXT, PDF, DOCX, DOC, RTF (макс. 10MB)
+            </div>
             <input
               id="extract-file-input"
               type="file"

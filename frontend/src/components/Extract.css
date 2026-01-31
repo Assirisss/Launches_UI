@@ -136,6 +136,14 @@
   padding-left: 4px;
 }
 
+.extract-file-hint {
+  color: #86868b;
+  font-size: 13px;
+  padding-left: 4px;
+  margin-top: -4px;
+  margin-bottom: 8px;
+}
+
 .extract-file-upload input[type="file"] {
   padding: 14px;
   background: rgba(44, 44, 46, 0.4);

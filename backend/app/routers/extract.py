@@ -2,6 +2,7 @@
 from fastapi import APIRouter, UploadFile, File, HTTPException, Depends, Form, WebSocket, WebSocketDisconnect
 from backend.app.core.dependencies import get_current_user
 from backend.app.services.extract_manager import extract_manager
+from backend.app.services.document_parser import document_parser
 from backend.app.models.extract import (
     ExtractStage,
     ProgressUpdate,
@@ -229,24 +230,28 @@ async def process_extract_task(
 
     try:
         # Этап 1: Чтение файла (10%)
+        file_ext = filename.rsplit('.', 1)[-1].upper() if '.' in filename else 'файл'
         await extract_manager.send_progress(task_id, ProgressUpdate(
             task_id=task_id,
             stage=ExtractStage.READING_FILE,
             progress_percent=10,
-            message="Читаем файл..."
+            message=f"Читаем {file_ext} файл..."
         ))
 
-        # Пробуем разные кодировки
-        content = None
-        for encoding in ['utf-8', 'windows-1251', 'cp1252']:
-            try:
-                content = content_bytes.decode(encoding)
-                break
-            except UnicodeDecodeError:
-                continue
-
-        if not content:
-            raise ValueError("Не удалось прочитать файл. Убедитесь, что это текстовый файл.")
+        # Извлекаем текст используя document_parser
+        try:
+            content, file_format = await document_parser.extract_text(content_bytes, filename)
+            logger.info(f"[TASK {task_id}] Extracted text from {file_format}: {len(content)} chars")
+            
+            # Обновляем прогресс после успешного извлечения
+            await extract_manager.send_progress(task_id, ProgressUpdate(
+                task_id=task_id,
+                stage=ExtractStage.READING_FILE,
+                progress_percent=20,
+                message=f"Извлечено {len(content):,} символов из {file_format.upper()}"
+            ))
+        except ValueError as e:
+            raise ValueError(f"Ошибка при чтении файла: {str(e)}")
 
         # Проверка размера контента
         if len(content) < 100:
