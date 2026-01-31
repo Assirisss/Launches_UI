@@ -66,10 +66,5 @@ EXPOSE 8000
 # --timeout-keep-alive 300: увеличенный таймаут для долгих запросов (транскрибация)
 # --limit-max-requests 0: без лимита на количество запросов (для long-running сервиса)
 # --ws-max-size: максимальный размер WebSocket сообщения (для больших результатов транскрибации)
-CMD ["poetry", "run", "uvicorn", "backend.app.main:app", \
-     "--host", "0.0.0.0", \
-     "--port", "8000", \
-     "--timeout-keep-alive", "300", \
-     "--limit-max-requests", "0", \
-     "--ws-max-size", "16777216"]
+CMD ["poetry", "run", "uvicorn", "backend.app.main:app", "--host", "0.0.0.0", "--port", "8000", "--timeout-keep-alive", "300", "--limit-max-requests", "0", "--ws-max-size", "16777216"]
 
