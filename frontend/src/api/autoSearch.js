@@ -51,6 +51,24 @@ const autoSearchAPI = {
     }
     const response = await axiosInstance.post(`${API_PREFIX}/scan`, payload);
     return response.data;
+  },
+
+  /**
+   * Start a new background scan with WebSocket progress updates
+   * @param {Object} options - Scan options
+   * @param {number} [options.limit=20] - Maximum number of new channels to find
+   * @param {number} [options.min_subscribers=null] - Minimum subscribers filter
+   * @returns {Promise<{task_id: string, websocket_url: string, channels_to_scan: number}>}
+   */
+  async startScan({ limit = 20, min_subscribers = null }) {
+    const payload = { limit };
+
+    if (min_subscribers !== null && min_subscribers !== undefined) {
+      payload.min_subscribers = min_subscribers;
+    }
+
+    const response = await axiosInstance.post(`${API_PREFIX}/scan/start`, payload);
+    return response.data; // {task_id, websocket_url, channels_to_scan}
   }
 };
 

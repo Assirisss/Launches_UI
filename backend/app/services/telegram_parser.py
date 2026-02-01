@@ -70,8 +70,16 @@ def get_telegram_client(user_id: str) -> TelegramClient:
             raise ValueError(f"TELEGRAM_API_ID must be a valid integer, got: {api_id}")
 
         # Each user has their own session file
-        session_dir = os.getenv("TELEGRAM_SESSIONS_DIR", "/app/telegram_sessions")
-        os.makedirs(session_dir, exist_ok=True)
+        session_dir = os.getenv("TELEGRAM_SESSIONS_DIR")
+        if not session_dir:
+            repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
+            session_dir = os.path.join(repo_root, "telegram_sessions")
+        try:
+            os.makedirs(session_dir, exist_ok=True)
+        except OSError as e:
+            raise ValueError(
+                f"Failed to create telegram sessions directory '{session_dir}': {e}"
+            )
 
         # Session name format: telegram_session_{user_id}
         session_name = f"telegram_session_{user_id}"

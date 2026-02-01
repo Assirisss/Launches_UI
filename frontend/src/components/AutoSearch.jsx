@@ -6,6 +6,7 @@ import './AutoSearch.css';
 import axios from 'axios';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || '';
+const WS_BASE_URL = import.meta.env.VITE_WS_URL || (API_BASE_URL.replace('http', 'ws'));
 
 function AutoSearch() {
   const navigate = useNavigate();
@@ -20,7 +21,7 @@ function AutoSearch() {
   const [addingChannel, setAddingChannel] = useState(false);
   const [sendingToExperts, setSendingToExperts] = useState({});
   const [successMessage, setSuccessMessage] = useState(null);
-  
+
   // Search parameters
   const [searchParams, setSearchParams] = useState(() => {
     const saved = localStorage.getItem('autoSearchParams');
@@ -29,10 +30,29 @@ function AutoSearch() {
   const [showParamsModal, setShowParamsModal] = useState(false);
   const [tempParams, setTempParams] = useState(searchParams);
 
+  // WebSocket scan state
+  const [activeScanTask, setActiveScanTask] = useState(null); // {task_id, ws}
+  const [scanProgress, setScanProgress] = useState({}); // {found_so_far, message, current_channel}
+  const [scanningActive, setScanningActive] = useState(false);
+
   // Load channels and check Telegram auth on mount
   useEffect(() => {
     loadChannels();
     checkTelegramAuth();
+
+    // Check for saved scan task on mount
+    const savedTaskId = sessionStorage.getItem('scan_task_id');
+    if (savedTaskId) {
+      setScanningActive(true);
+      connectScanWebSocket(savedTaskId);
+    }
+
+    // Cleanup on unmount
+    return () => {
+      if (activeScanTask?.ws) {
+        activeScanTask.ws.close();
+      }
+    };
   }, []);
   
   // Save search params to localStorage when they change
@@ -97,6 +117,161 @@ function AutoSearch() {
       const errorMsg = err.response?.data?.detail || err.message || 'Ошибка удаления канала';
       setError(errorMsg);
     }
+  };
+
+  const connectScanWebSocket = (taskId) => {
+    const wsUrl = `${WS_BASE_URL}/api/v1/auto-search/ws/${taskId}`;
+    const websocket = new WebSocket(wsUrl);
+
+    websocket.onopen = () => {
+      console.log('[WS] Connected to scan:', taskId);
+    };
+
+    websocket.onmessage = async (event) => {
+      const data = JSON.parse(event.data);
+
+      if (data.type === 'progress') {
+        setScanProgress({
+          found_so_far: data.found_so_far,
+          message: data.message,
+          current_channel: data.current_channel
+        });
+
+      } else if (data.type === 'completed') {
+        setScanProgress({ message: data.message });
+
+        // Load updated channel list
+        await loadChannels();
+
+        // Cleanup
+        setActiveScanTask(null);
+        setScanningActive(false);
+        setScanProgress({});
+        sessionStorage.removeItem('scan_task_id');
+
+      } else if (data.type === 'error') {
+        setError(data.error);
+        setActiveScanTask(null);
+        setScanningActive(false);
+        sessionStorage.removeItem('scan_task_id');
+
+      } else if (data.type === 'cancelled') {
+        setActiveScanTask(null);
+        setScanningActive(false);
+        setScanProgress({});
+        sessionStorage.removeItem('scan_task_id');
+      }
+    };
+
+    websocket.onerror = (error) => {
+      console.error('WS error:', error);
+    };
+
+    websocket.onclose = (event) => {
+      if (event.code === 1008) {
+        setError('Задача сканирования не найдена');
+        setActiveScanTask(null);
+        setScanningActive(false);
+        sessionStorage.removeItem('scan_task_id');
+      }
+    };
+
+    setActiveScanTask({ task_id: taskId, ws: websocket });
+  };
+
+  const handleStartScan = async () => {
+    if (activeScanTask) {
+      setError('Уже выполняется сканирование');
+      return;
+    }
+
+    if (channels.length === 0) {
+      setError('Добавьте хотя бы один канал для начала поиска');
+      return;
+    }
+
+    // Check Telegram auth first
+    if (!telegramAuthStatus?.authorized) {
+      setError(
+        <span>
+          Вы не авторизованы в Telegram. Пожалуйста, перейдите в{' '}
+          <a
+            href="/settings"
+            style={{ color: '#0088cc', textDecoration: 'underline', fontWeight: 'bold' }}
+            onClick={(e) => {
+              e.preventDefault();
+              navigate('/settings');
+            }}
+          >
+            Настройки
+          </a>
+          {' '}и авторизуйтесь в Telegram.
+        </span>
+      );
+      return;
+    }
+
+    setError(null);
+    setScanningActive(true);
+
+    try {
+      const response = await autoSearchAPI.startScan({
+        limit: searchParams.limit,
+        min_subscribers: searchParams.minSubscribers
+      });
+
+      const { task_id } = response;
+
+      // Save task ID to sessionStorage
+      sessionStorage.setItem('scan_task_id', task_id);
+
+      // Connect to WebSocket
+      connectScanWebSocket(task_id);
+
+    } catch (err) {
+      const statusCode = err.response?.status;
+      const errorMsg = err.response?.data?.detail || err.message;
+
+      if (statusCode === 403) {
+        setError(
+          <span>
+            Telegram сессия не авторизована. Перейдите в{' '}
+            <a
+              href="/settings"
+              style={{ color: '#0088cc', textDecoration: 'underline', fontWeight: 'bold', cursor: 'pointer' }}
+              onClick={(e) => {
+                e.preventDefault();
+                navigate('/settings');
+              }}
+            >
+              Настройки
+            </a>
+            {' '}и авторизуйтесь в Telegram, затем повторите попытку.
+          </span>
+        );
+      } else if (statusCode === 429) {
+        setError('Превышен лимит одновременных сканирований (максимум 3)');
+      } else {
+        setError(errorMsg);
+      }
+      setScanningActive(false);
+    }
+  };
+
+  const handleCancelScan = () => {
+    if (activeScanTask?.ws) {
+      try {
+        activeScanTask.ws.send(JSON.stringify({ action: 'cancel' }));
+      } catch (e) {
+        console.error('Error sending cancel:', e);
+      }
+      activeScanTask.ws.close();
+    }
+
+    setActiveScanTask(null);
+    setScanningActive(false);
+    setScanProgress({});
+    sessionStorage.removeItem('scan_task_id');
   };
 
   const handleSendToExperts = async (channel) => {
@@ -253,6 +428,19 @@ function AutoSearch() {
     return `${day}.${month}.${year} ${hours}:${minutes}`;
   };
 
+  // Channel status icon component
+  const ChannelStatusIcon = ({ channel, isScanning }) => {
+    if (isScanning && !channel.is_scanned) {
+      return <span className="status-icon scanning" title="Сканируется">🔵</span>;
+    }
+
+    if (channel.is_scanned) {
+      return <span className="status-icon scanned" title="Сканирование завершено">🟢</span>;
+    }
+
+    return <span className="status-icon unscanned" title="Не сканировался">⚪</span>;
+  };
+
   if (loading) {
     return (
       <div className="auto-search-container">
@@ -335,10 +523,10 @@ function AutoSearch() {
           </button>
           <button
             className="auto-search-scan-button"
-            onClick={handleScan}
-            disabled={scanning || channels.length === 0 || !telegramAuthStatus?.authorized}
+            onClick={handleStartScan}
+            disabled={scanningActive || channels.length === 0 || !telegramAuthStatus?.authorized}
           >
-            {scanning ? (
+            {scanningActive ? (
               <>
                 <span className="spinner"></span>
                 Сканирование...
@@ -348,6 +536,15 @@ function AutoSearch() {
             )}
           </button>
         </div>
+
+        {/* Scan progress bar */}
+        {activeScanTask && (
+          <div className="scan-progress-bar">
+            <span>{scanProgress.message || 'Сканирование...'}</span>
+            <span>Найдено: {scanProgress.found_so_far || 0}</span>
+            <button onClick={handleCancelScan} className="cancel-scan-button">Отменить</button>
+          </div>
+        )}
 
         {/* Channels table */}
         <div className="auto-search-table-container">
@@ -360,6 +557,7 @@ function AutoSearch() {
               <table className="auto-search-table">
                 <thead>
                   <tr>
+                    <th>Статус</th>
                     <th>#</th>
                     <th>Канал</th>
                     <th>Название</th>
@@ -374,6 +572,12 @@ function AutoSearch() {
                 <tbody>
                   {channels.map((channel, index) => (
                     <tr key={channel.id}>
+                      <td className="cell-status">
+                        <ChannelStatusIcon
+                          channel={channel}
+                          isScanning={scanningActive}
+                        />
+                      </td>
                       <td className="cell-number">{index + 1}</td>
                       <td className="cell-channel">
                         <a

@@ -1,8 +1,9 @@
 """Auto-Search router for scanning Telegram channels and finding similar ones."""
+import asyncio
 import logging
 from typing import List, Optional
 from datetime import datetime, timedelta
-from fastapi import APIRouter, HTTPException, status, Depends
+from fastapi import APIRouter, HTTPException, status, Depends, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel
 
 from backend.app.core.dependencies import get_current_active_admin
@@ -11,7 +12,21 @@ from backend.app.services.auto_search_service import (
     upsert_channel,
     delete_channel,
     get_channel_usernames,
+    get_unscanned_channels,
+    get_channel_by_id,
+    mark_as_scanned,
 )
+from backend.app.models.auto_search import (
+    StartScanRequest,
+    StartScanResponse,
+    ChannelResponse as NewChannelResponse,
+    ChannelsListResponse as NewChannelsListResponse,
+    ScanProgressUpdate,
+    ScanCompleted,
+    ScanError,
+    ScanCancelled,
+)
+from backend.app.services.scan_manager import scan_manager
 
 logger = logging.getLogger(__name__)
 
@@ -19,6 +34,7 @@ logger = logging.getLogger(__name__)
 try:
     from telethon import functions
     from telethon.tl.types import Channel
+    from telethon.errors import FloodWaitError
     from backend.app.services.telegram_parser import (
         get_telegram_client,
         extract_channel_username,
@@ -30,6 +46,7 @@ except ImportError as e:
     AUTOSEARCH_AVAILABLE = False
     functions = None
     Channel = None
+    FloodWaitError = None
     get_telegram_client = None
     extract_channel_username = None
 
@@ -54,6 +71,9 @@ class ChannelResponse(BaseModel):
     last_post_date: Optional[datetime] = None
     engagement: Optional[float] = None
     source: str
+    parent_id: Optional[str] = None
+    depth: int = 0
+    is_scanned: bool = False
     created_at: datetime
     updated_at: datetime
 
@@ -510,3 +530,359 @@ async def scan_channels(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Scan completed but failed to fetch results: {str(e)}"
         )
+
+
+@router.websocket("/ws/{task_id}")
+async def websocket_endpoint(websocket: WebSocket, task_id: str):
+    """
+    WebSocket endpoint for scan progress updates.
+
+    Args:
+        websocket: WebSocket connection
+        task_id: Scan task ID
+    """
+    await websocket.accept()
+
+    if not await scan_manager.add_websocket(task_id, websocket):
+        await websocket.close(code=1008, reason="Task not found")
+        return
+
+    try:
+        while True:
+            data = await websocket.receive_json()
+            if data.get("action") == "cancel":
+                scan_manager.cancel_task(task_id)
+                await scan_manager.send_cancelled(task_id, ScanCancelled(
+                    task_id=task_id,
+                    message="Scan cancelled by user"
+                ))
+                break
+    except WebSocketDisconnect:
+        pass
+    finally:
+        await scan_manager.remove_websocket(task_id, websocket)
+
+
+@router.post("/scan/start", response_model=StartScanResponse)
+async def start_scan(
+    request: StartScanRequest,
+    admin_user: dict = Depends(get_current_active_admin)
+):
+    """
+    Start scanning all unscanned channels.
+
+    Algorithm:
+    1. Get all is_scanned=False channels
+    2. Create task
+    3. Launch background scanning via asyncio.create_task
+    4. Return task_id for WebSocket connection
+
+    Admin only endpoint.
+
+    Args:
+        request: StartScanRequest with limit and optional min_subscribers
+
+    Returns:
+        StartScanResponse with task_id and websocket_url
+    """
+    if not AUTOSEARCH_AVAILABLE:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Telegram auto-search is not available. Please install telethon."
+        )
+
+    user_id = admin_user["id"]
+
+    # Get unscanned channels
+    try:
+        channels_to_scan = await get_unscanned_channels(user_id)
+        if not channels_to_scan:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="No unscanned channels found. Please add channels first."
+            )
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error getting unscanned channels: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to get unscanned channels: {str(e)}"
+        )
+
+    # Check Telegram authorization
+    try:
+        client = get_telegram_client(user_id)
+
+        if not client.is_connected():
+            await client.connect()
+
+        if not await client.is_user_authorized():
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Telegram session not authorized. Please authorize in Settings first."
+            )
+    except HTTPException:
+        raise
+    except Exception as e:
+        error_msg = str(e)
+        logger.error(f"Failed to connect to Telegram: {error_msg}")
+
+        if "key is not registered" in error_msg.lower():
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Telegram session is not authorized. Please authorize in Settings."
+            )
+
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to connect to Telegram: {error_msg}"
+        )
+
+    # Create task
+    try:
+        task_id = scan_manager.create_task(user_id)
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=str(e)  # "Maximum 3 concurrent scans per user"
+        )
+
+    # Launch background scanning
+    asyncio.create_task(
+        process_scan_task(
+            task_id=task_id,
+            user_id=user_id,
+            channels_to_scan=channels_to_scan,
+            limit=request.limit,
+            min_subscribers=request.min_subscribers
+        )
+    )
+
+    return StartScanResponse(
+        task_id=task_id,
+        websocket_url=f"/api/v1/auto-search/ws/{task_id}",
+        channels_to_scan=len(channels_to_scan)
+    )
+
+
+async def process_scan_task(
+    task_id: str,
+    user_id: str,
+    channels_to_scan: List[dict],
+    limit: int,
+    min_subscribers: Optional[int]
+):
+    """
+    Background scan processing with WebSocket progress updates.
+
+    Algorithm:
+    1. For each channel from list (is_scanned=False)
+    2. Get similar channels via Telegram API
+    3. Filter by min_subscribers
+    4. Save with parent_id=current_channel, depth=depth+1
+    5. Send progress via WebSocket
+    6. Check global limit (20 channels TOTAL)
+    7. Check for cancellation
+    8. Mark parent channel as is_scanned=True
+    """
+    await asyncio.sleep(0.5)  # Allow time for WebSocket connection
+
+    try:
+        client = get_telegram_client(user_id)
+        if not client.is_connected():
+            await client.connect()
+
+        total_found = 0  # GLOBAL counter for found channels
+        total_processed = 0
+
+        for parent_channel in channels_to_scan:
+            # Check for cancellation
+            if scan_manager.is_cancelled(task_id):
+                await scan_manager.send_cancelled(task_id, ScanCancelled(
+                    task_id=task_id,
+                    message="Scan cancelled by user"
+                ))
+                await scan_manager.cleanup_task(task_id)
+                return
+
+            # Check global limit
+            if total_found >= limit:
+                break
+
+            parent_id = parent_channel["id"]
+            parent_username = parent_channel["channel"]
+            parent_depth = parent_channel["depth"]
+
+            # Send progress
+            await scan_manager.send_progress(task_id, ScanProgressUpdate(
+                task_id=task_id,
+                found_so_far=total_found,
+                current_channel=parent_username,
+                total_processed=total_processed,
+                message=f"Сканирование @{parent_username}..."
+            ))
+
+            # Get similar channels with FloodWaitError handling
+            try:
+                similar_usernames = await get_similar_channels(client, parent_username)
+            except FloodWaitError as e:
+                wait_seconds = e.seconds
+                await scan_manager.send_progress(task_id, ScanProgressUpdate(
+                    task_id=task_id,
+                    found_so_far=total_found,
+                    current_channel=parent_username,
+                    total_processed=total_processed,
+                    message=f"Telegram rate limit. Ожидание {wait_seconds}с..."
+                ))
+                await asyncio.sleep(wait_seconds)
+                # Retry
+                try:
+                    similar_usernames = await get_similar_channels(client, parent_username)
+                except Exception as retry_e:
+                    logger.error(f"Retry failed for {parent_username}: {retry_e}")
+                    similar_usernames = []
+            except Exception as e:
+                logger.error(f"Error getting similar channels for {parent_username}: {e}")
+                similar_usernames = []
+
+            # If 0 channels found -> mark is_scanned=True
+            if len(similar_usernames) == 0:
+                await mark_as_scanned(parent_id, user_id, True)
+                logger.info(f"[SCAN {task_id}] Channel {parent_username}: no similar channels found, marked as scanned")
+                total_processed += 1
+                continue
+
+            # Track processed vs total similar channels
+            processed_similar_count = 0
+            total_similar_count = len(similar_usernames)
+
+            # Process similar channels
+            for similar_username in similar_usernames:
+                if scan_manager.is_cancelled(task_id):
+                    break
+
+                # Check global limit
+                if total_found >= limit:
+                    # Limit reached - break without marking as scanned
+                    logger.info(
+                        f"[SCAN {task_id}] Channel {parent_username}: "
+                        f"limit reached, processed {processed_similar_count}/{total_similar_count} similar channels"
+                    )
+                    break
+
+                # Get channel info
+                try:
+                    info = await get_channel_info(client, similar_username)
+                except FloodWaitError as e:
+                    wait_seconds = e.seconds
+                    await scan_manager.send_progress(task_id, ScanProgressUpdate(
+                        task_id=task_id,
+                        found_so_far=total_found,
+                        current_channel=similar_username,
+                        total_processed=total_processed,
+                        message=f"Telegram rate limit. Ожидание {wait_seconds}с..."
+                    ))
+                    await asyncio.sleep(wait_seconds)
+                    # Retry
+                    try:
+                        info = await get_channel_info(client, similar_username)
+                    except Exception as retry_e:
+                        logger.error(f"Retry failed for {similar_username}: {retry_e}")
+                        info = None
+                except Exception as e:
+                    logger.error(f"Error getting info for {similar_username}: {e}")
+                    info = None
+
+                if not info:
+                    # Count as processed even if failed to get info (avoid infinite retry on broken channels)
+                    processed_similar_count += 1
+                    continue
+
+                # Filter by min_subscribers
+                if min_subscribers and (info.get("subscribers") or 0) < min_subscribers:
+                    # Count as processed even if filtered out
+                    processed_similar_count += 1
+                    continue
+
+                # Calculate engagement
+                try:
+                    entity = await client.get_entity(similar_username)
+                    engagement = await calculate_engagement(client, entity)
+                except Exception as e:
+                    logger.warning(f"Failed to calculate engagement for {similar_username}: {e}")
+                    engagement = None
+
+                # Save with hierarchy
+                try:
+                    result = await upsert_channel(
+                        user_id=user_id,
+                        channel=info["channel"],
+                        title=info.get("title"),
+                        description=info.get("description"),
+                        subscribers=info.get("subscribers"),
+                        last_post_views=info.get("last_post_views"),
+                        last_post_date=info.get("last_post_date"),
+                        engagement=engagement,
+                        source="discovered",
+                        parent_id=parent_id,  # HIERARCHY
+                        depth=parent_depth + 1
+                    )
+
+                    if result.get("is_new", False):
+                        total_found += 1
+
+                        # Send progress
+                        await scan_manager.send_progress(task_id, ScanProgressUpdate(
+                            task_id=task_id,
+                            found_so_far=total_found,
+                            current_channel=similar_username,
+                            total_processed=total_processed,
+                            message=f"Найден @{similar_username} (всего: {total_found})"
+                        ))
+
+                    # Successfully processed this similar channel
+                    processed_similar_count += 1
+                except Exception as e:
+                    logger.error(f"Error upserting channel {similar_username}: {e}")
+                    # Count as processed even if upsert failed (avoid infinite retry)
+                    processed_similar_count += 1
+
+            # Mark parent as scanned ONLY if all similar channels were processed
+            if processed_similar_count == total_similar_count:
+                await mark_as_scanned(parent_id, user_id, True)
+                logger.info(
+                    f"[SCAN {task_id}] Channel {parent_username}: "
+                    f"fully scanned ({processed_similar_count}/{total_similar_count})"
+                )
+            else:
+                logger.info(
+                    f"[SCAN {task_id}] Channel {parent_username}: "
+                    f"partially scanned ({processed_similar_count}/{total_similar_count}), "
+                    f"will continue on next scan"
+                )
+
+            total_processed += 1
+
+        # Completion
+        channels_exhausted = total_found < limit
+
+        await scan_manager.send_completed(task_id, ScanCompleted(
+            task_id=task_id,
+            total_found=total_found,
+            channels_exhausted=channels_exhausted,
+            message=f"Сканирование завершено. Найдено {total_found} новых каналов."
+        ))
+
+        # Cleanup after 5 minutes
+        await asyncio.sleep(300)
+        await scan_manager.cleanup_task(task_id)
+
+    except Exception as e:
+        logger.error(f"[SCAN {task_id}] Error: {e}")
+        await scan_manager.send_error(task_id, ScanError(
+            task_id=task_id,
+            error=str(e),
+            error_code="SCAN_ERROR"
+        ))
+        await scan_manager.cleanup_task(task_id)

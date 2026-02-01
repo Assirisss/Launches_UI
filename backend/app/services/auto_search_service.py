@@ -67,6 +67,80 @@ async def init_auto_search_table():
                 ON auto_search_channels(channel)
             """)
 
+            # Add new columns for hierarchical scanning (idempotent migration)
+            await conn.execute("""
+                DO $$
+                BEGIN
+                    -- parent_id: reference to parent channel
+                    IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                                   WHERE table_name='auto_search_channels' AND column_name='parent_id') THEN
+                        ALTER TABLE auto_search_channels ADD COLUMN parent_id VARCHAR(255);
+                    END IF;
+
+                    -- depth: nesting level (0=seed, 1=first level, etc.)
+                    IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                                   WHERE table_name='auto_search_channels' AND column_name='depth') THEN
+                        ALTER TABLE auto_search_channels ADD COLUMN depth INTEGER DEFAULT 0;
+                    END IF;
+
+                    -- is_scanned: flag that similar channels have been fetched
+                    IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                                   WHERE table_name='auto_search_channels' AND column_name='is_scanned') THEN
+                        ALTER TABLE auto_search_channels ADD COLUMN is_scanned BOOLEAN DEFAULT FALSE;
+                    END IF;
+                END $$;
+            """)
+
+            # Update existing records to set default values
+            await conn.execute("""
+                UPDATE auto_search_channels
+                SET depth = 0, parent_id = NULL, is_scanned = FALSE
+                WHERE depth IS NULL AND source = 'seed'
+            """)
+
+            await conn.execute("""
+                UPDATE auto_search_channels
+                SET depth = 1, is_scanned = FALSE
+                WHERE depth IS NULL AND source = 'discovered'
+            """)
+
+            # Create indexes for new columns
+            await conn.execute("""
+                CREATE INDEX IF NOT EXISTS idx_auto_search_parent_id
+                ON auto_search_channels(parent_id)
+            """)
+
+            await conn.execute("""
+                CREATE INDEX IF NOT EXISTS idx_auto_search_depth
+                ON auto_search_channels(depth)
+            """)
+
+            await conn.execute("""
+                CREATE INDEX IF NOT EXISTS idx_auto_search_is_scanned
+                ON auto_search_channels(is_scanned)
+            """)
+
+            await conn.execute("""
+                CREATE INDEX IF NOT EXISTS idx_auto_search_user_scanned
+                ON auto_search_channels(user_id, is_scanned)
+            """)
+
+            # Foreign key for parent_id (optional, with cascade delete)
+            await conn.execute("""
+                DO $$
+                BEGIN
+                    IF NOT EXISTS (
+                        SELECT 1 FROM information_schema.table_constraints
+                        WHERE constraint_name = 'fk_parent_channel'
+                    ) THEN
+                        ALTER TABLE auto_search_channels
+                        ADD CONSTRAINT fk_parent_channel
+                        FOREIGN KEY (parent_id) REFERENCES auto_search_channels(id)
+                        ON DELETE CASCADE;
+                    END IF;
+                END $$;
+            """)
+
             logger.info("Auto-search channels table initialized/verified")
     except Exception as e:
         logger.error(f"Error initializing auto-search channels table: {e}")
@@ -88,7 +162,7 @@ async def list_channels(user_id: str) -> List[Dict]:
         async with pool.acquire() as conn:
             rows = await conn.fetch(
                 """
-                SELECT id, user_id, channel, title, description, subscribers, last_post_views, last_post_date, engagement, source, created_at, updated_at
+                SELECT id, user_id, channel, title, description, subscribers, last_post_views, last_post_date, engagement, source, parent_id, depth, is_scanned, created_at, updated_at
                 FROM auto_search_channels
                 WHERE user_id = $1
                 ORDER BY created_at DESC
@@ -107,6 +181,9 @@ async def list_channels(user_id: str) -> List[Dict]:
                     "last_post_date": row["last_post_date"],
                     "engagement": float(row["engagement"]) if row["engagement"] is not None else None,
                     "source": row["source"],
+                    "parent_id": row["parent_id"],
+                    "depth": row["depth"],
+                    "is_scanned": row["is_scanned"],
                     "created_at": row["created_at"],
                     "updated_at": row["updated_at"],
                 }
@@ -126,7 +203,9 @@ async def upsert_channel(
     last_post_views: Optional[int] = None,
     last_post_date: Optional[datetime] = None,
     engagement: Optional[float] = None,
-    source: str = "seed"
+    source: str = "seed",
+    parent_id: Optional[str] = None,
+    depth: int = 0
 ) -> Dict:
     """
     Insert or update a channel for a user.
@@ -141,6 +220,8 @@ async def upsert_channel(
         last_post_date: Date of last post
         engagement: Engagement percentage (reactions/views * 100)
         source: Source of channel ('seed' or 'discovered')
+        parent_id: Parent channel ID (for hierarchy)
+        depth: Nesting level (0=seed, 1=first level, etc.)
 
     Returns:
         Channel dictionary with 'is_new' field indicating if it was inserted (True) or updated (False)
@@ -161,8 +242,8 @@ async def upsert_channel(
             # Use INSERT ... ON CONFLICT to upsert
             await conn.execute(
                 """
-                INSERT INTO auto_search_channels (id, user_id, channel, title, description, subscribers, last_post_views, last_post_date, engagement, source, created_at, updated_at)
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+                INSERT INTO auto_search_channels (id, user_id, channel, title, description, subscribers, last_post_views, last_post_date, engagement, source, parent_id, depth, is_scanned, created_at, updated_at)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
                 ON CONFLICT (user_id, channel)
                 DO UPDATE SET
                     title = COALESCE(EXCLUDED.title, auto_search_channels.title),
@@ -172,14 +253,16 @@ async def upsert_channel(
                     last_post_date = COALESCE(EXCLUDED.last_post_date, auto_search_channels.last_post_date),
                     engagement = EXCLUDED.engagement,
                     source = auto_search_channels.source,
+                    parent_id = COALESCE(auto_search_channels.parent_id, EXCLUDED.parent_id),
+                    depth = COALESCE(auto_search_channels.depth, EXCLUDED.depth),
                     updated_at = EXCLUDED.updated_at
                 """,
-                channel_id, user_id, channel, title, description, subscribers, last_post_views, last_post_date, engagement, source, now, now
+                channel_id, user_id, channel, title, description, subscribers, last_post_views, last_post_date, engagement, source, parent_id, depth, False, now, now
             )
 
             # Fetch the created/updated channel
             row = await conn.fetchrow(
-                "SELECT id, user_id, channel, title, description, subscribers, last_post_views, last_post_date, engagement, source, created_at, updated_at FROM auto_search_channels WHERE user_id = $1 AND channel = $2",
+                "SELECT id, user_id, channel, title, description, subscribers, last_post_views, last_post_date, engagement, source, parent_id, depth, is_scanned, created_at, updated_at FROM auto_search_channels WHERE user_id = $1 AND channel = $2",
                 user_id, channel
             )
 
@@ -195,6 +278,9 @@ async def upsert_channel(
                     "last_post_date": row["last_post_date"],
                     "engagement": float(row["engagement"]) if row["engagement"] is not None else None,
                     "source": row["source"],
+                    "parent_id": row["parent_id"],
+                    "depth": row["depth"],
+                    "is_scanned": row["is_scanned"],
                     "created_at": row["created_at"],
                     "updated_at": row["updated_at"],
                     "is_new": is_new,
@@ -256,10 +342,10 @@ async def get_channel_usernames(user_id: str) -> List[str]:
 async def clear_channels(user_id: str) -> int:
     """
     Clear all channels for a user.
-    
+
     Args:
         user_id: User ID
-        
+
     Returns:
         Number of channels deleted
     """
@@ -274,4 +360,122 @@ async def clear_channels(user_id: str) -> int:
             return int(result.split()[-1]) if result else 0
     except Exception as e:
         logger.error(f"Error clearing channels: {e}")
+        raise
+
+
+async def mark_as_scanned(channel_id: str, user_id: str, is_scanned: bool = True) -> bool:
+    """
+    Mark a channel as scanned.
+
+    Args:
+        channel_id: Channel ID
+        user_id: User ID
+        is_scanned: Scanned status (default True)
+
+    Returns:
+        True if updated, False if not found
+    """
+    try:
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            result = await conn.execute(
+                "UPDATE auto_search_channels SET is_scanned = $1, updated_at = $2 WHERE id = $3 AND user_id = $4",
+                is_scanned, datetime.utcnow(), channel_id, user_id
+            )
+            return result.split()[-1] == "1"
+    except Exception as e:
+        logger.error(f"Error marking channel as scanned: {e}")
+        raise
+
+
+async def get_unscanned_channels(user_id: str) -> List[Dict]:
+    """
+    Get all unscanned channels (is_scanned=False).
+
+    Args:
+        user_id: User ID
+
+    Returns:
+        List of unscanned channel dictionaries, ordered by depth and creation date
+    """
+    try:
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            rows = await conn.fetch(
+                """
+                SELECT id, user_id, channel, title, description, subscribers, last_post_views, last_post_date, engagement, source, parent_id, depth, is_scanned, created_at, updated_at
+                FROM auto_search_channels
+                WHERE user_id = $1 AND is_scanned = FALSE
+                ORDER BY depth ASC, created_at ASC
+                """,
+                user_id
+            )
+            return [
+                {
+                    "id": row["id"],
+                    "user_id": row["user_id"],
+                    "channel": row["channel"],
+                    "title": row["title"],
+                    "description": row["description"],
+                    "subscribers": row["subscribers"],
+                    "last_post_views": row["last_post_views"],
+                    "last_post_date": row["last_post_date"],
+                    "engagement": float(row["engagement"]) if row["engagement"] is not None else None,
+                    "source": row["source"],
+                    "parent_id": row["parent_id"],
+                    "depth": row["depth"],
+                    "is_scanned": row["is_scanned"],
+                    "created_at": row["created_at"],
+                    "updated_at": row["updated_at"],
+                }
+                for row in rows
+            ]
+    except Exception as e:
+        logger.error(f"Error getting unscanned channels: {e}")
+        raise
+
+
+async def get_channel_by_id(channel_id: str, user_id: str) -> Optional[Dict]:
+    """
+    Get a channel by ID.
+
+    Args:
+        channel_id: Channel ID
+        user_id: User ID
+
+    Returns:
+        Channel dictionary or None if not found
+    """
+    try:
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            row = await conn.fetchrow(
+                """
+                SELECT id, user_id, channel, title, description, subscribers, last_post_views, last_post_date, engagement, source, parent_id, depth, is_scanned, created_at, updated_at
+                FROM auto_search_channels
+                WHERE id = $1 AND user_id = $2
+                """,
+                channel_id, user_id
+            )
+            if row:
+                return {
+                    "id": row["id"],
+                    "user_id": row["user_id"],
+                    "channel": row["channel"],
+                    "title": row["title"],
+                    "description": row["description"],
+                    "subscribers": row["subscribers"],
+                    "last_post_views": row["last_post_views"],
+                    "last_post_date": row["last_post_date"],
+                    "engagement": float(row["engagement"]) if row["engagement"] is not None else None,
+                    "source": row["source"],
+                    "parent_id": row["parent_id"],
+                    "depth": row["depth"],
+                    "is_scanned": row["is_scanned"],
+                    "created_at": row["created_at"],
+                    "updated_at": row["updated_at"],
+                }
+            return None
+    except Exception as e:
+        logger.error(f"Error getting channel by ID: {e}")
         raise
