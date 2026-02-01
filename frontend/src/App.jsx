@@ -15,6 +15,7 @@ import Settings from './components/Settings'
 import Materials from './components/Materials'
 import AdminPanel from './components/AdminPanel'
 import TelegramBot from './components/TelegramBot'
+import AutoSearch from './components/AutoSearch'
 import LoginPage from './components/LoginPage'
 import RegisterPage from './components/RegisterPage'
 import EmailVerificationPage from './components/EmailVerificationPage'
@@ -87,6 +88,13 @@ function Sidebar() {
         {(user?.role === 'admin' || user?.role === 'super_admin') && (
           <>
             <Link
+              to="/auto-search"
+              className={`nav-item ${location.pathname === '/auto-search' ? 'active' : ''}`}
+            >
+              <span className="nav-icon">🔍</span>
+              <span className="nav-text">Авто-Поиск</span>
+            </Link>
+            <Link
               to="/telegram-bot"
               className={`nav-item ${location.pathname === '/telegram-bot' ? 'active' : ''}`}
             >
@@ -142,6 +150,7 @@ function App() {
                     <Route path="/settings" element={<Settings />} />
                     <Route path="/admin" element={<AdminPanel />} />
                     <Route path="/telegram-bot" element={<TelegramBot />} />
+                    <Route path="/auto-search" element={<AutoSearch />} />
                     <Route path="/" element={<ExpertSelection />} />
                     {/* Старые маршруты для обратной совместимости */}
                     <Route path="/lightrag" element={<LightRAGWebUI />} />

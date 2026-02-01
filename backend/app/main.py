@@ -22,6 +22,7 @@ from backend.app.routers.telegram_auth import router as telegram_auth_router
 from backend.app.routers.folders import router as folders_router
 from backend.app.routers.telegram_bot import router as telegram_bot_router
 from backend.app.routers.extract import router as extract_router
+from backend.app.routers.auto_search import router as auto_search_router
 
 # Try to import grammar router
 try:
@@ -43,6 +44,7 @@ from backend.app.services.telegram_bot_service import init_telegram_bot_tables
 from backend.app.services.rate_limit_service import init_login_attempts_table
 from backend.app.services.email_verification_service import init_email_verification_table
 from backend.app.services.password_reset_service import init_password_reset_table
+from backend.app.services.auto_search_service import init_auto_search_table
 from backend.app.services.qdrant_service import QdrantService
 
 
@@ -73,6 +75,8 @@ async def lifespan(app: FastAPI):
     await init_system_prompts_db()
     # Initialize telegram bot tables
     await init_telegram_bot_tables()
+    # Initialize auto-search channels table
+    await init_auto_search_table()
     # Initialize Qdrant collections (books_posts, books_objections, books_offers, transcriptions)
     try:
         qdrant_service = QdrantService()
@@ -172,6 +176,8 @@ app.include_router(telegram_auth_router, prefix=settings.api_v1_prefix)
 app.include_router(folders_router, prefix=settings.api_v1_prefix)
 # Telegram bot router - for managing telegram survey bots (admin only)
 app.include_router(telegram_bot_router, prefix=settings.api_v1_prefix)
+# Auto-search router - for scanning Telegram channels (admin only)
+app.include_router(auto_search_router, prefix=settings.api_v1_prefix)
 
 
 # Favicon handler - return 204 (No Content) to prevent 404 errors
