@@ -5,7 +5,15 @@ from fastapi import APIRouter, HTTPException, Depends, status, UploadFile, File
 from pydantic import BaseModel
 
 from backend.app.core.dependencies import get_current_user, require_super_admin
-from backend.app.models.user import AssignAdminRequest, AssignAdminResponse, UserRole, ChangeRoleRequest, ChangeRoleResponse
+from backend.app.models.user import (
+    AssignAdminRequest,
+    AssignAdminResponse,
+    AssignProRequest,
+    AssignProResponse,
+    UserRole,
+    ChangeRoleRequest,
+    ChangeRoleResponse
+)
 from backend.app.services.system_prompts_service import (
     get_system_prompt,
     save_system_prompt,
@@ -380,6 +388,57 @@ async def assign_admin_role(
 
     return {
         "message": f"Admin role successfully assigned to {updated_user['email']}",
+        "user": updated_user
+    }
+
+
+@router.post("/assign-pro", response_model=AssignProResponse)
+async def assign_pro_role(
+    request: AssignProRequest,
+    admin_user: dict = Depends(require_admin)
+):
+    """
+    Assign pro role to a user by email.
+
+    Available to admin, pro, and super_admin roles.
+    Pro role has same permissions as admin role.
+    """
+    from backend.app.services.user_service import update_user_role
+
+    # Найти пользователя по email
+    user = await get_user_by_email(request.email)
+    if not user:
+        raise HTTPException(404, f"User with email '{request.email}' not found")
+
+    # Проверить, не пытается ли пользователь выдать роль самому себе
+    if user["email"] == admin_user.get("email"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You cannot assign pro role to yourself"
+        )
+
+    # Проверить текущую роль
+    current_role = user.get("role")
+    if current_role in ["admin", "pro", "super_admin"]:
+        raise HTTPException(
+            400,
+            f"User already has elevated role '{current_role}'. "
+            f"To change role, use /change-role endpoint (super admin only)."
+        )
+
+    # Обновить роль на pro
+    updated_user = await update_user_role(user["id"], UserRole.PRO)
+    if not updated_user:
+        raise HTTPException(500, "Failed to update user role")
+
+    # Логирование
+    logger.info(
+        f"Admin {admin_user.get('username')} (role: {admin_user.get('role')}) "
+        f"assigned pro role to {updated_user['username']} ({updated_user['email']})"
+    )
+
+    return {
+        "message": f"Pro role successfully assigned to {updated_user['email']}",
         "user": updated_user
     }
 

@@ -6,8 +6,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 import io
 
-from backend.app.core.dependencies import get_current_user
-from backend.app.routers.admin import require_admin
+from backend.app.core.dependencies import get_current_user, get_current_active_pro_or_admin
 from backend.app.services import telegram_bot_service as bot_service
 from backend.app.services import bot_question_service as question_service
 from backend.app.services import bot_response_service as response_service
@@ -62,7 +61,7 @@ class QuestionReorder(BaseModel):
 @router.post("")
 async def create_bot(
     bot_data: BotCreate,
-    admin_user: dict = Depends(require_admin)
+    admin_user: dict = Depends(get_current_active_pro_or_admin)
 ):
     """
     Create bot configuration with questions.
@@ -119,7 +118,7 @@ async def create_bot(
 
 
 @router.get("")
-async def get_bot(admin_user: dict = Depends(require_admin)):
+async def get_bot(admin_user: dict = Depends(get_current_active_pro_or_admin)):
     """
     Get current bot configuration.
 
@@ -158,7 +157,7 @@ async def get_bot(admin_user: dict = Depends(require_admin)):
 @router.put("")
 async def update_bot(
     bot_data: BotUpdate,
-    admin_user: dict = Depends(require_admin)
+    admin_user: dict = Depends(get_current_active_pro_or_admin)
 ):
     """
     Update bot configuration.
@@ -195,7 +194,7 @@ async def update_bot(
 
 
 @router.delete("")
-async def delete_bot(admin_user: dict = Depends(require_admin)):
+async def delete_bot(admin_user: dict = Depends(get_current_active_pro_or_admin)):
     """
     Delete bot configuration.
 
@@ -232,7 +231,7 @@ async def delete_bot(admin_user: dict = Depends(require_admin)):
 # === Bot Control Endpoints ===
 
 @router.post("/start")
-async def start_bot(admin_user: dict = Depends(require_admin)):
+async def start_bot(admin_user: dict = Depends(get_current_active_pro_or_admin)):
     """
     Start bot Docker container.
 
@@ -262,7 +261,7 @@ async def start_bot(admin_user: dict = Depends(require_admin)):
 
 
 @router.post("/stop")
-async def stop_bot(admin_user: dict = Depends(require_admin)):
+async def stop_bot(admin_user: dict = Depends(get_current_active_pro_or_admin)):
     """
     Stop and remove bot Docker container.
 
@@ -292,7 +291,7 @@ async def stop_bot(admin_user: dict = Depends(require_admin)):
 
 
 @router.get("/status")
-async def get_status(admin_user: dict = Depends(require_admin)):
+async def get_status(admin_user: dict = Depends(get_current_active_pro_or_admin)):
     """
     Get bot status.
 
@@ -319,7 +318,7 @@ async def get_status(admin_user: dict = Depends(require_admin)):
 @router.post("/questions")
 async def add_question(
     question: QuestionCreate,
-    admin_user: dict = Depends(require_admin)
+    admin_user: dict = Depends(get_current_active_pro_or_admin)
 ):
     """
     Add new question to bot.
@@ -379,7 +378,7 @@ async def add_question(
 async def update_question_endpoint(
     question_id: str,
     question: QuestionUpdate,
-    admin_user: dict = Depends(require_admin)
+    admin_user: dict = Depends(get_current_active_pro_or_admin)
 ):
     """
     Update question.
@@ -432,7 +431,7 @@ async def update_question_endpoint(
 @router.delete("/questions/{question_id}")
 async def delete_question_endpoint(
     question_id: str,
-    admin_user: dict = Depends(require_admin)
+    admin_user: dict = Depends(get_current_active_pro_or_admin)
 ):
     """
     Delete question.
@@ -471,7 +470,7 @@ async def delete_question_endpoint(
 
 
 @router.get("/questions")
-async def list_questions(admin_user: dict = Depends(require_admin)):
+async def list_questions(admin_user: dict = Depends(get_current_active_pro_or_admin)):
     """
     Get all questions for bot.
 
@@ -508,7 +507,7 @@ async def list_questions(admin_user: dict = Depends(require_admin)):
 @router.put("/questions/reorder")
 async def reorder_questions(
     reorder_data: QuestionReorder,
-    admin_user: dict = Depends(require_admin)
+    admin_user: dict = Depends(get_current_active_pro_or_admin)
 ):
     """
     Reorder questions.
@@ -560,7 +559,7 @@ async def reorder_questions(
 async def get_responses(
     skip: int = 0,
     limit: int = 100,
-    admin_user: dict = Depends(require_admin)
+    admin_user: dict = Depends(get_current_active_pro_or_admin)
 ):
     """
     Get user responses.
@@ -609,7 +608,7 @@ async def get_responses(
 
 
 @router.get("/responses/stats")
-async def get_stats(admin_user: dict = Depends(require_admin)):
+async def get_stats(admin_user: dict = Depends(get_current_active_pro_or_admin)):
     """
     Get response statistics.
 
@@ -641,7 +640,7 @@ async def get_stats(admin_user: dict = Depends(require_admin)):
 
 
 @router.get("/responses/export")
-async def export_responses(admin_user: dict = Depends(require_admin)):
+async def export_responses(admin_user: dict = Depends(get_current_active_pro_or_admin)):
     """
     Export responses as CSV file.
 
@@ -686,7 +685,7 @@ async def export_responses(admin_user: dict = Depends(require_admin)):
 
 
 @router.delete("/responses")
-async def delete_all_responses(admin_user: dict = Depends(require_admin)):
+async def delete_all_responses(admin_user: dict = Depends(get_current_active_pro_or_admin)):
     """
     Delete all responses for bot.
 
@@ -723,7 +722,7 @@ async def delete_all_responses(admin_user: dict = Depends(require_admin)):
 
 
 @router.get("/responses/distribution")
-async def get_answer_distribution(admin_user: dict = Depends(require_admin)):
+async def get_answer_distribution(admin_user: dict = Depends(get_current_active_pro_or_admin)):
     """
     Get answer distribution for each question.
 

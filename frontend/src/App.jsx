@@ -85,7 +85,7 @@ function Sidebar() {
           <span className="nav-icon">⚙️</span>
           <span className="nav-text">Настройки</span>
         </Link>
-        {(user?.role === 'admin' || user?.role === 'super_admin') && (
+        {(user?.role === 'admin' || user?.role === 'pro' || user?.role === 'super_admin') && (
           <>
             <Link
               to="/auto-search"
@@ -101,16 +101,37 @@ function Sidebar() {
               <span className="nav-icon">🤖</span>
               <span className="nav-text">Telegram Бот</span>
             </Link>
-            <Link
-              to="/admin"
-              className={`nav-item ${location.pathname === '/admin' ? 'active' : ''}`}
-            >
-              <span className="nav-icon">👑</span>
-              <span className="nav-text">Admin Panel</span>
-            </Link>
           </>
         )}
+        {(user?.role === 'admin' || user?.role === 'super_admin') && (
+          <Link
+            to="/admin"
+            className={`nav-item ${location.pathname === '/admin' ? 'active' : ''}`}
+          >
+            <span className="nav-icon">👑</span>
+            <span className="nav-text">Admin Panel</span>
+          </Link>
+        )}
       </nav>
+
+      {user && (
+        <div className="sidebar-user-info">
+          <div className={`user-info-avatar user-avatar-${user.role.replace('_', '-')}`}>
+            {user.role === 'super_admin' && '👑'}
+            {user.role === 'admin' && '⭐'}
+            {user.role === 'pro' && '💎'}
+            {user.role === 'user' && '👤'}
+          </div>
+          <div className="user-info-details">
+            <div className="user-info-name">{user.username}</div>
+            <div className="user-info-role">
+              {user.role === 'super_admin' ? 'Супер админ' :
+               user.role === 'admin' ? 'Администратор' :
+               user.role === 'pro' ? 'Pro пользователь' : 'Пользователь'}
+            </div>
+          </div>
+        </div>
+      )}
     </aside>
   )
 }

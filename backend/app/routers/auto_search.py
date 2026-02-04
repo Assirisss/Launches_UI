@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 from fastapi import APIRouter, HTTPException, status, Depends, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel
 
-from backend.app.core.dependencies import get_current_active_admin
+from backend.app.core.dependencies import get_current_active_pro_or_admin
 from backend.app.services.auto_search_service import (
     list_channels,
     upsert_channel,
@@ -252,7 +252,7 @@ async def get_similar_channels(client, channel_username: str) -> List[str]:
 
 
 @router.get("/channels", response_model=ChannelsListResponse)
-async def get_channels(admin_user: dict = Depends(get_current_active_admin)):
+async def get_channels(admin_user: dict = Depends(get_current_active_pro_or_admin)):
     """
     Get list of channels for current user.
     
@@ -280,7 +280,7 @@ async def get_channels(admin_user: dict = Depends(get_current_active_admin)):
 @router.post("/channels", response_model=ChannelResponse)
 async def add_channel(
     request: AddChannelRequest,
-    admin_user: dict = Depends(get_current_active_admin)
+    admin_user: dict = Depends(get_current_active_pro_or_admin)
 ):
     """
     Add a channel to the user's list.
@@ -325,7 +325,7 @@ async def add_channel(
 @router.delete("/channels/{channel_id}")
 async def remove_channel(
     channel_id: str,
-    admin_user: dict = Depends(get_current_active_admin)
+    admin_user: dict = Depends(get_current_active_pro_or_admin)
 ):
     """
     Delete a channel from the user's list.
@@ -361,7 +361,7 @@ async def remove_channel(
 @router.post("/scan", response_model=ScanResponse)
 async def scan_channels(
     request: ScanRequest,
-    admin_user: dict = Depends(get_current_active_admin)
+    admin_user: dict = Depends(get_current_active_pro_or_admin)
 ):
     """
     Scan Telegram channels and find similar ones.
@@ -566,7 +566,7 @@ async def websocket_endpoint(websocket: WebSocket, task_id: str):
 @router.post("/scan/start", response_model=StartScanResponse)
 async def start_scan(
     request: StartScanRequest,
-    admin_user: dict = Depends(get_current_active_admin)
+    admin_user: dict = Depends(get_current_active_pro_or_admin)
 ):
     """
     Start scanning all unscanned channels.

@@ -9,6 +9,7 @@ class UserRole(str, Enum):
     """User role levels."""
     USER = "user"
     ADMIN = "admin"
+    PRO = "pro"
     SUPER_ADMIN = "super_admin"
 
 
@@ -89,6 +90,17 @@ class AssignAdminRequest(BaseModel):
 
 class AssignAdminResponse(BaseModel):
     """Model for assign admin response."""
+    message: str
+    user: UserResponse
+
+
+class AssignProRequest(BaseModel):
+    """Model for assigning pro role to user."""
+    email: EmailStr = Field(..., description="Email of user to promote to pro")
+
+
+class AssignProResponse(BaseModel):
+    """Model for assign pro response."""
     message: str
     user: UserResponse
 

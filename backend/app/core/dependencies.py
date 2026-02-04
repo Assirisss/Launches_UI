@@ -60,6 +60,26 @@ async def get_current_active_admin(
     return current_user
 
 
+async def get_current_active_pro_or_admin(
+    current_user: dict = Depends(get_current_user)
+) -> dict:
+    """
+    Dependency to ensure current user is pro, admin, or super admin.
+
+    Usage:
+        @router.post("/pro-feature")
+        async def pro_route(user: dict = Depends(get_current_active_pro_or_admin)):
+            return {"user": user["username"]}
+    """
+    if current_user.get("role") not in ["pro", "admin", "super_admin"]:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Pro or admin access required"
+        )
+
+    return current_user
+
+
 async def require_super_admin(
     current_user: dict = Depends(get_current_user)
 ) -> dict:

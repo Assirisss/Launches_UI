@@ -5,7 +5,8 @@ import {
   getSystemMaterials,
   uploadSystemMaterial,
   deleteSystemMaterial,
-  changeUserRole
+  changeUserRole,
+  assignProRole
 } from '../api/admin';
 import { authAPI } from '../api/auth';
 import './AdminPanel.css';
@@ -259,9 +260,9 @@ function AdminPanel() {
   const [materialsLoading, setMaterialsLoading] = useState(false);
   const fileInputRef = useRef(null);
 
-  // Role management state (super admin only)
+  // Role management state (admin and super admin)
   const [assignEmail, setAssignEmail] = useState('');
-  const [selectedRole, setSelectedRole] = useState('admin');
+  const [selectedRole, setSelectedRole] = useState('pro');
   const [assigning, setAssigning] = useState(false);
 
   // Statistics state (super admin only)
@@ -383,11 +384,28 @@ function AdminPanel() {
       setError(null);
       setSuccess(null);
 
-      const result = await changeUserRole(assignEmail.trim(), selectedRole);
-      const roleNameRu = selectedRole === 'admin' ? 'администратора' : 'пользователя';
+      let result;
+      let roleNameRu;
+
+      if (user.role === 'super_admin') {
+        // Super admin always uses changeUserRole (can change any role)
+        result = await changeUserRole(assignEmail.trim(), selectedRole);
+        roleNameRu = selectedRole === 'admin' ? 'администратора' :
+                     selectedRole === 'pro' ? 'Pro пользователя' : 'пользователя';
+      } else if (selectedRole === 'pro') {
+        // Admin can only assign pro role to regular users
+        result = await assignProRole(assignEmail.trim());
+        roleNameRu = 'Pro пользователя';
+      } else {
+        // Non-super admins cannot assign other roles
+        setError('Только супер администратор может назначать эту роль');
+        setAssigning(false);
+        return;
+      }
+
       setSuccess(`Роль ${roleNameRu} назначена пользователю ${result.user.email}`);
       setAssignEmail('');
-      setSelectedRole('admin');
+      setSelectedRole('pro');
       setTimeout(() => setSuccess(null), 5000);
 
       // Reload users list if on statistics tab
@@ -865,8 +883,10 @@ function AdminPanel() {
                             <span className={`user-role-badge user-role-${userItem.role}`}>
                               {userItem.role === 'super_admin' && '👑 '}
                               {userItem.role === 'admin' && '⭐ '}
+                              {userItem.role === 'pro' && '💎 '}
                               {userItem.role === 'super_admin' ? 'Супер админ' :
-                               userItem.role === 'admin' ? 'Администратор' : 'Пользователь'}
+                               userItem.role === 'admin' ? 'Администратор' :
+                               userItem.role === 'pro' ? 'Pro пользователь' : 'Пользователь'}
                             </span>
                           </td>
                           <td>
@@ -933,11 +953,21 @@ function AdminPanel() {
                     onChange={(e) => setSelectedRole(e.target.value)}
                     disabled={assigning}
                   >
-                    <option value="admin">Администратор</option>
-                    <option value="user">Пользователь</option>
+                    {user.role === 'super_admin' && (
+                      <>
+                        <option value="admin">Администратор</option>
+                        <option value="pro">Pro пользователь</option>
+                        <option value="user">Пользователь</option>
+                      </>
+                    )}
+                    {user.role === 'admin' && (
+                      <option value="pro">Pro пользователь</option>
+                    )}
                   </select>
                   <small className="admin-panel-hint">
-                    Администраторы имеют доступ к панели управления, пользователи - только к основным функциям
+                    {user.role === 'super_admin'
+                      ? 'Администраторы имеют полный доступ, Pro пользователи - к Авто-Поиску и Telegram Боту, пользователи - только к основным функциям'
+                      : 'Pro пользователи имеют доступ к Авто-Поиску и Telegram Боту'}
                   </small>
                 </div>
 
@@ -956,9 +986,10 @@ function AdminPanel() {
             <div className="admin-panel-info-box">
               <h4>ℹ️ Важная информация</h4>
               <ul>
-                <li>Только супер администратор может изменять роли пользователей</li>
-                <li>Администраторы имеют доступ ко всем функциям панели управления</li>
-                <li>Вы можете понижать администраторов до обычных пользователей</li>
+                <li>Супер администратор может назначать любые роли</li>
+                <li>Администраторы могут выдавать роль Pro пользователя</li>
+                <li>Pro пользователи имеют доступ к Авто-Поиску и Telegram Боту</li>
+                <li>Администраторы имеют полный доступ ко всем функциям</li>
                 <li>Супер администратор может быть только один (назначается вручную в БД)</li>
                 <li>Вы не можете изменить свою собственную роль</li>
               </ul>

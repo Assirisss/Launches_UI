@@ -103,9 +103,21 @@ export async function assignAdminRole(email) {
 }
 
 /**
+ * Assign pro role to a user by email (admin or super admin)
+ * @param {string} email - Email of user to promote to pro
+ * @returns {Promise<Object>} Response with message and updated user
+ */
+export async function assignProRole(email) {
+  const response = await axiosInstance.post(`${BASE_URL}/assign-pro`, {
+    email: email
+  });
+  return response.data;
+}
+
+/**
  * Change user role (super admin only)
  * @param {string} email - Email of user whose role to change
- * @param {string} role - New role ('admin' or 'user')
+ * @param {string} role - New role ('admin', 'pro', or 'user')
  * @returns {Promise<Object>} Response with message and updated user
  */
 export async function changeUserRole(email, role) {
@@ -125,6 +137,7 @@ export const adminAPI = {
   getSystemMaterials,
   deleteSystemMaterial,
   assignAdminRole,
+  assignProRole,
   changeUserRole,
 };
 

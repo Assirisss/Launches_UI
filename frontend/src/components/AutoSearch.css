@@ -233,12 +233,20 @@
 }
 
 .auto-search-table .cell-channel {
-  min-width: 120px;
+  width: 150px;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .auto-search-table .cell-channel a {
   color: #0088cc;
   text-decoration: none;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .auto-search-table .cell-channel a:hover {
