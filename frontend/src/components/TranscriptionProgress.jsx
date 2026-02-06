@@ -5,9 +5,10 @@ const TranscriptionProgress = ({ progress, onCancel }) => {
   // Определение этапов
   const stages = [
     { number: 0, name: 'Извлечение аудио', icon: '🎬', key: 'stage_0_video_extract' },
-    { number: 1, name: 'Разбиение файла', icon: '✂️', key: 'stage_1_splitting' },
-    { number: 2, name: 'Транскрибация', icon: '🎤', key: 'stage_2_transcribing' },
-    { number: 3, name: 'Объединение', icon: '🔗', key: 'stage_3_merging' }
+    { number: 1, name: 'Оптимизация аудио', icon: '🔧', key: 'stage_normalize' },
+    { number: 2, name: 'Разбиение файла', icon: '✂️', key: 'stage_1_splitting' },
+    { number: 3, name: 'Транскрибация', icon: '🎤', key: 'stage_2_transcribing' },
+    { number: 4, name: 'Объединение', icon: '🔗', key: 'stage_3_merging' }
   ];
 
   // Определяем текущий этап

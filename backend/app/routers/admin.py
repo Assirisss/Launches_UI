@@ -236,44 +236,33 @@ async def upload_system_material(
         # Use admin user ID for system materials
         admin_user_id = admin_user.get("user_id", "system")
 
-        # Get file path for storage
-        file_path = get_material_file_path(
-            material_id="temp",  # Will be replaced by actual material_id
-            filename=file.filename,
-            user_id=admin_user_id
-        )
+        # Generate material ID first
+        import uuid
+        material_id = str(uuid.uuid4())
 
-        # Create material record first
-        material = await create_material(
-            name=file.filename,
-            filename=file.filename,
-            file_path=str(file_path.relative_to(file_path.parent.parent)),  # Store relative path
-            file_size=file_size,
-            user_id=admin_user_id,
-            mime_type=file.content_type,
-            is_system=True  # Mark as system material
-        )
-
-        # Now get the correct file path with the actual material_id
+        # Get file path for storage with the actual material_id
         actual_file_path = get_material_file_path(
-            material_id=material["id"],
+            material_id=material_id,
             filename=file.filename,
             user_id=admin_user_id
         )
 
-        # Save file to disk
+        # Save file to disk first
+        actual_file_path.parent.mkdir(parents=True, exist_ok=True)
         with open(actual_file_path, "wb") as f:
             f.write(file_content)
 
-        # Update the file_path in the material record
-        from backend.app.services.material_service import get_pool
-        pool = await get_pool()
-        async with pool.acquire() as conn:
-            await conn.execute(
-                "UPDATE materials SET file_path = $1 WHERE id = $2",
-                str(actual_file_path.relative_to(actual_file_path.parent.parent)),
-                material["id"]
-            )
+        # Create material record with the same ID
+        material = await create_material(
+            name=file.filename,
+            filename=file.filename,
+            file_path=str(actual_file_path.relative_to(actual_file_path.parent.parent)),
+            file_size=file_size,
+            user_id=admin_user_id,
+            mime_type=file.content_type,
+            is_system=True,
+            material_id=material_id
+        )
 
         logger.info(f"Admin {admin_user_id} uploaded system material: {file.filename}")
 

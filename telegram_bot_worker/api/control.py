@@ -1,0 +1,204 @@
+"""Worker Control API endpoints."""
+import logging
+from typing import Dict, Any
+from fastapi import APIRouter, HTTPException, Depends
+
+from bot_manager import BotManager
+from database_sync import DatabaseSyncService
+from models import (
+    AddBotRequest,
+    BotStatusResponse,
+    WorkerBotsResponse,
+    WorkerHealthResponse,
+)
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter(prefix="/worker", tags=["Worker Control"])
+
+
+def get_bot_manager() -> BotManager:
+    """Dependency to get BotManager instance."""
+    # This will be set in main.py
+    from main import bot_manager
+    return bot_manager
+
+
+def get_sync_service() -> DatabaseSyncService:
+    """Dependency to get DatabaseSyncService instance."""
+    from main import sync_service
+    return sync_service
+
+
+@router.post("/bots/{bot_id}")
+async def add_or_update_bot(
+    bot_id: str,
+    request: AddBotRequest,
+    bot_manager: BotManager = Depends(get_bot_manager),
+) -> Dict[str, str]:
+    """Add or update a bot in the worker.
+
+    Args:
+        bot_id: Bot identifier (must match request.bot_id)
+        request: Bot configuration
+        bot_manager: BotManager instance
+
+    Returns:
+        Success response
+    """
+    if bot_id != request.bot_id:
+        raise HTTPException(
+            status_code=400,
+            detail="bot_id in path must match bot_id in request body",
+        )
+
+    logger.info(f"API: Adding/updating bot {bot_id}")
+
+    try:
+        await bot_manager.add_bot(
+            bot_id=request.bot_id,
+            token=request.token,
+            questions=request.questions,
+            admin_user_id=request.admin_user_id,
+            welcome_message=request.welcome_message,
+            completion_message=request.completion_message,
+            completion_media=request.completion_media.dict() if request.completion_media else None,
+            already_completed_message=request.already_completed_message
+        )
+
+        return {
+            "status": "success",
+            "message": f"Bot {bot_id} added/updated successfully",
+        }
+    except Exception as e:
+        logger.error(f"Failed to add/update bot {bot_id}: {e}", exc_info=True)
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to add/update bot: {str(e)}",
+        )
+
+
+@router.delete("/bots/{bot_id}")
+async def remove_bot(
+    bot_id: str,
+    bot_manager: BotManager = Depends(get_bot_manager),
+) -> Dict[str, str]:
+    """Remove a bot from the worker.
+
+    Args:
+        bot_id: Bot identifier
+        bot_manager: BotManager instance
+
+    Returns:
+        Success response
+    """
+    logger.info(f"API: Removing bot {bot_id}")
+
+    try:
+        await bot_manager.remove_bot(bot_id)
+
+        return {
+            "status": "success",
+            "message": f"Bot {bot_id} removed successfully",
+        }
+    except Exception as e:
+        logger.error(f"Failed to remove bot {bot_id}: {e}", exc_info=True)
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to remove bot: {str(e)}",
+        )
+
+
+@router.get("/bots", response_model=WorkerBotsResponse)
+async def list_bots(
+    bot_manager: BotManager = Depends(get_bot_manager),
+) -> WorkerBotsResponse:
+    """List all active bots in the worker.
+
+    Args:
+        bot_manager: BotManager instance
+
+    Returns:
+        List of active bots
+    """
+    active_bots = bot_manager.list_active_bots()
+
+    return WorkerBotsResponse(
+        bots=[
+            BotStatusResponse(
+                bot_id=bot["bot_id"],
+                active=bot["active"],
+                polling=bot.get("polling", True),
+                questions_count=bot["questions_count"],
+            )
+            for bot in active_bots
+        ],
+        count=len(active_bots),
+    )
+
+
+@router.post("/bots/reload")
+async def force_reload(
+    sync_service: DatabaseSyncService = Depends(get_sync_service),
+) -> Dict[str, Any]:
+    """Force reload bots from database.
+
+    Args:
+        sync_service: DatabaseSyncService instance
+
+    Returns:
+        Sync statistics
+    """
+    logger.info("API: Force reload requested")
+
+    try:
+        stats = await sync_service.force_sync()
+
+        return {
+            "status": "success",
+            "message": "Bots reloaded from database",
+            "stats": stats,
+        }
+    except Exception as e:
+        logger.error(f"Failed to reload bots: {e}", exc_info=True)
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to reload bots: {str(e)}",
+        )
+
+
+@router.get("/health", response_model=WorkerHealthResponse)
+async def health_check(
+    bot_manager: BotManager = Depends(get_bot_manager),
+) -> WorkerHealthResponse:
+    """Health check endpoint with database connectivity check.
+
+    Args:
+        bot_manager: BotManager instance
+
+    Returns:
+        Health status including database connection
+    """
+    db_connected = True
+    error_msg = None
+
+    # Check database connection
+    try:
+        async with bot_manager.database.pool.acquire() as conn:
+            await conn.fetchval("SELECT 1")
+    except Exception as e:
+        db_connected = False
+        error_msg = f"Database connection failed: {str(e)}"
+        logger.warning(f"Health check: {error_msg}")
+
+    # Determine overall health status
+    status = "healthy" if db_connected else "unhealthy"
+
+    return WorkerHealthResponse(
+        status=status,
+        active_bots=bot_manager.active_bots_count,
+        polling_bots=bot_manager.polling_bots_count,
+        polling=bot_manager.is_polling,
+        db_connected=db_connected,
+        error=error_msg,
+    )

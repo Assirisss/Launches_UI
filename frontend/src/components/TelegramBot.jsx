@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, Cell } from 'recharts';
 import telegramBotAPI from '../api/telegramBot';
+import { getMaterials, uploadMaterial } from '../api/materials';
 import './TelegramBot.css';
 
 const TelegramBot = () => {
@@ -17,12 +18,19 @@ const TelegramBot = () => {
   // Form states
   const [botName, setBotName] = useState('');
   const [botToken, setBotToken] = useState('');
-  const [editingQuestion, setEditingQuestion] = useState(null);
-  const [newQuestion, setNewQuestion] = useState({
-    question_text: '',
-    question_order: 0,
-    options: [{ option_text: '', option_order: 0 }]
-  });
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+
+  // Message customization states
+  const [welcomeMessage, setWelcomeMessage] = useState('Добро пожаловать! 👋');
+  const [completionMessage, setCompletionMessage] = useState('Спасибо за участие в опросе! ✅\n\nВаши ответы сохранены.');
+  const [alreadyCompletedMessage, setAlreadyCompletedMessage] = useState('Вы уже прошли опрос. Спасибо за участие! ✅');
+  const [completionMediaId, setCompletionMediaId] = useState('');
+  const [completionMediaType, setCompletionMediaType] = useState('');
+  const [materials, setMaterials] = useState([]);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [isUploading, setIsUploading] = useState(false);
+  const [success, setSuccess] = useState(null);
+  const fileInputRef = useRef(null);
 
   useEffect(() => {
     loadBotData();
@@ -42,6 +50,13 @@ const TelegramBot = () => {
         setBot(botData.bot);
         setQuestions(botData.questions || []);
         setBotName(botData.bot?.name || '');
+
+        // Load message fields
+        setWelcomeMessage(botData.bot?.welcome_message || 'Добро пожаловать! 👋');
+        setCompletionMessage(botData.bot?.completion_message || 'Спасибо за участие в опросе! ✅\n\nВаши ответы сохранены.');
+        setAlreadyCompletedMessage(botData.bot?.already_completed_message || 'Вы уже прошли опрос. Спасибо за участие! ✅');
+        setCompletionMediaId(botData.bot?.completion_media_id || '');
+        setCompletionMediaType(botData.bot?.completion_media_type || '');
       } catch (err) {
         if (err.response?.status !== 404) {
           throw err;
@@ -51,12 +66,20 @@ const TelegramBot = () => {
         setQuestions([]);
       }
 
+      // Load materials for media selection
+      try {
+        const materialsData = await getMaterials();
+        setMaterials(Array.isArray(materialsData) ? materialsData : []);
+      } catch (err) {
+        // Silently ignore materials loading errors
+      }
+
       // Load bot status
       try {
         const status = await telegramBotAPI.getBotStatus();
         setBotStatus(status);
       } catch (err) {
-        console.error('Error loading bot status:', err);
+        // Silently ignore status loading errors
       }
 
       // Load responses if bot exists
@@ -68,15 +91,60 @@ const TelegramBot = () => {
           const statsData = await telegramBotAPI.getResponseStats();
           setStats(statsData);
         } catch (err) {
-          console.error('Error loading responses:', err);
+          // Silently ignore responses loading errors
         }
       }
 
     } catch (err) {
-      console.error('Error loading bot data:', err);
       setError(err.response?.data?.detail || 'Ошибка загрузки данных');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleFileUpload = async (event) => {
+    const file = event.target.files[0];
+
+    if (!file) {
+      return;
+    }
+
+    try {
+      setIsUploading(true);
+      setUploadProgress(0);
+      setError(null);
+
+      const result = await uploadMaterial(file, null, (progress) => {
+        setUploadProgress(progress);
+      });
+
+      // Reload materials
+      const materialsData = await getMaterials();
+      setMaterials(Array.isArray(materialsData) ? materialsData : []);
+
+      // Auto-select uploaded file
+      setCompletionMediaId(result.id);
+
+      // Auto-detect media type based on MIME type
+      const mimeType = result.mime_type || '';
+      if (mimeType.startsWith('image/')) {
+        setCompletionMediaType('photo');
+      } else if (mimeType.startsWith('video/')) {
+        setCompletionMediaType('video');
+      } else {
+        setCompletionMediaType('document');
+      }
+
+      setSuccess(`Файл "${result.filename}" успешно загружен!`);
+      setTimeout(() => setSuccess(null), 3000);
+    } catch (err) {
+      setError(err.response?.data?.detail || 'Ошибка загрузки файла');
+    } finally {
+      setIsUploading(false);
+      setUploadProgress(0);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
     }
   };
 
@@ -94,6 +162,11 @@ const TelegramBot = () => {
       const botData = {
         name: botName,
         bot_token: botToken,
+        welcome_message: welcomeMessage,
+        completion_message: completionMessage,
+        already_completed_message: alreadyCompletedMessage,
+        completion_media_id: completionMediaId || null,
+        completion_media_type: completionMediaType || null,
         questions: questions.map((q, idx) => ({
           question_text: q.question_text,
           question_order: idx,
@@ -107,7 +180,8 @@ const TelegramBot = () => {
       await telegramBotAPI.createBot(botData);
       await loadBotData();
       setBotToken(''); // Clear token for security
-      alert('Бот успешно создан!');
+      setSuccess('Бот успешно создан!');
+      setTimeout(() => setSuccess(null), 3000);
     } catch (err) {
       setError(err.response?.data?.detail || 'Ошибка создания бота');
     } finally {
@@ -121,7 +195,8 @@ const TelegramBot = () => {
       setError(null);
       await telegramBotAPI.startBot();
       await loadBotData();
-      alert('Бот запущен!');
+      setSuccess('Бот запущен!');
+      setTimeout(() => setSuccess(null), 3000);
     } catch (err) {
       setError(err.response?.data?.detail || 'Ошибка запуска бота');
     } finally {
@@ -135,7 +210,8 @@ const TelegramBot = () => {
       setError(null);
       await telegramBotAPI.stopBot();
       await loadBotData();
-      alert('Бот остановлен!');
+      setSuccess('Бот остановлен!');
+      setTimeout(() => setSuccess(null), 3000);
     } catch (err) {
       setError(err.response?.data?.detail || 'Ошибка остановки бота');
     } finally {
@@ -144,9 +220,7 @@ const TelegramBot = () => {
   };
 
   const handleDeleteBot = async () => {
-    if (!confirm('Вы уверены? Это удалит бота и все вопросы (ответы пользователей сохранятся).')) {
-      return;
-    }
+    setShowDeleteConfirm(false);
 
     try {
       setLoading(true);
@@ -156,7 +230,8 @@ const TelegramBot = () => {
       setBotName('');
       setBotToken('');
       setQuestions([]);
-      alert('Бот удален!');
+      setSuccess('Бот удален!');
+      setTimeout(() => setSuccess(null), 3000);
     } catch (err) {
       setError(err.response?.data?.detail || 'Ошибка удаления бота');
     } finally {
@@ -185,7 +260,6 @@ const TelegramBot = () => {
       const distributionData = await telegramBotAPI.getAnswerDistribution();
       setDistribution(distributionData);
     } catch (err) {
-      console.error('Error loading chart data:', err);
       setError(err.response?.data?.detail || 'Ошибка загрузки графиков');
     }
   };
@@ -249,6 +323,13 @@ const TelegramBot = () => {
         </div>
       )}
 
+      {success && (
+        <div className="success-message">
+          <span>✅ {success}</span>
+          <button onClick={() => setSuccess(null)} className="error-close">×</button>
+        </div>
+      )}
+
       {!bot ? (
         /* Create Bot Form */
         <div className="bot-create-section">
@@ -290,6 +371,124 @@ const TelegramBot = () => {
                 required
               />
               <small>Токен используется только для связи с серверами Telegram и надежно зашифрован.</small>
+            </div>
+
+            <div className="messages-section" style={{ marginTop: '30px', padding: '20px', background: 'rgba(255,255,255,0.03)', borderRadius: '12px' }}>
+              <h3 style={{ marginBottom: '20px', fontSize: '18px' }}>📱 Кастомизация сообщений</h3>
+
+              <div className="form-group">
+                <label>Приветственное сообщение</label>
+                <textarea
+                  value={welcomeMessage}
+                  onChange={(e) => setWelcomeMessage(e.target.value)}
+                  placeholder="Добро пожаловать! 👋"
+                  rows="3"
+                  style={{ fontFamily: 'inherit' }}
+                />
+                <small>Отображается перед первым вопросом. Поддерживает HTML: &lt;b&gt;жирный&lt;/b&gt;, &lt;i&gt;курсив&lt;/i&gt;, &lt;a href="url"&gt;ссылка&lt;/a&gt;</small>
+              </div>
+
+              <div className="form-group">
+                <label>Сообщение после завершения</label>
+                <textarea
+                  value={completionMessage}
+                  onChange={(e) => setCompletionMessage(e.target.value)}
+                  placeholder="Спасибо за участие в опросе! ✅"
+                  rows="3"
+                  style={{ fontFamily: 'inherit' }}
+                />
+                <small>Отображается после ответа на последний вопрос. Поддерживает HTML форматирование.</small>
+              </div>
+
+              <div className="form-group">
+                <label>Медиафайл для финального сообщения (опционально)</label>
+
+                {/* Скрытый input для загрузки файла */}
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*,video/*,.pdf,.doc,.docx,.zip"
+                  onChange={handleFileUpload}
+                  style={{ display: 'none' }}
+                />
+
+                <div style={{ display: 'flex', gap: '10px', marginBottom: '10px' }}>
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="btn-secondary"
+                    disabled={isUploading}
+                    style={{ padding: '8px 16px', fontSize: '14px' }}
+                  >
+                    {isUploading ? `⏳ Загрузка... ${uploadProgress}%` : '📤 Загрузить файл'}
+                  </button>
+                  {materials.length > 0 && (
+                    <span style={{ alignSelf: 'center', fontSize: '13px', color: 'var(--apple-text-secondary)' }}>
+                      или выберите из загруженных ({materials.length})
+                    </span>
+                  )}
+                </div>
+
+                {/* Progress bar */}
+                {isUploading && uploadProgress > 0 && (
+                  <div style={{
+                    width: '100%',
+                    height: '4px',
+                    backgroundColor: 'rgba(255,255,255,0.1)',
+                    borderRadius: '2px',
+                    marginBottom: '10px',
+                    overflow: 'hidden'
+                  }}>
+                    <div style={{
+                      width: `${uploadProgress}%`,
+                      height: '100%',
+                      backgroundColor: 'var(--apple-blue)',
+                      transition: 'width 0.3s ease'
+                    }} />
+                  </div>
+                )}
+
+                <div style={{ display: 'flex', gap: '10px' }}>
+                  <select
+                    value={completionMediaId}
+                    onChange={(e) => setCompletionMediaId(e.target.value)}
+                    style={{ flex: 2 }}
+                    disabled={isUploading}
+                  >
+                    <option value="">Без медиафайла</option>
+                    {materials.map(material => (
+                      <option key={material.id} value={material.id}>
+                        {material.filename} ({(material.file_size / 1024).toFixed(0)} KB)
+                      </option>
+                    ))}
+                  </select>
+
+                  <select
+                    value={completionMediaType}
+                    onChange={(e) => setCompletionMediaType(e.target.value)}
+                    style={{ flex: 1 }}
+                    disabled={!completionMediaId || isUploading}
+                  >
+                    <option value="">Выберите тип</option>
+                    <option value="photo">📷 Фото</option>
+                    <option value="video">🎥 Видео</option>
+                    <option value="document">📄 Документ</option>
+                  </select>
+                </div>
+                <small>Изображение, видео или документ, который будет отправлен вместе с финальным сообщением. Рекомендуемый размер: до 10MB.</small>
+              </div>
+
+              <div className="form-group">
+                <label>Сообщение для повторного запуска</label>
+                <textarea
+                  value={alreadyCompletedMessage}
+                  onChange={(e) => setAlreadyCompletedMessage(e.target.value)}
+                  placeholder="Вы уже прошли опрос. Спасибо за участие! ✅"
+                  rows="2"
+                  style={{ fontFamily: 'inherit' }}
+                />
+                <small>Отображается если пользователь уже завершил опрос и отправляет /start снова.</small>
+              </div>
             </div>
 
             <div className="questions-section">
@@ -393,7 +592,7 @@ const TelegramBot = () => {
                   </button>
                 )}
                 {botStatus?.status !== 'running' && (
-                  <button onClick={handleDeleteBot} className="btn-danger" disabled={loading}>
+                  <button onClick={() => setShowDeleteConfirm(true)} className="btn-danger" disabled={loading}>
                     🗑 Удалить
                   </button>
                 )}
@@ -430,6 +629,71 @@ const TelegramBot = () => {
 
           {activeTab === 'config' && (
             <div className="config-tab">
+              <div className="messages-display" style={{ marginBottom: '30px', padding: '20px', background: 'rgba(255,255,255,0.03)', borderRadius: '12px' }}>
+                <div className="section-header">
+                  <h3>📱 Настройки сообщений</h3>
+                </div>
+
+                <div className="message-item" style={{ marginBottom: '15px' }}>
+                  <div style={{ fontWeight: '600', marginBottom: '8px', color: 'var(--apple-text-secondary)', fontSize: '13px' }}>
+                    ПРИВЕТСТВЕННОЕ СООБЩЕНИЕ
+                  </div>
+                  <div style={{
+                    padding: '12px',
+                    background: 'rgba(0,0,0,0.2)',
+                    borderRadius: '8px',
+                    whiteSpace: 'pre-wrap',
+                    fontFamily: 'monospace',
+                    fontSize: '13px'
+                  }}>
+                    {bot.welcome_message || 'Добро пожаловать! 👋'}
+                  </div>
+                </div>
+
+                <div className="message-item" style={{ marginBottom: '15px' }}>
+                  <div style={{ fontWeight: '600', marginBottom: '8px', color: 'var(--apple-text-secondary)', fontSize: '13px' }}>
+                    СООБЩЕНИЕ ПОСЛЕ ЗАВЕРШЕНИЯ
+                  </div>
+                  <div style={{
+                    padding: '12px',
+                    background: 'rgba(0,0,0,0.2)',
+                    borderRadius: '8px',
+                    whiteSpace: 'pre-wrap',
+                    fontFamily: 'monospace',
+                    fontSize: '13px'
+                  }}>
+                    {bot.completion_message || 'Спасибо за участие в опросе! ✅'}
+                  </div>
+                  {bot.completion_media_id && (
+                    <div style={{ marginTop: '8px', fontSize: '13px', color: 'var(--apple-blue)' }}>
+                      📎 Медиафайл: {bot.completion_media_type === 'photo' ? '📷 Фото' : bot.completion_media_type === 'video' ? '🎥 Видео' : '📄 Документ'}
+                    </div>
+                  )}
+                </div>
+
+                <div className="message-item">
+                  <div style={{ fontWeight: '600', marginBottom: '8px', color: 'var(--apple-text-secondary)', fontSize: '13px' }}>
+                    СООБЩЕНИЕ ДЛЯ ПОВТОРНОГО ЗАПУСКА
+                  </div>
+                  <div style={{
+                    padding: '12px',
+                    background: 'rgba(0,0,0,0.2)',
+                    borderRadius: '8px',
+                    whiteSpace: 'pre-wrap',
+                    fontFamily: 'monospace',
+                    fontSize: '13px'
+                  }}>
+                    {bot.already_completed_message || 'Вы уже прошли опрос. Спасибо за участие! ✅'}
+                  </div>
+                </div>
+
+                {botStatus?.status !== 'running' && (
+                  <p className="info-text" style={{ marginTop: '15px' }}>
+                    💡 Чтобы изменить сообщения, остановите бота, удалите и создайте заново с новыми настройками.
+                  </p>
+                )}
+              </div>
+
               <div className="questions-list">
                 <div className="section-header">
                   <h3>Список вопросов ({questions.length})</h3>
@@ -590,6 +854,52 @@ const TelegramBot = () => {
               )}
             </div>
           )}
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {showDeleteConfirm && (
+        <div className="modal-overlay" style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'rgba(0, 0, 0, 0.7)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          zIndex: 1000
+        }}>
+          <div className="modal-content" style={{
+            backgroundColor: 'var(--apple-card-bg)',
+            borderRadius: '16px',
+            padding: '24px',
+            maxWidth: '400px',
+            width: '90%',
+            border: '1px solid rgba(255,255,255,0.1)'
+          }}>
+            <h3 style={{ marginBottom: '16px', fontSize: '18px' }}>Удалить бота?</h3>
+            <p style={{ marginBottom: '24px', color: 'var(--apple-text-secondary)', fontSize: '14px' }}>
+              Это удалит бота и все вопросы. Ответы пользователей сохранятся.
+            </p>
+            <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
+              <button
+                onClick={() => setShowDeleteConfirm(false)}
+                className="btn-secondary"
+                style={{ padding: '10px 20px' }}
+              >
+                Отмена
+              </button>
+              <button
+                onClick={handleDeleteBot}
+                className="btn-danger"
+                style={{ padding: '10px 20px' }}
+              >
+                Удалить
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

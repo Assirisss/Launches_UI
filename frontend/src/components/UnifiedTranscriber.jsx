@@ -730,7 +730,7 @@ const UnifiedTranscriber = () => {
 
       {/* Ошибка */}
       {error && (
-        <div className="error-message">
+        <div className="error-message" style={{ whiteSpace: 'pre-line' }}>
           ⚠️ {error}
         </div>
       )}

@@ -8,6 +8,7 @@ from datetime import datetime
 class TranscriptionStage(str, Enum):
     """Этапы транскрибации."""
     STAGE_0_VIDEO_EXTRACT = "stage_0_video_extract"
+    STAGE_NORMALIZE = "stage_normalize"
     STAGE_1_SPLITTING = "stage_1_splitting"
     STAGE_2_TRANSCRIBING = "stage_2_transcribing"
     STAGE_3_MERGING = "stage_3_merging"
@@ -20,7 +21,7 @@ class ProgressUpdate(BaseModel):
     type: str = "progress"
     task_id: str
     stage: TranscriptionStage
-    stage_number: int = Field(..., ge=0, le=3)
+    stage_number: int = Field(..., ge=0, le=4)
     stage_name: str
     progress_percent: int = Field(..., ge=0, le=100)
     current_chunk: Optional[int] = None

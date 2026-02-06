@@ -26,6 +26,38 @@ services:
     networks:
       - launches-network
 
+  telegram-worker:
+    container_name: telegram-worker
+    build:
+      context: ./telegram_bot_worker
+      dockerfile: Dockerfile
+    # Используем expose вместо ports - Worker API доступен только внутри Docker сети
+    expose:
+      - "8001"
+    volumes:
+      # Общая папка с materials для отправки медиафайлов в Telegram
+      - ./materials:/app/materials
+    environment:
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PORT=5432
+      - POSTGRES_USER=${POSTGRES_USER:-launches_user}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-launches_password}
+      - POSTGRES_DB=${POSTGRES_DB:-launches_db}
+      - BOT_TOKEN_ENCRYPTION_KEY=${BOT_TOKEN_ENCRYPTION_KEY:-}
+      - DATABASE_SYNC_INTERVAL=10
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/worker/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - launches-network
+
   launches-ui:
     container_name: launches-ui
     build:
@@ -38,14 +70,10 @@ services:
       # Монтируем только необходимые директории с данными
       - ./telegram_sessions:/app/telegram_sessions
       - ./materials:/app/materials
-      # Docker socket для управления контейнерами telegram ботов
-      - /var/run/docker.sock:/var/run/docker.sock
-    # Запускаем от root для доступа к Docker socket
-    # ВАЖНО: Это необходимо для управления Docker контейнерами
-    user: "0:0"
     environment:
       - LIGHTRAG_URL=http://lightrag:9621
       - QDRANT_URL=http://qdrant:6333
+      - TELEGRAM_WORKER_URL=http://telegram-worker:8001
       - RESEND_API_KEY=${RESEND_API_KEY:-}
       - EMAIL_FROM=${EMAIL_FROM:-}
       - EMAIL_FROM_NAME=${EMAIL_FROM_NAME:-Launches UI}
@@ -76,6 +104,8 @@ services:
         condition: service_healthy
       lightrag:
         condition: service_started
+      telegram-worker:
+        condition: service_healthy
     restart: unless-stopped
     networks:
       - launches-network

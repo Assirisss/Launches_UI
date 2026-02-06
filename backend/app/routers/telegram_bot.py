@@ -37,11 +37,25 @@ class BotCreate(BaseModel):
     bot_token: str
     questions: List[QuestionCreate]
 
+    # Customizable messages
+    welcome_message: str = "Добро пожаловать! 👋"
+    completion_message: str = "Спасибо за участие в опросе! ✅\n\nВаши ответы сохранены."
+    completion_media_id: Optional[str] = None  # UUID материала из materials
+    completion_media_type: Optional[str] = None  # 'photo', 'video', 'document'
+    already_completed_message: str = "Вы уже прошли опрос. Спасибо за участие! ✅"
+
 
 class BotUpdate(BaseModel):
     """Bot update model."""
     name: Optional[str] = None
     bot_token: Optional[str] = None
+
+    # Customizable messages
+    welcome_message: Optional[str] = None
+    completion_message: Optional[str] = None
+    completion_media_id: Optional[str] = None
+    completion_media_type: Optional[str] = None
+    already_completed_message: Optional[str] = None
 
 
 class QuestionUpdate(BaseModel):
@@ -79,7 +93,12 @@ async def create_bot(
         bot = await bot_service.create_bot_config(
             name=bot_data.name,
             bot_token=bot_data.bot_token,
-            admin_user_id=admin_user["id"]
+            admin_user_id=admin_user["id"],
+            welcome_message=bot_data.welcome_message,
+            completion_message=bot_data.completion_message,
+            completion_media_id=bot_data.completion_media_id,
+            completion_media_type=bot_data.completion_media_type,
+            already_completed_message=bot_data.already_completed_message
         )
 
         # Create questions
@@ -171,9 +190,15 @@ async def update_bot(
         Updated bot configuration
     """
     try:
-        bot = await bot_service.update_bot_config(admin_user["id"], 
+        bot = await bot_service.update_bot_config(
+            admin_user["id"],
             name=bot_data.name,
-            bot_token=bot_data.bot_token
+            bot_token=bot_data.bot_token,
+            welcome_message=bot_data.welcome_message,
+            completion_message=bot_data.completion_message,
+            completion_media_id=bot_data.completion_media_id,
+            completion_media_type=bot_data.completion_media_type,
+            already_completed_message=bot_data.already_completed_message
         )
 
         logger.info(f"Bot updated by admin {admin_user['id']}")

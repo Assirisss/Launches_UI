@@ -1,214 +1,151 @@
-# Quick Start - Launches UI
+# 🚀 Quick Start - Telegram Bot Worker
 
-## Быстрый запуск с Docker (Рекомендуется)
-
-### 1. Создайте `.env` файл
+## Предварительная проверка
 
 ```bash
-# Database
-DATABASE_URL=postgresql://postgres:password@db:5432/launches_db
+# Запустите тестовый скрипт
+./test_deployment.sh
 
-# JWT
-JWT_SECRET=your-secret-key-change-me
-JWT_ALGORITHM=HS256
-ACCESS_TOKEN_EXPIRE_MINUTES=43200
-
-# Resend Email (для верификации)
-RESEND_API_KEY=re_gYyyZWgV_GCJithCgrzbnVhtDd8xSxSxW
-EMAIL_FROM=onboarding@resend.dev
-EMAIL_FROM_NAME="Launches UI"
-
-# Qdrant
-QDRANT_URL=http://qdrant:6333
+# Если все ✓ зеленые - можно деплоить
+# Если есть ✗ красные - исправьте ошибки
 ```
 
-### 2. Запустите Docker Compose
+---
+
+## 5 шагов до запуска
+
+### 1️⃣ Создайте .env файл
 
 ```bash
-docker-compose up --build
+cp .env.example .env
 ```
 
-### 3. Откройте браузер
-
-```
-http://localhost:8000
-```
-
-Готово! 🎉
-
-## Локальная разработка с Poetry
-
-### 1. Установите Poetry
+### 2️⃣ Отредактируйте обязательные переменные
 
 ```bash
-curl -sSL https://install.python-poetry.org | python3 -
+nano .env
 ```
 
-### 2. Установите зависимости
+**МИНИМУМ что нужно изменить:**
 
 ```bash
-# Backend
-poetry install
+# Сгенерируйте пароль БД
+POSTGRES_PASSWORD=$(openssl rand -base64 32)
 
-# Frontend
-cd frontend
-npm install
+# Сгенерируйте JWT секрет
+JWT_SECRET=$(openssl rand -hex 32)
+
+# Оставьте как есть (или сгенерируйте новый)
+BOT_TOKEN_ENCRYPTION_KEY=pTvAJKmp9fs5V6i9lBpxE4Tnwrgd7cmfoBLxvEcvwj0=
+
+# Получите на https://my.telegram.org/apps
+TELEGRAM_API_ID=your_api_id
+TELEGRAM_API_HASH=your_api_hash
+
+# Для production
+CORS_ORIGINS=https://yourdomain.com
 ```
 
-### 3. Создайте `.env` файл
-
-Тот же самый, но с локальными URL:
+### 3️⃣ Запустите Docker Compose
 
 ```bash
-DATABASE_URL=postgresql://postgres:password@localhost:5432/launches_db
-QDRANT_URL=http://localhost:6333
-# ... остальное как в Docker версии
+docker compose build
+docker compose up -d
 ```
 
-### 4. Запустите сервисы
+### 4️⃣ Проверьте статус (подождите 30-60 сек)
 
 ```bash
-# PostgreSQL и Qdrant (через Docker)
-docker-compose up db qdrant
-
-# Backend (в отдельном терминале)
-poetry run uvicorn backend.app.main:app --reload
-
-# Frontend (в отдельном терминале)
-cd frontend
-npm run dev
+docker compose ps
 ```
 
-## Что установлено?
-
-✅ **Backend:**
-- FastAPI с Poetry
-- PostgreSQL для данных
-- Qdrant для векторного поиска
-- Email верификация через Resend
-- Rate limiting для защиты
-- JWT аутентификация
-
-✅ **Frontend:**
-- React + Vite
-- React Router
-- Axios для API
-- Современный UI
-
-## Первый пользователь
-
-При первой регистрации пользователь автоматически становится **admin**.
-
-1. Перейдите на `/register`
-2. Зарегистрируйтесь с email
-3. Введите 6-значный код из email
-4. Готово!
-
-Если Resend не настроен - код будет в логах сервера:
-```
-INFO: 🔐 VERIFICATION CODE for user@example.com: 123456
-```
-
-## Структура проекта
+**Ожидаемый результат:**
 
 ```
-launches_ui/
-├── backend/
-│   └── app/
-│       ├── main.py              # FastAPI приложение
-│       ├── models/              # Pydantic модели
-│       ├── routers/             # API endpoints
-│       └── services/            # Бизнес логика
-├── frontend/
-│   └── src/
-│       ├── components/          # React компоненты
-│       ├── api/                 # API клиенты
-│       └── App.jsx              # Главный компонент
-├── pyproject.toml               # Poetry зависимости
-├── docker-compose.yml           # Docker конфигурация
-└── .env                         # Переменные окружения
+NAME              STATUS
+postgres          Up (healthy)
+telegram-worker   Up (healthy)  ← НОВЫЙ СЕРВИС
+launches-ui       Up (healthy)
+nginx             Up
+...
 ```
+
+### 5️⃣ Проверьте логи
+
+```bash
+# Worker логи
+docker compose logs telegram-worker
+
+# Ожидаемые строки:
+# ✓ "Worker started successfully"
+# ✓ "Database sync started"
+# ✓ "Active bots: 0, Polling bots: 0"
+
+# Backend логи
+docker compose logs launches-ui | grep -i telegram
+
+# Ожидаемые строки:
+# ✓ "Telegram Worker URL: http://telegram-worker:8001"
+# ✓ "Telegram bot tables initialized successfully"
+```
+
+---
+
+## Тест в браузере
+
+1. Откройте `http://your-server-ip`
+2. Зарегистрируйтесь (первый пользователь = admin)
+3. Перейдите: **Боты** → **Создать бота**
+4. Получите bot token у [@BotFather](https://t.me/BotFather):
+   - `/newbot`
+   - Введите имя бота
+   - Введите username (например: `my_survey_bot`)
+   - Скопируйте токен
+5. Заполните форму:
+   - **Название**: Мой первый бот
+   - **Token**: вставьте токен
+   - **Вопросы**: добавьте минимум 1 вопрос с 2 вариантами
+6. Нажмите **Сохранить**
+7. Нажмите **Запустить**
+8. Проверьте логи:
+
+```bash
+docker compose logs -f telegram-worker
+
+# Ожидаемое:
+# ✓ "Adding bot <bot-id>"
+# ✓ "Starting polling for 1 bot(s)"
+# ✓ "Polling started"
+```
+
+9. Откройте Telegram → найдите вашего бота → отправьте `/start`
+10. Ответьте на вопросы
+11. Проверьте ответы в UI: **Боты** → **Ответы**
+
+---
 
 ## Полезные команды
 
-### Docker
-
 ```bash
-# Запустить
-docker-compose up
+# Перезапуск Worker
+docker compose restart telegram-worker
 
-# Пересобрать
-docker-compose up --build
+# Просмотр логов (real-time)
+docker compose logs -f telegram-worker
 
-# Остановить
-docker-compose down
+# Проверка ресурсов
+docker stats telegram-worker
 
-# Логи
-docker-compose logs -f backend
-
-# Войти в контейнер
-docker-compose exec backend bash
+# Подключение к БД
+docker exec -it postgres psql -U launches_user -d launches_db
 ```
 
-### Poetry
+---
 
-```bash
-# Установить зависимости
-poetry install
+## Документация
 
-# Добавить пакет
-poetry add package-name
+- **Полная инструкция**: [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md)
+- **Чеклист**: [DEPLOYMENT_CHECKLIST.md](DEPLOYMENT_CHECKLIST.md)
+- **Архитектура**: [telegram_bot_worker/ARCHITECTURE.md](telegram_bot_worker/ARCHITECTURE.md)
 
-# Обновить зависимости
-poetry update
-
-# Запустить команду
-poetry run python script.py
-
-# Shell в виртуальном окружении
-poetry shell
-```
-
-### Database
-
-```bash
-# Подключиться к PostgreSQL (в Docker)
-docker-compose exec db psql -U postgres -d launches_db
-
-# Посмотреть таблицы
-\dt
-
-# Посмотреть пользователей
-SELECT * FROM users;
-```
-
-## Troubleshooting
-
-### Порты заняты
-
-Измените порты в `docker-compose.yml`:
-```yaml
-ports:
-  - "8001:8000"  # Вместо 8000:8000
-```
-
-### Email не приходят
-
-Проверьте:
-1. `RESEND_API_KEY` в `.env`
-2. Логи сервера (код будет там)
-3. Спам папку
-
-### База данных не создается
-
-```bash
-# Пересоздать volumes
-docker-compose down -v
-docker-compose up --build
-```
-
-## Дополнительная документация
-
-- [RESEND_SETUP.md](RESEND_SETUP.md) - Настройка email
-- [EMAIL_VERIFICATION_SETUP.md](EMAIL_VERIFICATION_SETUP.md) - Система верификации
-- [ARCHITECTURE_NOTES.md](ARCHITECTURE_NOTES.md) - Архитектура проекта
+**Готово! 🎉**

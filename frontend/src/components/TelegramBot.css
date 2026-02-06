@@ -76,6 +76,26 @@
   line-height: 1;
 }
 
+/* Success Message */
+.success-message {
+  background: rgba(52, 199, 89, 0.15);
+  backdrop-filter: var(--glass-effect);
+  -webkit-backdrop-filter: var(--glass-effect);
+  border: 1px solid rgba(52, 199, 89, 0.3);
+  color: var(--apple-green);
+  padding: 14px 20px;
+  border-radius: var(--apple-radius);
+  margin-bottom: 30px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  animation: slideDown 0.3s ease-out;
+}
+
+.success-message .error-close {
+  color: var(--apple-green);
+}
+
 /* Info Card */
 .info-card {
   background: var(--apple-card-bg);

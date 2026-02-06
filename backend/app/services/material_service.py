@@ -92,10 +92,17 @@ async def create_material(
     file_size: int,
     user_id: str,
     mime_type: Optional[str] = None,
-    is_system: bool = False
+    is_system: bool = False,
+    material_id: Optional[str] = None
 ) -> dict:
-    """Create a new material record."""
-    material_id = str(uuid.uuid4())
+    """Create a new material record.
+
+    Args:
+        material_id: Optional ID for the material. If not provided, generates new UUID.
+                     IMPORTANT: Pass this when file was already saved with specific ID.
+    """
+    if material_id is None:
+        material_id = str(uuid.uuid4())
     now = datetime.utcnow()
 
     try:

@@ -19,6 +19,11 @@ import logging
 logger = logging.getLogger(__name__)
 
 
+class NoSpeechDetectedException(Exception):
+    """Исключение, когда в аудио не обнаружена речь."""
+    pass
+
+
 class TranscriptionProcessor:
     """Обработчик транскрибации файлов."""
 
@@ -69,9 +74,20 @@ class TranscriptionProcessor:
                 )
                 logger.info(f"[TASK {self.task_id}] STAGE 0 completed")
 
-            # Проверка размера аудио
+            # STAGE NORMALIZE: Нормализация аудио для всех файлов
+            logger.info(f"[TASK {self.task_id}] Starting STAGE NORMALIZE: Audio normalization")
+            await self.send_stage_progress(
+                TranscriptionStage.STAGE_NORMALIZE,
+                0,
+                "Оптимизация аудио для транскрибации..."
+            )
+
+            audio_content = await self.normalize_audio(audio_content)
+            logger.info(f"[TASK {self.task_id}] STAGE NORMALIZE completed")
+
+            # Проверка размера аудио после нормализации
             audio_size_mb = len(audio_content) / 1024 / 1024
-            logger.info(f"Audio size: {audio_size_mb:.2f} MB")
+            logger.info(f"Audio size after normalization: {audio_size_mb:.2f} MB")
 
             # STAGE 1: Разбиение на части (если > 9MB)
             chunks = []
@@ -104,6 +120,8 @@ class TranscriptionProcessor:
             )
 
             transcriptions = []
+            empty_chunks_count = 0
+
             for i, chunk in enumerate(chunks):
                 # Проверка отмены
                 if transcription_manager.is_cancelled(self.task_id):
@@ -118,9 +136,27 @@ class TranscriptionProcessor:
                     total_chunks=len(chunks)
                 )
 
-                text = await self.transcribe_chunk(chunk)
-                transcriptions.append(text)
-                logger.info(f"Chunk {i+1}/{len(chunks)} transcribed successfully")
+                try:
+                    text = await self.transcribe_chunk(chunk)
+                    if text and text.strip():
+                        transcriptions.append(text)
+                        logger.info(f"Chunk {i+1}/{len(chunks)} transcribed successfully")
+                    else:
+                        empty_chunks_count += 1
+                        logger.warning(f"Chunk {i+1}/{len(chunks)} returned empty text")
+                except NoSpeechDetectedException:
+                    # Один chunk без речи - это нормально (может быть пауза)
+                    empty_chunks_count += 1
+                    logger.warning(f"Chunk {i+1}/{len(chunks)} has no speech detected")
+                    # Продолжаем обработку следующих chunks
+                    continue
+
+            # Если ВСЕ chunks без речи - выбрасываем исключение
+            if empty_chunks_count == len(chunks):
+                logger.error(f"All {len(chunks)} chunks have no speech detected")
+                raise NoSpeechDetectedException(
+                    "Речь не обнаружена ни в одной части аудио."
+                )
 
             await self.send_stage_progress(
                 TranscriptionStage.STAGE_2_TRANSCRIBING,
@@ -159,6 +195,29 @@ class TranscriptionProcessor:
             await transcription_manager.send_result(self.task_id, result)
             logger.info(f"Task {self.task_id} completed successfully")
 
+        except NoSpeechDetectedException as e:
+            # Специальная обработка: речь не обнаружена
+            logger.warning(f"Task {self.task_id} - no speech detected: {str(e)}")
+            error = TranscriptionError(
+                task_id=self.task_id,
+                stage=TranscriptionStage.STAGE_2_TRANSCRIBING,
+                progress_percent=0,
+                error=(
+                    "Речь не обнаружена в аудио.\n\n"
+                    "Возможные причины:\n"
+                    "- Файл слишком тихий или беззвучный\n"
+                    "- Аудио содержит только музыку или фоновые шумы\n"
+                    "- Низкое качество записи\n"
+                    "- Речь на неподдерживаемом языке\n\n"
+                    "Попробуйте:\n"
+                    "- Увеличить громкость аудио перед загрузкой\n"
+                    "- Проверить, что файл содержит речь\n"
+                    "- Использовать другой аудиофайл"
+                ),
+                error_code="NO_SPEECH_DETECTED"
+            )
+            await transcription_manager.send_error(self.task_id, error)
+
         except Exception as e:
             logger.error(f"Task {self.task_id} failed: {str(e)}")
             error = TranscriptionError(
@@ -181,6 +240,7 @@ class TranscriptionProcessor:
         """Отправить прогресс этапа."""
         stage_names = {
             TranscriptionStage.STAGE_0_VIDEO_EXTRACT: "Удаление картинки из видео",
+            TranscriptionStage.STAGE_NORMALIZE: "Оптимизация аудио",
             TranscriptionStage.STAGE_1_SPLITTING: "Деление файла на части",
             TranscriptionStage.STAGE_2_TRANSCRIBING: "Транскрибация частей",
             TranscriptionStage.STAGE_3_MERGING: "Объединение результатов",
@@ -188,9 +248,10 @@ class TranscriptionProcessor:
 
         stage_numbers = {
             TranscriptionStage.STAGE_0_VIDEO_EXTRACT: 0,
-            TranscriptionStage.STAGE_1_SPLITTING: 1,
-            TranscriptionStage.STAGE_2_TRANSCRIBING: 2,
-            TranscriptionStage.STAGE_3_MERGING: 3,
+            TranscriptionStage.STAGE_NORMALIZE: 1,
+            TranscriptionStage.STAGE_1_SPLITTING: 2,
+            TranscriptionStage.STAGE_2_TRANSCRIBING: 3,
+            TranscriptionStage.STAGE_3_MERGING: 4,
         }
 
         update = ProgressUpdate(
@@ -262,6 +323,90 @@ class TranscriptionProcessor:
             logger.info(f"Audio extracted: {len(audio_content) / 1024 / 1024:.2f} MB")
             return audio_content
 
+        finally:
+            shutil.rmtree(temp_dir, ignore_errors=True)
+
+    async def normalize_audio(self, audio_content: bytes) -> bytes:
+        """
+        Нормализует аудио файл к оптимальным параметрам для Whisper.
+
+        Параметры:
+        - Sample Rate: 16,000 Hz
+        - Channels: 1 (Mono)
+        - Bitrate: 48 kbps
+        - Format: MP3
+
+        Returns:
+            bytes: Нормализованное аудио в формате MP3
+        """
+        temp_dir = tempfile.mkdtemp()
+        try:
+            # Сохраняем исходный файл
+            input_path = os.path.join(temp_dir, f"input_audio{self.file_ext}")
+            with open(input_path, 'wb') as f:
+                f.write(audio_content)
+
+            normalized_path = os.path.join(temp_dir, "normalized_audio.mp3")
+
+            logger.info(f"[TASK {self.task_id}] [NORMALIZE] Starting audio normalization: {input_path}")
+
+            await self.send_stage_progress(
+                TranscriptionStage.STAGE_NORMALIZE,
+                30,
+                "Сжатие аудио для оптимизации..."
+            )
+
+            # Команда ffmpeg для нормализации
+            cmd = [
+                'ffmpeg',
+                '-i', input_path,
+                '-vn',                      # Без видео
+                '-acodec', 'libmp3lame',    # Кодек MP3
+                '-b:a', '48k',              # Битрейт 48 kbps (выбор пользователя)
+                '-ar', '16000',             # Sample rate 16 кГц (оптимум для Whisper)
+                '-ac', '1',                 # Моно
+                '-y',                       # Перезаписать
+                normalized_path
+            ]
+
+            result = subprocess.run(
+                cmd,
+                capture_output=True,
+                text=True,
+                timeout=600  # 10 минут таймаут
+            )
+
+            if result.returncode != 0:
+                logger.error(f"[TASK {self.task_id}] [NORMALIZE] FFmpeg error: {result.stderr}")
+                raise Exception(f"Failed to normalize audio: {result.stderr[:200]}")
+
+            # Проверка размера и логирование
+            original_size = len(audio_content) / (1024 * 1024)
+            with open(normalized_path, 'rb') as f:
+                normalized_content = f.read()
+            normalized_size = len(normalized_content) / (1024 * 1024)
+            compression_ratio = original_size / normalized_size if normalized_size > 0 else 1
+
+            logger.info(
+                f"[TASK {self.task_id}] [NORMALIZE] Completed. "
+                f"Original: {original_size:.2f} MB → Normalized: {normalized_size:.2f} MB "
+                f"(compression: {compression_ratio:.2f}x)"
+            )
+
+            await self.send_stage_progress(
+                TranscriptionStage.STAGE_NORMALIZE,
+                100,
+                f"Аудио сжато в {compression_ratio:.1f}x раз"
+            )
+
+            return normalized_content
+
+        except subprocess.TimeoutExpired:
+            logger.error(f"[TASK {self.task_id}] [NORMALIZE] Timeout during normalization")
+            raise Exception("Превышен таймаут при сжатии аудио")
+        except Exception as e:
+            logger.error(f"[TASK {self.task_id}] [NORMALIZE] Error: {str(e)}")
+            raise
         finally:
             shutil.rmtree(temp_dir, ignore_errors=True)
 
@@ -531,15 +676,42 @@ class TranscriptionProcessor:
                         # Получаем результат
                         output = status_result.get("output", {})
 
-                        # Пробуем разные варианты получения текста
-                        text = output.get("text") or output.get("transcription") or ""
-
+                        # Определяем текст в зависимости от типа output
+                        text = ""
                         if isinstance(output, str):
+                            # Если output - строка, используем её напрямую
                             text = output
+                        elif isinstance(output, dict):
+                            # Если словарь, пробуем разные варианты получения текста
+                            text = output.get("text") or output.get("transcription") or ""
+                        else:
+                            logger.error(f"[TASK {self.task_id}] Unexpected output type: {type(output)}")
+                            raise Exception(f"Неожиданный тип ответа от RunPod: {type(output)}")
 
-                        if not text:
-                            logger.error(f"[TASK {self.task_id}] Empty output. Full response: {status_result}")
-                            raise Exception(f"Empty transcription from RunPod. Output: {output}")
+                        # Проверяем, что текст пустой
+                        if not text or not text.strip():
+                            # Проверяем segments только если output - словарь
+                            if isinstance(output, dict):
+                                segments = output.get("segments", None)
+
+                                # Если segments существует и пустой - Whisper обработал, но не нашел речь
+                                if segments is not None and len(segments) == 0:
+                                    logger.warning(
+                                        f"[TASK {self.task_id}] No speech detected in audio. "
+                                        f"Output: {output}"
+                                    )
+                                    # Выбрасываем специальное исключение
+                                    raise NoSpeechDetectedException(
+                                        "Речь не обнаружена в аудио. "
+                                        "Файл может быть слишком тихим, содержать только музыку или шумы."
+                                    )
+
+                            # Если segments нет вообще или output не словарь - это реальная ошибка RunPod
+                            logger.error(f"[TASK {self.task_id}] Empty output from RunPod. Full response: {status_result}")
+                            raise Exception(
+                                f"Пустой ответ от RunPod. Проверьте формат аудио.\n"
+                                f"Output: {output}"
+                            )
 
                         logger.info(f"[TASK {self.task_id}] Transcription received: {len(text)} characters")
                         return text
@@ -625,6 +797,9 @@ class TranscriptionProcessor:
                 except httpx.TimeoutException:
                     logger.warning(f"[TASK {self.task_id}] Status check timeout (attempt {attempt + 1}), retrying...")
                     continue
+                except NoSpeechDetectedException:
+                    # Речь не обнаружена - пробрасываем дальше без retry
+                    raise
                 except Exception as e:
                     # Если это наша собственная Exception (FAILED или Empty output), пробрасываем дальше
                     if "RunPod job failed" in str(e) or "Empty transcription" in str(e):

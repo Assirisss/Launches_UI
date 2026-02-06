@@ -122,14 +122,15 @@ async def upload_material(
         # Store relative path for database
         relative_path = f"{current_user['id']}/{material_id}_{file.filename}"
 
-        # Create material record
+        # Create material record (pass the same material_id used for file path!)
         material = await create_material(
             name=material_name,
             filename=file.filename,
             file_path=relative_path,
             file_size=file_size,
             user_id=current_user["id"],
-            mime_type=mime_type
+            mime_type=mime_type,
+            material_id=material_id
         )
 
         logger.info(f"Material uploaded: {material_id} by user {current_user['id']}")

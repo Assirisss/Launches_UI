@@ -2,7 +2,7 @@
 import os
 import uuid
 import json
-import docker
+import httpx
 import logging
 from datetime import datetime
 from typing import Optional, Dict, List
@@ -20,20 +20,9 @@ if not ENCRYPTION_KEY:
 
 cipher = Fernet(ENCRYPTION_KEY.encode())
 
-# Docker client
-try:
-    docker_client = docker.from_env()
-    # Test connection
-    docker_client.ping()
-    logger.info("Docker client initialized successfully")
-except docker.errors.DockerException as e:
-    logger.error(f"Failed to initialize Docker client: {e}")
-    logger.error("Make sure Docker is running and Docker socket is mounted: /var/run/docker.sock")
-    docker_client = None
-except Exception as e:
-    logger.error(f"Failed to initialize Docker client: {e}")
-    logger.error("Make sure Docker is running and Docker socket is mounted: /var/run/docker.sock")
-    docker_client = None
+# Telegram Worker URL
+WORKER_URL = os.getenv("TELEGRAM_WORKER_URL", "http://telegram-worker:8001")
+logger.info(f"Telegram Worker URL: {WORKER_URL}")
 
 
 async def init_telegram_bot_tables():
@@ -151,6 +140,32 @@ async def init_telegram_bot_tables():
                 ON bot_responses(completed_at DESC)
             """)
 
+            # Add new columns for customizable messages and media
+            await conn.execute("""
+                DO $$ BEGIN
+                    ALTER TABLE telegram_bots ADD COLUMN IF NOT EXISTS welcome_message TEXT DEFAULT 'Добро пожаловать! 👋';
+                    ALTER TABLE telegram_bots ADD COLUMN IF NOT EXISTS completion_message TEXT DEFAULT 'Спасибо за участие в опросе! ✅
+
+Ваши ответы сохранены.';
+                    ALTER TABLE telegram_bots ADD COLUMN IF NOT EXISTS completion_media_id VARCHAR(255) DEFAULT NULL;
+                    ALTER TABLE telegram_bots ADD COLUMN IF NOT EXISTS completion_media_type VARCHAR(20) DEFAULT NULL;
+                    ALTER TABLE telegram_bots ADD COLUMN IF NOT EXISTS already_completed_message TEXT DEFAULT 'Вы уже прошли опрос. Спасибо за участие! ✅';
+                END $$;
+            """)
+
+            # Add FK constraint for completion_media_id
+            await conn.execute("""
+                DO $$ BEGIN
+                    IF NOT EXISTS (
+                        SELECT 1 FROM pg_constraint WHERE conname = 'fk_completion_media'
+                    ) THEN
+                        ALTER TABLE telegram_bots
+                        ADD CONSTRAINT fk_completion_media
+                        FOREIGN KEY (completion_media_id) REFERENCES materials(id) ON DELETE SET NULL;
+                    END IF;
+                END $$;
+            """)
+
             logger.info("Telegram bot tables initialized successfully")
 
     except Exception as e:
@@ -161,7 +176,12 @@ async def init_telegram_bot_tables():
 async def create_bot_config(
     name: str,
     bot_token: str,
-    admin_user_id: str
+    admin_user_id: str,
+    welcome_message: str = "Добро пожаловать! 👋",
+    completion_message: str = "Спасибо за участие в опросе! ✅\n\nВаши ответы сохранены.",
+    completion_media_id: Optional[str] = None,
+    completion_media_type: Optional[str] = None,
+    already_completed_message: str = "Вы уже прошли опрос. Спасибо за участие! ✅"
 ) -> dict:
     """
     Create bot configuration.
@@ -170,6 +190,11 @@ async def create_bot_config(
         name: Bot name
         bot_token: Bot token from @BotFather (plain text)
         admin_user_id: Admin user ID who creates the bot
+        welcome_message: Welcome message before first question
+        completion_message: Message shown after completing survey
+        completion_media_id: Material ID for completion media (optional)
+        completion_media_type: Type of media ('photo', 'video', 'document')
+        already_completed_message: Message shown if user already completed
 
     Returns:
         Created bot configuration
@@ -193,10 +218,16 @@ async def create_bot_config(
         await conn.execute(
             """
             INSERT INTO telegram_bots
-            (id, name, bot_token_encrypted, admin_user_id, status, created_at, updated_at)
-            VALUES ($1, $2, $3, $4, $5, $6, $7)
+            (id, name, bot_token_encrypted, admin_user_id, status,
+             welcome_message, completion_message, completion_media_id,
+             completion_media_type, already_completed_message,
+             created_at, updated_at)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
             """,
-            bot_id, name, encrypted_token, admin_user_id, "stopped", now, now
+            bot_id, name, encrypted_token, admin_user_id, "stopped",
+            welcome_message, completion_message, completion_media_id,
+            completion_media_type, already_completed_message,
+            now, now
         )
 
     logger.info(f"Bot config created: {bot_id} by admin {admin_user_id}")
@@ -244,7 +275,12 @@ async def get_bot_config(admin_user_id: str, decrypt_token: bool = False) -> Opt
 async def update_bot_config(
     admin_user_id: str,
     name: Optional[str] = None,
-    bot_token: Optional[str] = None
+    bot_token: Optional[str] = None,
+    welcome_message: Optional[str] = None,
+    completion_message: Optional[str] = None,
+    completion_media_id: Optional[str] = None,
+    completion_media_type: Optional[str] = None,
+    already_completed_message: Optional[str] = None
 ) -> dict:
     """
     Update bot configuration for specific admin user.
@@ -253,6 +289,11 @@ async def update_bot_config(
         admin_user_id: Admin user ID
         name: New bot name (optional)
         bot_token: New bot token (optional, will be encrypted)
+        welcome_message: New welcome message (optional)
+        completion_message: New completion message (optional)
+        completion_media_id: New completion media ID (optional)
+        completion_media_type: New completion media type (optional)
+        already_completed_message: New already completed message (optional)
 
     Returns:
         Updated bot configuration
@@ -280,6 +321,31 @@ async def update_bot_config(
         encrypted_token = cipher.encrypt(bot_token.encode()).decode()
         updates.append(f"bot_token_encrypted = ${param_idx}")
         values.append(encrypted_token)
+        param_idx += 1
+
+    if welcome_message is not None:
+        updates.append(f"welcome_message = ${param_idx}")
+        values.append(welcome_message)
+        param_idx += 1
+
+    if completion_message is not None:
+        updates.append(f"completion_message = ${param_idx}")
+        values.append(completion_message)
+        param_idx += 1
+
+    if completion_media_id is not None:
+        updates.append(f"completion_media_id = ${param_idx}")
+        values.append(completion_media_id)
+        param_idx += 1
+
+    if completion_media_type is not None:
+        updates.append(f"completion_media_type = ${param_idx}")
+        values.append(completion_media_type)
+        param_idx += 1
+
+    if already_completed_message is not None:
+        updates.append(f"already_completed_message = ${param_idx}")
+        values.append(already_completed_message)
         param_idx += 1
 
     if not updates:
@@ -354,8 +420,6 @@ async def _load_questions_config(bot_id: str) -> List[dict]:
 
         questions = []
         for q_row in questions_rows:
-            question = dict(q_row)
-
             # Get options for this question
             options_rows = await conn.fetch(
                 """
@@ -364,83 +428,41 @@ async def _load_questions_config(bot_id: str) -> List[dict]:
                 WHERE question_id = $1
                 ORDER BY option_order ASC
                 """,
-                question["id"]
+                q_row["id"]
             )
 
-            question["options"] = [dict(opt) for opt in options_rows]
-            questions.append(question)
+            # Transform to Worker-compatible format
+            questions.append({
+                "id": q_row["id"],
+                "question_text": q_row["question_text"],
+                "order": q_row["question_order"],  # Rename to 'order'
+                "options": [
+                    {
+                        "id": opt["option_text"],  # Use text as id
+                        "text": opt["option_text"],  # Rename to 'text'
+                        "order": opt["option_order"]  # Rename to 'order'
+                    }
+                    for opt in options_rows
+                ]
+            })
 
         return questions
 
 
-def _get_docker_network_name() -> str:
-    """
-    Get Docker network name from current container or environment.
-    
-    Returns:
-        Network name (with project prefix if in docker-compose)
-    """
-    if docker_client is None:
-        return "launches-network"
-    
-    # Try to get network from current container (launches-ui)
-    # Method 1: Try by known container names
-    container_names_to_try = ["launches-ui", "launches_ui-launches-ui"]
-    
-    # Also try by HOSTNAME (container ID)
-    hostname = os.getenv("HOSTNAME", "")
-    if hostname:
-        container_names_to_try.insert(0, hostname)
-    
-    for container_name in container_names_to_try:
-        try:
-            current_container = docker_client.containers.get(container_name)
-            networks = current_container.attrs.get("NetworkSettings", {}).get("Networks", {})
-            if networks:
-                # Get first network name (usually the main one)
-                network_name = list(networks.keys())[0]
-                logger.info(f"Using network from container '{container_name}': {network_name}")
-                return network_name
-        except docker.errors.NotFound:
-            continue
-        except Exception as e:
-            logger.debug(f"Could not get network from container '{container_name}': {e}")
-            continue
-    
-    # Method 2: Try to find network by pattern
-    try:
-        networks = docker_client.networks.list()
-        for network in networks:
-            # Look for network containing "launches" and "network"
-            if "launches" in network.name.lower() and "network" in network.name.lower():
-                logger.info(f"Found network by pattern: {network.name}")
-                return network.name
-    except Exception as e:
-        logger.warning(f"Could not find network by pattern: {e}")
-    
-    # Last fallback: use default name
-    default_network = "launches-network"
-    logger.warning(f"Using default network name: {default_network}")
-    return default_network
-
-
 async def start_bot_container(admin_user_id: str) -> dict:
     """
-    Start bot in separate Docker container for specific admin user.
+    Start bot via Telegram Worker API.
 
     Args:
         admin_user_id: Admin user ID
 
     Returns:
-        Status dict with container_id and started_at
+        Status dict with started_at
 
     Raises:
-        ValueError: If bot not configured, already running, not owned by admin, or Docker unavailable
-        Exception: If container fails to start
+        ValueError: If bot not configured, already running, or not owned by admin
+        Exception: If Worker API fails
     """
-    if docker_client is None:
-        raise ValueError("Docker client not available")
-
     bot = await get_bot_config(admin_user_id, decrypt_token=True)
     if not bot:
         raise ValueError("No bot configured or you don't have permission to access it")
@@ -448,68 +470,79 @@ async def start_bot_container(admin_user_id: str) -> dict:
     if bot["status"] == "running":
         raise ValueError("Bot is already running")
 
-    # Container name for this bot
-    container_name = f"telegram-bot-{bot['id']}"
-
-    # Clean up any existing containers with this name or ID
-    # Method 1: Remove by container_id from DB
-    if bot["container_id"]:
-        try:
-            container = docker_client.containers.get(bot["container_id"])
-            logger.info(f"Stopping existing container by ID: {bot['container_id']}")
-            if container.status == "running":
-                container.stop(timeout=10)
-            container.remove()
-        except docker.errors.NotFound:
-            pass
-        except Exception as e:
-            logger.warning(f"Error cleaning up container by ID: {e}")
-
-    # Method 2: Remove by container name (in case name exists but ID doesn't match)
-    try:
-        existing_container = docker_client.containers.get(container_name)
-        logger.info(f"Found existing container with name '{container_name}', removing it")
-        if existing_container.status == "running":
-            existing_container.stop(timeout=10)
-        existing_container.remove()
-    except docker.errors.NotFound:
-        pass
-    except Exception as e:
-        logger.warning(f"Error cleaning up container by name: {e}")
-
     # Load questions config
     questions_config = await _load_questions_config(bot["id"])
 
     if not questions_config:
         raise ValueError("Cannot start bot without questions. Add questions first.")
 
-    # Get network name dynamically
-    network_name = _get_docker_network_name()
-    logger.info(f"Starting bot container '{container_name}' in network: {network_name}")
+    # Load completion media file (if exists)
+    completion_media_data = None
+    if bot.get("completion_media_id") and bot.get("completion_media_type"):
+        try:
+            import base64
+            from backend.app.services.material_service import get_material, get_material_file_path
 
-    # Start new container
+            # Get material from DB
+            material = await get_material(bot["completion_media_id"], admin_user_id)
+
+            # Check if material exists
+            if not material:
+                logger.warning(
+                    f"Completion media {bot['completion_media_id']} not found in DB for bot {bot['id']}"
+                )
+            else:
+                # Read file from disk
+                file_path = get_material_file_path(
+                    bot["completion_media_id"],
+                    material["filename"],
+                    admin_user_id
+                )
+
+                logger.info(f"Looking for completion media file at: {file_path}")
+
+                if not file_path.exists():
+                    logger.error(f"Completion media file NOT FOUND at: {file_path}")
+                else:
+                    with open(file_path, "rb") as f:
+                        file_bytes = f.read()
+
+                    # Encode in base64 for JSON transfer
+                    completion_media_data = {
+                        "filename": material["filename"],
+                        "content_base64": base64.b64encode(file_bytes).decode(),
+                        "mime_type": material.get("mime_type", "application/octet-stream"),
+                        "media_type": bot["completion_media_type"]  # 'photo', 'video', 'document'
+                    }
+
+                    logger.info(
+                        f"Loaded completion media for bot {bot['id']}: {material['filename']} "
+                        f"({len(file_bytes)} bytes)"
+                    )
+
+        except Exception as e:
+            logger.error(f"Failed to load completion media: {e}", exc_info=True)
+            completion_media_data = None
+
+    logger.info(f"Starting bot {bot['id']} via Worker API")
+
+    # Call Worker API to add/start bot
     try:
-        container = docker_client.containers.run(
-            image="telegram-bot:latest",
-            name=container_name,
-            detach=True,
-            network=network_name,  # Use dynamically detected network
-            environment={
-                "BOT_TOKEN": bot["bot_token"],
-                "BOT_ID": bot["id"],
-                "POSTGRES_HOST": os.getenv("POSTGRES_HOST", "postgres"),
-                "POSTGRES_PORT": os.getenv("POSTGRES_PORT", "5432"),
-                "POSTGRES_USER": os.getenv("POSTGRES_USER"),
-                "POSTGRES_PASSWORD": os.getenv("POSTGRES_PASSWORD"),
-                "POSTGRES_DB": os.getenv("POSTGRES_DB"),
-                "QUESTIONS_CONFIG": json.dumps(questions_config, ensure_ascii=False)
-            },
-            restart_policy={"Name": "unless-stopped"},
-            labels={
-                "launches.bot.id": bot["id"],
-                "launches.component": "telegram-bot"
-            }
-        )
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            response = await client.post(
+                f"{WORKER_URL}/worker/bots/{bot['id']}",
+                json={
+                    "bot_id": bot["id"],
+                    "token": bot["bot_token"],
+                    "questions": questions_config,
+                    "admin_user_id": admin_user_id,
+                    "welcome_message": bot.get("welcome_message", "Добро пожаловать! 👋"),
+                    "completion_message": bot.get("completion_message", "Спасибо за участие в опросе! ✅\n\nВаши ответы сохранены."),
+                    "completion_media": completion_media_data,
+                    "already_completed_message": bot.get("already_completed_message", "Вы уже прошли опрос. Спасибо за участие! ✅")
+                },
+            )
+            response.raise_for_status()
 
         # Update status in DB
         now = datetime.utcnow()
@@ -518,23 +551,35 @@ async def start_bot_container(admin_user_id: str) -> dict:
             await conn.execute(
                 """
                 UPDATE telegram_bots
-                SET status = $1, container_id = $2, started_at = $3,
-                    updated_at = $4, error_message = NULL
-                WHERE id = $5
+                SET status = $1, started_at = $2, updated_at = $3, error_message = NULL
+                WHERE id = $4
                 """,
-                "running", container.id, now, now, bot["id"]
+                "running", now, now, bot["id"]
             )
 
-        logger.info(f"Bot container started: {container.id}")
+        logger.info(f"Bot started successfully: {bot['id']}")
 
         return {
             "status": "running",
-            "container_id": container.id,
             "started_at": now.isoformat()
         }
 
-    except docker.errors.ImageNotFound:
-        error_msg = "Docker image 'telegram-bot:latest' not found. Build it first with: cd telegram_bot && docker build -t telegram-bot:latest ."
+    except httpx.HTTPStatusError as e:
+        error_msg = f"Worker API error: {e.response.status_code} - {e.response.text}"
+        logger.error(error_msg)
+
+        # Update error in DB
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            await conn.execute(
+                "UPDATE telegram_bots SET status = $1, error_message = $2, updated_at = $3 WHERE id = $4",
+                "error", error_msg, datetime.utcnow(), bot["id"]
+            )
+
+        raise ValueError(error_msg)
+
+    except httpx.RequestError as e:
+        error_msg = f"Failed to connect to Worker: {str(e)}"
         logger.error(error_msg)
 
         # Update error in DB
@@ -548,7 +593,7 @@ async def start_bot_container(admin_user_id: str) -> dict:
         raise ValueError(error_msg)
 
     except Exception as e:
-        error_msg = f"Failed to start bot container: {str(e)}"
+        error_msg = f"Failed to start bot: {str(e)}"
         logger.error(error_msg, exc_info=True)
 
         # Update error in DB
@@ -564,7 +609,7 @@ async def start_bot_container(admin_user_id: str) -> dict:
 
 async def stop_bot_container(admin_user_id: str) -> dict:
     """
-    Stop and remove bot container for specific admin user.
+    Stop bot via Telegram Worker API.
 
     Args:
         admin_user_id: Admin user ID
@@ -573,11 +618,8 @@ async def stop_bot_container(admin_user_id: str) -> dict:
         Status dict with stopped_at
 
     Raises:
-        ValueError: If bot not configured, not running, not owned by admin, or Docker unavailable
+        ValueError: If bot not configured, not running, or not owned by admin
     """
-    if docker_client is None:
-        raise ValueError("Docker client not available")
-
     bot = await get_bot_config(admin_user_id)
     if not bot:
         raise ValueError("No bot configured or you don't have permission to access it")
@@ -585,25 +627,32 @@ async def stop_bot_container(admin_user_id: str) -> dict:
     if bot["status"] != "running":
         raise ValueError("Bot is not running")
 
-    # Stop container
-    try:
-        container = docker_client.containers.get(bot["container_id"])
-        logger.info(f"Stopping container: {bot['container_id']}")
-        container.stop(timeout=10)
-        container.remove()
-    except docker.errors.NotFound:
-        logger.warning(f"Container {bot['container_id']} not found")
-    except Exception as e:
-        logger.error(f"Error stopping container: {e}", exc_info=True)
+    logger.info(f"Stopping bot {bot['id']} via Worker API")
 
-    # Update status
+    # Call Worker API to remove bot
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            response = await client.delete(
+                f"{WORKER_URL}/worker/bots/{bot['id']}"
+            )
+            response.raise_for_status()
+
+    except httpx.HTTPStatusError as e:
+        logger.warning(f"Worker API error when stopping bot: {e.response.status_code}")
+        # Continue to update DB even if Worker API fails
+
+    except httpx.RequestError as e:
+        logger.warning(f"Failed to connect to Worker when stopping: {e}")
+        # Continue to update DB even if Worker is unreachable
+
+    # Update status in DB
     now = datetime.utcnow()
     pool = await get_pool()
     async with pool.acquire() as conn:
         await conn.execute(
             """
             UPDATE telegram_bots
-            SET status = $1, stopped_at = $2, updated_at = $3, container_id = NULL
+            SET status = $1, stopped_at = $2, updated_at = $3
             WHERE id = $4
             """,
             "stopped", now, now, bot["id"]
@@ -625,38 +674,33 @@ async def get_bot_status(admin_user_id: str) -> dict:
         admin_user_id: Admin user ID
 
     Returns:
-        Status dict with bot info and container status
+        Status dict with bot info and Worker status
     """
     bot = await get_bot_config(admin_user_id)
     if not bot:
         return {"status": "not_configured"}
 
+    # Check if bot is active in Worker
+    worker_active = False
+    try:
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            response = await client.get(f"{WORKER_URL}/worker/bots")
+            if response.status_code == 200:
+                worker_data = response.json()
+                worker_bots = worker_data.get("bots", [])
+                worker_active = any(b["bot_id"] == bot["id"] for b in worker_bots)
+    except Exception as e:
+        logger.warning(f"Failed to check Worker status: {e}")
+
     result = {
         "id": bot["id"],
         "name": bot["name"],
         "status": bot["status"],
+        "worker_active": worker_active,
         "created_at": bot["created_at"].isoformat() if bot["created_at"] else None,
         "started_at": bot["started_at"].isoformat() if bot["started_at"] else None,
         "stopped_at": bot["stopped_at"].isoformat() if bot["stopped_at"] else None,
         "error_message": bot["error_message"]
     }
-
-    # Check actual container status if running
-    if bot["status"] == "running" and bot["container_id"] and docker_client:
-        try:
-            container = docker_client.containers.get(bot["container_id"])
-            result["container_status"] = container.status
-            result["container_running"] = container.status == "running"
-        except docker.errors.NotFound:
-            result["container_status"] = "not_found"
-            result["container_running"] = False
-
-            # Update status in DB
-            pool = await get_pool()
-            async with pool.acquire() as conn:
-                await conn.execute(
-                    "UPDATE telegram_bots SET status = $1, error_message = $2, updated_at = $3 WHERE id = $4",
-                    "error", "Container not found", datetime.utcnow(), bot["id"]
-                )
 
     return result
