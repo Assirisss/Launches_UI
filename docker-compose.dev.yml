@@ -69,6 +69,7 @@ services:
       - ./backend:/app/backend
       - ./telegram_sessions:/app/telegram_sessions
       - ./materials:/app/materials
+      - ./media:/app/media
       # Docker socket для управления контейнерами telegram ботов
       - /var/run/docker.sock:/var/run/docker.sock
     # Запускаем от root для доступа к Docker socket

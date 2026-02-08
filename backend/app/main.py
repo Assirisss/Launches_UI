@@ -1,4 +1,5 @@
 """Main FastAPI application."""
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -23,6 +24,8 @@ from backend.app.routers.folders import router as folders_router
 from backend.app.routers.telegram_bot import router as telegram_bot_router
 from backend.app.routers.extract import router as extract_router
 from backend.app.routers.auto_search import router as auto_search_router
+from backend.app.routers.trends import router as trends_router
+from backend.app.routers.presentations import router as presentations_router
 
 # Try to import grammar router
 try:
@@ -45,6 +48,8 @@ from backend.app.services.rate_limit_service import init_login_attempts_table
 from backend.app.services.email_verification_service import init_email_verification_table
 from backend.app.services.password_reset_service import init_password_reset_table
 from backend.app.services.auto_search_service import init_auto_search_table
+from backend.app.services.trends_service import init_trends_tables
+from backend.app.services.presentation_service import init_presentations_table
 from backend.app.services.qdrant_service import QdrantService
 
 
@@ -77,6 +82,10 @@ async def lifespan(app: FastAPI):
     await init_telegram_bot_tables()
     # Initialize auto-search channels table
     await init_auto_search_table()
+    # Initialize trends tables
+    await init_trends_tables()
+    # Initialize presentations tables
+    await init_presentations_table()
     # Initialize Qdrant collections (books_posts, books_objections, books_offers, transcriptions)
     try:
         qdrant_service = QdrantService()
@@ -85,6 +94,13 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.error(f"Failed to initialize Qdrant collections: {e}", exc_info=True)
         # Don't fail startup if Qdrant is unavailable, but log the error
+    # Start trends background monitor
+    try:
+        from backend.app.services.trends_monitor import trends_monitor_background
+        asyncio.create_task(trends_monitor_background())
+        logger.info("Trends monitor background task started")
+    except Exception as e:
+        logger.error(f"Failed to start trends monitor: {e}")
     yield
     # Shutdown
     print("Shutting down Launches UI API...")
@@ -111,6 +127,11 @@ if static_dir.exists():
     logger.info(f"Mounted /static from {static_dir}")
 else:
     logger.warning(f"Static directory not found: {static_dir}")
+
+# Mount presentations uploads directory
+presentations_uploads_dir = Path("presentations_uploads")
+presentations_uploads_dir.mkdir(parents=True, exist_ok=True)
+app.mount("/presentations_uploads", StaticFiles(directory=str(presentations_uploads_dir)), name="presentations_uploads")
 
 # Configure CORS
 app.add_middleware(
@@ -178,6 +199,10 @@ app.include_router(folders_router, prefix=settings.api_v1_prefix)
 app.include_router(telegram_bot_router, prefix=settings.api_v1_prefix)
 # Auto-search router - for scanning Telegram channels (admin only)
 app.include_router(auto_search_router, prefix=settings.api_v1_prefix)
+# Trends router - for monitoring Telegram channel posts (admin only)
+app.include_router(trends_router, prefix=settings.api_v1_prefix)
+# Presentations router - slide builder
+app.include_router(presentations_router, prefix=settings.api_v1_prefix)
 
 
 # Favicon handler - return 204 (No Content) to prevent 404 errors

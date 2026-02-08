@@ -16,6 +16,7 @@ import Materials from './components/Materials'
 import AdminPanel from './components/AdminPanel'
 import TelegramBot from './components/TelegramBot'
 import AutoSearch from './components/AutoSearch'
+import TrendSearch from './components/TrendSearch'
 import LoginPage from './components/LoginPage'
 import RegisterPage from './components/RegisterPage'
 import EmailVerificationPage from './components/EmailVerificationPage'
@@ -104,13 +105,22 @@ function Sidebar() {
           </>
         )}
         {(user?.role === 'admin' || user?.role === 'super_admin') && (
-          <Link
-            to="/admin"
-            className={`nav-item ${location.pathname === '/admin' ? 'active' : ''}`}
-          >
-            <span className="nav-icon">👑</span>
-            <span className="nav-text">Admin Panel</span>
-          </Link>
+          <>
+            <Link
+              to="/trends"
+              className={`nav-item ${location.pathname === '/trends' ? 'active' : ''}`}
+            >
+              <span className="nav-icon">📊</span>
+              <span className="nav-text">Поиск трендов</span>
+            </Link>
+            <Link
+              to="/admin"
+              className={`nav-item ${location.pathname === '/admin' ? 'active' : ''}`}
+            >
+              <span className="nav-icon">👑</span>
+              <span className="nav-text">Admin Panel</span>
+            </Link>
+          </>
         )}
       </nav>
 
@@ -172,6 +182,7 @@ function App() {
                     <Route path="/admin" element={<AdminPanel />} />
                     <Route path="/telegram-bot" element={<TelegramBot />} />
                     <Route path="/auto-search" element={<AutoSearch />} />
+                    <Route path="/trends" element={<TrendSearch />} />
                     <Route path="/" element={<ExpertSelection />} />
                     {/* Старые маршруты для обратной совместимости */}
                     <Route path="/lightrag" element={<LightRAGWebUI />} />

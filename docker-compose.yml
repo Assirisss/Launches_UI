@@ -70,6 +70,7 @@ services:
       # Монтируем только необходимые директории с данными
       - ./telegram_sessions:/app/telegram_sessions
       - ./materials:/app/materials
+      - ./media:/app/media
     environment:
       - LIGHTRAG_URL=http://lightrag:9621
       - QDRANT_URL=http://qdrant:6333
