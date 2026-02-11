@@ -1,0 +1,830 @@
+/* ============================================
+   Presentation Builder + List Styles
+   ============================================ */
+
+/* --- List View --- */
+
+.pres-list {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.pres-list-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 24px;
+}
+
+.pres-list-header h3 {
+  color: #ffffff;
+  font-size: 22px;
+  font-weight: 600;
+  margin: 0;
+}
+
+.pres-list-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.pres-list-loading {
+  text-align: center;
+  padding: 80px 0;
+  color: #86868b;
+  font-size: 16px;
+}
+
+.pres-list-empty {
+  text-align: center;
+  padding: 80px 20px;
+  color: #86868b;
+}
+
+.pres-list-empty-icon {
+  font-size: 48px;
+  margin-bottom: 16px;
+}
+
+.pres-list-empty p {
+  font-size: 17px;
+  margin-bottom: 24px;
+}
+
+.pres-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 16px;
+}
+
+.pres-card {
+  position: relative;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 16px;
+  overflow: hidden;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.pres-card:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.2);
+  transform: translateY(-2px);
+}
+
+.pres-card-template {
+  border-color: rgba(0, 122, 255, 0.3);
+}
+
+.pres-card-template:hover {
+  border-color: rgba(0, 122, 255, 0.5);
+}
+
+.pres-card-thumb {
+  width: 100%;
+  aspect-ratio: 16/9;
+  background: #1a1a1a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.pres-card-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.pres-card-thumb-placeholder {
+  font-size: 36px;
+  opacity: 0.4;
+}
+
+.pres-card-info {
+  padding: 12px;
+}
+
+.pres-card-title {
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pres-card-date {
+  color: #86868b;
+  font-size: 12px;
+  margin-top: 4px;
+}
+
+.pres-card-delete {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(8px);
+  border: none;
+  color: #ffffff;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  cursor: pointer;
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transform: scale(0.85);
+  pointer-events: none;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  z-index: 2;
+}
+
+.pres-card:hover .pres-card-delete {
+  opacity: 1;
+  transform: scale(1);
+  pointer-events: auto;
+}
+
+.pres-card-delete:hover {
+  background: rgba(255, 59, 48, 0.8);
+}
+
+.pres-card-delete:active {
+  transform: scale(0.9);
+}
+
+.pres-templates-section {
+  margin-bottom: 32px;
+}
+
+.pres-templates-section h4 {
+  color: #86868b;
+  font-size: 14px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 12px;
+}
+
+/* --- Buttons --- */
+
+.pres-btn {
+  padding: 8px 18px;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  white-space: nowrap;
+}
+
+.pres-btn:active {
+  transform: scale(0.98);
+}
+
+.pres-btn-primary {
+  background: #007aff;
+  color: #ffffff;
+}
+
+.pres-btn-primary:hover {
+  background: #0071e3;
+}
+
+.pres-btn-primary:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.pres-btn-primary:disabled:active {
+  transform: none;
+}
+
+.pres-btn-secondary {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(10px);
+}
+
+.pres-btn-secondary:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+/* --- Builder View --- */
+
+.pres-builder {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 80px);
+  width: 100%;
+  overflow: hidden;
+}
+
+.pres-builder-loading {
+  text-align: center;
+  padding: 80px 0;
+  color: #86868b;
+  font-size: 16px;
+}
+
+/* --- Toolbar --- */
+
+.pres-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 16px;
+  background: rgba(28, 28, 30, 0.85);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(20px) saturate(180%);
+  gap: 12px;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.pres-toolbar-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.pres-toolbar-back {
+  background: none;
+  border: none;
+  color: #86868b;
+  font-size: 20px;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 8px;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.pres-toolbar-back:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.pres-toolbar-back:active {
+  transform: scale(0.95);
+}
+
+.pres-title-input {
+  background: transparent;
+  border: 1px solid transparent;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 500;
+  padding: 6px 10px;
+  border-radius: 8px;
+  width: 200px;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.pres-title-input:focus {
+  outline: none;
+  border-color: #007aff;
+  box-shadow: 0 0 0 4px rgba(0, 122, 255, 0.15);
+}
+
+.pres-toolbar-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(118, 118, 128, 0.24);
+  padding: 3px;
+  border-radius: 12px;
+  flex-wrap: wrap;
+}
+
+.pres-tool-btn {
+  background: none;
+  border: none;
+  color: #ffffff;
+  font-size: 16px;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.pres-tool-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.pres-tool-btn:active {
+  transform: scale(0.95);
+}
+
+.pres-tool-btn.active {
+  background: #007aff;
+  box-shadow: 0 2px 8px rgba(0, 122, 255, 0.3);
+}
+
+.pres-tool-btn-ai {
+  background: rgba(0, 122, 255, 0.15);
+  color: #007aff;
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.pres-tool-btn-ai:hover {
+  background: rgba(0, 122, 255, 0.25);
+}
+
+.pres-tool-separator {
+  width: 1px;
+  height: 20px;
+  background: rgba(255, 255, 255, 0.12);
+  margin: 0 2px;
+}
+
+.pres-color-label {
+  position: relative;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  transition: background 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.pres-color-label:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.pres-color-label input[type="color"] {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.pres-color-swatch {
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+}
+
+.pres-color-swatch-stroke {
+  background: transparent;
+  border-width: 3px;
+}
+
+.pres-color-swatch-bg {
+  border-style: dashed;
+}
+
+.pres-font-size-select {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  padding: 4px 8px;
+  border-radius: 8px;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.pres-font-size-select:focus {
+  outline: none;
+  border-color: #007aff;
+  box-shadow: 0 0 0 4px rgba(0, 122, 255, 0.15);
+}
+
+.pres-font-size-select option {
+  background: #2a2a2a;
+  color: #ffffff;
+}
+
+.pres-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.pres-save-status {
+  color: #32d74b;
+  font-size: 12px;
+  transition: color 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.pres-save-status.saving {
+  color: #ff9f0a;
+}
+
+/* --- Main area --- */
+
+.pres-main {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+}
+
+/* --- Slide panel --- */
+
+.pres-slide-panel {
+  width: 160px;
+  min-width: 160px;
+  background: rgba(28, 28, 30, 0.6);
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(20px);
+  overflow-y: auto;
+  padding: 12px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pres-slide-thumb {
+  position: relative;
+  cursor: pointer;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  padding: 4px;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.pres-slide-thumb:hover {
+  border-color: rgba(255, 255, 255, 0.2);
+  transform: translateY(-1px);
+}
+
+.pres-slide-thumb.active {
+  border-color: #007aff;
+  background: rgba(0, 122, 255, 0.1);
+}
+
+.pres-slide-thumb-number {
+  font-size: 10px;
+  color: #86868b;
+  margin-bottom: 4px;
+  text-align: center;
+}
+
+.pres-slide-thumb-preview {
+  width: 100%;
+  aspect-ratio: 16/9;
+  background: #ffffff;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.pres-slide-thumb-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.pres-slide-thumb-empty {
+  width: 100%;
+  height: 100%;
+  background: #f0f0f0;
+}
+
+.pres-slide-thumb-actions {
+  display: none;
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  gap: 2px;
+}
+
+.pres-slide-thumb:hover .pres-slide-thumb-actions {
+  display: flex;
+}
+
+.pres-slide-thumb-actions button {
+  background: rgba(0, 0, 0, 0.6);
+  border: none;
+  color: #ffffff;
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.pres-slide-thumb-actions button:hover {
+  background: rgba(0, 0, 0, 0.8);
+}
+
+.pres-slide-thumb-actions button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.pres-slide-add-row {
+  display: flex;
+  gap: 6px;
+  padding-top: 4px;
+}
+
+.pres-slide-add-btn {
+  flex: 1;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px dashed rgba(255, 255, 255, 0.2);
+  color: #86868b;
+  padding: 10px 0;
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 18px;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.pres-slide-add-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  border-color: rgba(0, 122, 255, 0.4);
+}
+
+.pres-slide-add-btn:active {
+  transform: scale(0.98);
+}
+
+/* --- Canvas wrapper --- */
+
+.pres-builder-canvas-wrapper {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #0a0a0a;
+  overflow: auto;
+  padding: 24px;
+  min-width: 0;
+  min-height: 400px;
+}
+
+.pres-builder-canvas-wrapper canvas {
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4), 0 2px 8px rgba(0, 0, 0, 0.2);
+  border-radius: 4px;
+}
+
+/* --- AI Modal --- */
+
+.pres-modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  backdrop-filter: blur(8px);
+}
+
+.pres-modal {
+  background: rgba(28, 28, 30, 0.95);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+  padding: 28px;
+  width: 100%;
+  max-width: 480px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(40px);
+}
+
+.pres-modal h3 {
+  color: #ffffff;
+  font-size: 18px;
+  font-weight: 600;
+  margin: 0 0 20px;
+}
+
+.pres-modal-field {
+  margin-bottom: 16px;
+}
+
+.pres-modal-field label {
+  display: block;
+  color: #86868b;
+  font-size: 13px;
+  font-weight: 500;
+  margin-bottom: 6px;
+}
+
+.pres-modal-field input,
+.pres-modal-field textarea {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-family: inherit;
+  resize: vertical;
+  box-sizing: border-box;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.pres-modal-field input:focus,
+.pres-modal-field textarea:focus {
+  outline: none;
+  border-color: #007aff;
+  box-shadow: 0 0 0 4px rgba(0, 122, 255, 0.15);
+}
+
+.pres-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+/* --- Shared Presentations --- */
+
+.pres-shared-section {
+  margin-bottom: 32px;
+}
+
+.pres-shared-section h4 {
+  color: #86868b;
+  font-size: 14px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 12px;
+}
+
+/* Shared card — subtle blue glow */
+.pres-card-shared {
+  border-color: rgba(0, 122, 255, 0.3);
+  box-shadow: 0 0 0 1px rgba(0, 122, 255, 0.08);
+}
+
+.pres-card-shared:hover {
+  border-color: rgba(0, 122, 255, 0.5);
+  box-shadow: 0 0 0 1px rgba(0, 122, 255, 0.15), 0 4px 16px rgba(0, 122, 255, 0.08);
+}
+
+/* Badge — frosted pill with backdrop-filter */
+.pres-shared-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  background: rgba(0, 122, 255, 0.85);
+  backdrop-filter: blur(12px);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 12px;
+  letter-spacing: 0.3px;
+  line-height: 1.4;
+  z-index: 2;
+}
+
+/* Share toggle — opacity transition, not display toggle */
+.pres-card-share {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(8px);
+  border: none;
+  color: #ffffff;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  cursor: pointer;
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transform: scale(0.85);
+  pointer-events: none;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  z-index: 2;
+}
+
+.pres-card:hover .pres-card-share {
+  opacity: 1;
+  transform: scale(1);
+  pointer-events: auto;
+}
+
+.pres-card-share.active {
+  opacity: 1;
+  transform: scale(1);
+  pointer-events: auto;
+  background: rgba(0, 122, 255, 0.7);
+}
+
+.pres-card-share:hover {
+  background: rgba(0, 122, 255, 0.8);
+}
+
+.pres-card-share:active {
+  transform: scale(0.9);
+}
+
+.pres-card-share:disabled {
+  opacity: 0.4;
+  cursor: default;
+  transform: scale(1);
+}
+
+/* --- Read-only toolbar --- */
+
+.pres-toolbar-readonly {
+  /* inherits from .pres-toolbar */
+}
+
+.pres-toolbar-readonly-info {
+  background: transparent;
+  padding: 0;
+}
+
+/* Readonly badge — frosted orange pill */
+.pres-readonly-badge {
+  background: rgba(255, 159, 10, 0.18);
+  backdrop-filter: blur(8px);
+  color: #ff9f0a;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 5px 14px;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 159, 10, 0.25);
+  letter-spacing: 0.2px;
+}
+
+/* Title readonly — lighter weight, subtle */
+.pres-title-readonly {
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 15px;
+  font-weight: 500;
+  padding: 6px 10px;
+  max-width: 300px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* --- Share button in toolbar --- */
+
+.pres-btn-shared {
+  background: rgba(0, 122, 255, 0.15);
+  color: #4da3ff;
+  border: 1px solid rgba(0, 122, 255, 0.25);
+  backdrop-filter: blur(8px);
+}
+
+.pres-btn-shared:hover {
+  background: rgba(0, 122, 255, 0.22);
+}
+
+.pres-btn-shared:active {
+  transform: scale(0.97);
+}
+
+/* --- Responsive --- */
+
+@media (max-width: 768px) {
+  .pres-toolbar {
+    padding: 8px 10px;
+    gap: 8px;
+  }
+
+  .pres-toolbar-tools {
+    order: 3;
+    width: 100%;
+    justify-content: center;
+  }
+
+  .pres-title-input {
+    width: 140px;
+  }
+
+  .pres-slide-panel {
+    width: 100px;
+    min-width: 100px;
+    padding: 8px 4px;
+  }
+}
