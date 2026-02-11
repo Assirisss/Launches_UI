@@ -71,6 +71,17 @@
   line-height: 1.5;
 }
 
+.tools-container-builder {
+  max-width: 100%;
+  padding: 0;
+  margin: 0;
+  min-height: auto;
+}
+
+.tools-container-builder .tools-content {
+  margin-top: 0;
+}
+
 @media (max-width: 768px) {
   .tools-container {
     padding: 20px 16px;
