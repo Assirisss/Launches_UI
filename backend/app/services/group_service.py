@@ -44,12 +44,6 @@ async def init_groups_table():
             await conn.execute("""
                 ALTER TABLE materials ADD COLUMN IF NOT EXISTS group_id VARCHAR(255)
             """)
-            await conn.execute("""
-                ALTER TABLE presentations ADD COLUMN IF NOT EXISTS group_id VARCHAR(255)
-            """)
-            await conn.execute("""
-                ALTER TABLE presentation_templates ADD COLUMN IF NOT EXISTS group_id VARCHAR(255)
-            """)
 
             # Create indexes
             await conn.execute("""
@@ -66,9 +60,6 @@ async def init_groups_table():
             """)
             await conn.execute("""
                 CREATE INDEX IF NOT EXISTS idx_materials_group_id ON materials(group_id)
-            """)
-            await conn.execute("""
-                CREATE INDEX IF NOT EXISTS idx_presentations_group_id ON presentations(group_id)
             """)
 
             # Add unique constraint for system_prompts: (block_name, group_id) combo
