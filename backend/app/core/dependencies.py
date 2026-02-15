@@ -143,10 +143,14 @@ def make_quota_dependency(usage_type: str, endpoint_name: str):
     Returns the current_user dict (same as get_current_user).
     """
     async def _check_quota(current_user: dict = Depends(get_current_user)) -> dict:
+        from backend.app.services.usage_service import check_quota, record_usage
+
+        # Always record usage for all users (including super_admin)
+        await record_usage(current_user["id"], usage_type, endpoint_name)
+
+        # Super admins bypass limits
         if current_user.get("role") == "super_admin":
             return current_user
-
-        from backend.app.services.usage_service import check_quota, record_usage
 
         quota = await check_quota(current_user["id"], usage_type)
         if not quota["allowed"]:
@@ -157,7 +161,6 @@ def make_quota_dependency(usage_type: str, endpoint_name: str):
                 detail += f" Месячный лимит: {quota['monthly_limit']}."
             raise HTTPException(status_code=429, detail=detail)
 
-        await record_usage(current_user["id"], usage_type, endpoint_name)
         return current_user
 
     return _check_quota
