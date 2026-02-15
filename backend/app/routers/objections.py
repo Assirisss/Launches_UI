@@ -12,7 +12,7 @@ from pypdf import PdfReader
 from pydantic import BaseModel
 import httpx
 
-from backend.app.core.dependencies import get_current_user
+from backend.app.core.dependencies import get_current_user, make_quota_dependency
 
 router = APIRouter(prefix="/objections", tags=["Objections"])
 
@@ -224,7 +224,7 @@ async def delete_objection_book(
 
 
 @router.post("/process")
-async def process_objection(request: ObjectionRequest, current_user: dict = Depends(get_current_user)):
+async def process_objection(request: ObjectionRequest, current_user: dict = Depends(make_quota_dependency("llm", "objections/process"))):
     """
     Process an objection using RAG (Retrieval Augmented Generation).
 

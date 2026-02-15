@@ -12,7 +12,7 @@ from fastapi import APIRouter, UploadFile, File, HTTPException, Depends
 from pydantic import BaseModel, Field
 
 from backend.app.services import QdrantService
-from backend.app.core.dependencies import get_current_user
+from backend.app.core.dependencies import get_current_user, make_quota_dependency
 
 router = APIRouter(tags=["Data"])
 
@@ -209,7 +209,7 @@ async def split_audio_file(file: UploadFile = File(...), chunk_duration: int = N
 
 
 @router.post("/transcribe")
-async def transcribe_audio(file: UploadFile = File(...), current_user: dict = Depends(get_current_user)):
+async def transcribe_audio(file: UploadFile = File(...), current_user: dict = Depends(make_quota_dependency("transcription", "transcribe"))):
     """
     Transcribe audio file using Whisper API via Polza.AI
     
@@ -470,7 +470,7 @@ async def transcribe_audio(file: UploadFile = File(...), current_user: dict = De
 
 
 @router.post("/transcribe/video")
-async def transcribe_video(file: UploadFile = File(...), current_user: dict = Depends(get_current_user)):
+async def transcribe_video(file: UploadFile = File(...), current_user: dict = Depends(make_quota_dependency("transcription", "transcribe/video"))):
     """
     Transcribe video file by extracting audio and using Whisper API via Polza.AI
 

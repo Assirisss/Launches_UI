@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { getSetting, saveSetting } from '../api/settings';
 import { authAPI } from '../api/auth';
 import groupsAPI from '../api/groups';
+import usageAPI from '../api/usage';
 import TelegramAuth from './TelegramAuth';
 import './Settings.css';
 
@@ -25,9 +26,55 @@ function Settings() {
   const [leavingGroup, setLeavingGroup] = useState(false);
   const [groupLoading, setGroupLoading] = useState(true);
 
+  // Usage stats
+  const [usageStats, setUsageStats] = useState(null);
+  const [usageLoading, setUsageLoading] = useState(true);
+
   useEffect(() => {
     loadGroupInfo();
+    loadUsageStats();
   }, []);
+
+  const loadUsageStats = async () => {
+    try {
+      setUsageLoading(true);
+      const data = await usageAPI.getMyUsage();
+      setUsageStats(data);
+    } catch (e) {
+      // Not critical
+    } finally {
+      setUsageLoading(false);
+    }
+  };
+
+  const getProgressColor = (used, limit) => {
+    if (!limit) return 'rgba(255, 255, 255, 0.3)';
+    const ratio = used / limit;
+    if (ratio >= 0.8) return 'rgba(255, 59, 48, 0.9)';
+    if (ratio >= 0.5) return 'rgba(255, 204, 0, 0.9)';
+    return 'rgba(52, 199, 89, 0.9)';
+  };
+
+  const renderUsageBar = (used, limit, label) => {
+    const ratio = limit ? Math.min(used / limit, 1) : 0;
+    const color = getProgressColor(used, limit);
+    return (
+      <div className="settings-usage-row">
+        <div className="settings-usage-label">{label}</div>
+        <div className="settings-usage-bar-container">
+          <div className="settings-usage-bar-bg">
+            <div
+              className="settings-usage-bar-fill"
+              style={{ width: `${ratio * 100}%`, background: color }}
+            />
+          </div>
+          <span className="settings-usage-count">
+            {used}{limit != null ? ` / ${limit}` : ''}
+          </span>
+        </div>
+      </div>
+    );
+  };
 
   const loadGroupInfo = async () => {
     try {
@@ -143,6 +190,29 @@ function Settings() {
             {success}
           </div>
         )}
+
+        {/* Использование API */}
+        <div className="settings-card">
+          <h2>Использование API</h2>
+          {usageLoading ? (
+            <p className="settings-field-description">Загрузка...</p>
+          ) : usageStats ? (
+            <div className="settings-usage-stats">
+              <div className="settings-usage-group">
+                <h3 className="settings-usage-group-title">AI запросы</h3>
+                {renderUsageBar(usageStats.llm?.daily_used || 0, usageStats.llm?.daily_limit, 'Сегодня')}
+                {usageStats.llm?.monthly_limit != null && renderUsageBar(usageStats.llm?.monthly_used || 0, usageStats.llm?.monthly_limit, 'В месяце')}
+              </div>
+              <div className="settings-usage-group">
+                <h3 className="settings-usage-group-title">Транскрибация</h3>
+                {renderUsageBar(usageStats.transcription?.daily_used || 0, usageStats.transcription?.daily_limit, 'Сегодня')}
+                {usageStats.transcription?.monthly_limit != null && renderUsageBar(usageStats.transcription?.monthly_used || 0, usageStats.transcription?.monthly_limit, 'В месяце')}
+              </div>
+            </div>
+          ) : (
+            <p className="settings-field-description">Не удалось загрузить статистику</p>
+          )}
+        </div>
 
         {/* Библиотека */}
         <div className="settings-card">

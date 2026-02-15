@@ -1,4 +1,4 @@
-"""FastAPI dependencies for authentication."""
+"""FastAPI dependencies for authentication and usage quotas."""
 from typing import Optional
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
@@ -133,3 +133,31 @@ async def get_current_user_optional(
         pass
 
     return None
+
+
+def make_quota_dependency(usage_type: str, endpoint_name: str):
+    """
+    Create a dependency that checks usage quota before allowing the request.
+
+    Super admins bypass all limits. Usage is recorded before the actual LLM call.
+    Returns the current_user dict (same as get_current_user).
+    """
+    async def _check_quota(current_user: dict = Depends(get_current_user)) -> dict:
+        if current_user.get("role") == "super_admin":
+            return current_user
+
+        from backend.app.services.usage_service import check_quota, record_usage
+
+        quota = await check_quota(current_user["id"], usage_type)
+        if not quota["allowed"]:
+            detail = "Лимит запросов исчерпан."
+            if quota["daily_limit"] is not None and quota["daily_used"] >= quota["daily_limit"]:
+                detail += f" Дневной лимит: {quota['daily_limit']}."
+            if quota["monthly_limit"] is not None and quota["monthly_used"] >= quota["monthly_limit"]:
+                detail += f" Месячный лимит: {quota['monthly_limit']}."
+            raise HTTPException(status_code=429, detail=detail)
+
+        await record_usage(current_user["id"], usage_type, endpoint_name)
+        return current_user
+
+    return _check_quota

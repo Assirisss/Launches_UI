@@ -1,7 +1,7 @@
 """Transcription router with WebSocket support."""
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect, UploadFile, File, HTTPException, Depends
 from backend.app.services.transcription_manager import transcription_manager
-from backend.app.core.dependencies import get_current_user
+from backend.app.core.dependencies import get_current_user, make_quota_dependency
 import logging
 import asyncio
 
@@ -63,7 +63,7 @@ async def websocket_endpoint(websocket: WebSocket, task_id: str):
 @router.post("/start")
 async def start_transcription(
     file: UploadFile = File(...),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(make_quota_dependency("transcription", "transcription/start"))
 ):
     """
     Начать транскрибацию файла (аудио или видео).

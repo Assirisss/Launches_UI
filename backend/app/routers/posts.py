@@ -15,7 +15,7 @@ import httpx
 
 from backend.app.services import LLMService, EmbeddingService, QdrantService
 from backend.app.services.embedding_service import get_user_embedding_api_key
-from backend.app.core.dependencies import get_current_user
+from backend.app.core.dependencies import get_current_user, make_quota_dependency
 
 router = APIRouter(prefix="/posts", tags=["Posts"])
 logger = logging.getLogger(__name__)
@@ -90,7 +90,7 @@ class PostRegenerateRequest(BaseModel):
 # Endpoints
 
 @router.post("/generate", response_model=PostGenerateResponse)
-async def generate_post(request: PostGenerateRequest, current_user: dict = Depends(get_current_user)):
+async def generate_post(request: PostGenerateRequest, current_user: dict = Depends(make_quota_dependency("llm", "posts/generate"))):
     """
     Generate a Telegram post based on topic using LightRAG and LLM
 
@@ -478,7 +478,7 @@ async def generate_post(request: PostGenerateRequest, current_user: dict = Depen
 
 
 @router.post("/regenerate", response_model=PostGenerateResponse)
-async def regenerate_post(request: PostRegenerateRequest, current_user: dict = Depends(get_current_user)):
+async def regenerate_post(request: PostRegenerateRequest, current_user: dict = Depends(make_quota_dependency("llm", "posts/regenerate"))):
     """
     Regenerate a Telegram post based on feedback without using knowledge bases
 

@@ -588,6 +588,67 @@
   border: 1px solid rgba(251, 191, 36, 0.25);
 }
 
+/* Limits Tab */
+.admin-panel-limits-table td {
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-panel-limit-input {
+  width: 70px !important;
+  padding: 6px 8px !important;
+  font-size: 13px !important;
+  border-radius: 6px !important;
+  text-align: center;
+}
+
+.admin-panel-limits-actions {
+  display: flex;
+  gap: 4px;
+  flex-wrap: nowrap;
+}
+
+.admin-panel-limit-btn {
+  padding: 5px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.admin-panel-limit-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.admin-panel-edit-btn {
+  background: rgba(10, 132, 255, 0.12);
+  border-color: rgba(10, 132, 255, 0.25);
+  color: rgba(10, 132, 255, 0.95);
+}
+
+.admin-panel-edit-btn:hover {
+  background: rgba(10, 132, 255, 0.2);
+}
+
+.admin-panel-reset-limit-btn {
+  background: rgba(255, 204, 0, 0.1);
+  border-color: rgba(255, 204, 0, 0.25);
+  color: rgba(255, 204, 0, 0.9);
+  font-size: 14px;
+}
+
+.admin-panel-reset-limit-btn:hover {
+  background: rgba(255, 204, 0, 0.2);
+}
+
+.limit-exceeded {
+  color: rgba(255, 59, 48, 0.95);
+  font-weight: 600;
+}
+
 /* Responsive */
 @media (max-width: 768px) {
   .admin-panel {

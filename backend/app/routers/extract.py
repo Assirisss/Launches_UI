@@ -1,6 +1,6 @@
 """Extract router - структуризация текстовых файлов с WebSocket прогрессом."""
 from fastapi import APIRouter, UploadFile, File, HTTPException, Depends, Form, WebSocket, WebSocketDisconnect
-from backend.app.core.dependencies import get_current_user
+from backend.app.core.dependencies import get_current_user, make_quota_dependency
 from backend.app.services.extract_manager import extract_manager
 from backend.app.services.document_parser import document_parser
 from backend.app.models.extract import (
@@ -128,7 +128,7 @@ async def websocket_endpoint(websocket: WebSocket, task_id: str):
 async def start_extract(
     file: UploadFile = File(...),
     extract_type: ExtractType = Form(...),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(make_quota_dependency("llm", "extract/start"))
 ):
     """
     Начать обработку файла для выжимки.

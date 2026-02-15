@@ -21,7 +21,7 @@ try:
         update_expert_analysis,
         update_expert_offer,
     )
-    from backend.app.core.dependencies import get_current_user
+    from backend.app.core.dependencies import get_current_user, make_quota_dependency
 except ImportError:
     # Fallback for direct file import
     backend_path = Path(__file__).parent.parent.parent
@@ -38,7 +38,7 @@ except ImportError:
         update_expert_analysis,
         update_expert_offer,
     )
-    from app.core.dependencies import get_current_user
+    from app.core.dependencies import get_current_user, make_quota_dependency
 
 router = APIRouter(tags=["Experts"])
 
@@ -379,7 +379,7 @@ async def get_expert_telegram_posts(expert_id: str, current_user: dict = Depends
 
 
 @router.post("/experts/{expert_id}/analyze")
-async def analyze_expert(expert_id: str, current_user: dict = Depends(get_current_user)):
+async def analyze_expert(expert_id: str, current_user: dict = Depends(make_quota_dependency("llm", "experts/analyze"))):
     """
     Analyze expert's posts using DeepSeek API to get general information, training info, offer points, and offer insights.
 
@@ -757,7 +757,7 @@ async def analyze_expert(expert_id: str, current_user: dict = Depends(get_curren
 
 
 @router.post("/experts/{expert_id}/generate-offer")
-async def generate_offer(expert_id: str, request_data: dict, current_user: dict = Depends(get_current_user)):
+async def generate_offer(expert_id: str, request_data: dict, current_user: dict = Depends(make_quota_dependency("llm", "experts/generate-offer"))):
     """
     Generate an offer text for an expert based on a topic.
 

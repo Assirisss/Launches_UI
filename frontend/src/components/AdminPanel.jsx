@@ -9,6 +9,7 @@ import {
   assignProRole
 } from '../api/admin';
 import { authAPI } from '../api/auth';
+import usageAPI from '../api/usage';
 import GroupManagement from './GroupManagement';
 import './AdminPanel.css';
 
@@ -270,6 +271,12 @@ function AdminPanel() {
   const [users, setUsers] = useState([]);
   const [usersLoading, setUsersLoading] = useState(false);
 
+  // Limits state (super admin only)
+  const [limitsUsers, setLimitsUsers] = useState([]);
+  const [limitsLoading, setLimitsLoading] = useState(false);
+  const [editingLimits, setEditingLimits] = useState(null); // { userId, usageType, daily, monthly }
+  const [savingLimits, setSavingLimits] = useState(false);
+
   // Get current user
   const user = authAPI.getUser();
 
@@ -370,6 +377,63 @@ function AdminPanel() {
       setError('Ошибка загрузки списка пользователей');
     } finally {
       setUsersLoading(false);
+    }
+  };
+
+  const loadLimitsUsers = async () => {
+    try {
+      setLimitsLoading(true);
+      setError(null);
+      const data = await usageAPI.getAllUsersUsage();
+      setLimitsUsers(data || []);
+    } catch (e) {
+      console.error('Error loading usage data:', e);
+      setError('Ошибка загрузки данных использования');
+    } finally {
+      setLimitsLoading(false);
+    }
+  };
+
+  const handleEditLimits = (userId, usageType, currentLimits) => {
+    setEditingLimits({
+      userId,
+      usageType,
+      daily: currentLimits.daily_limit ?? '',
+      monthly: currentLimits.monthly_limit ?? '',
+    });
+  };
+
+  const handleSaveLimits = async () => {
+    if (!editingLimits) return;
+    try {
+      setSavingLimits(true);
+      setError(null);
+      await usageAPI.setUserLimits(
+        editingLimits.userId,
+        editingLimits.usageType,
+        editingLimits.daily === '' ? null : Number(editingLimits.daily),
+        editingLimits.monthly === '' ? null : Number(editingLimits.monthly)
+      );
+      setEditingLimits(null);
+      setSuccess('Лимиты обновлены');
+      setTimeout(() => setSuccess(null), 3000);
+      await loadLimitsUsers();
+    } catch (e) {
+      setError('Ошибка сохранения лимитов');
+    } finally {
+      setSavingLimits(false);
+    }
+  };
+
+  const handleResetLimits = async (userId, usageType) => {
+    try {
+      setError(null);
+      await usageAPI.resetUserLimits(userId, usageType);
+      setSuccess('Лимиты сброшены к значениям по умолчанию');
+      setTimeout(() => setSuccess(null), 3000);
+      await loadLimitsUsers();
+    } catch (e) {
+      setError('Ошибка сброса лимитов');
     }
   };
 
@@ -484,6 +548,13 @@ function AdminPanel() {
     }
   }, [activeTab]);
 
+  // Load limits data when switching to limits tab
+  useEffect(() => {
+    if (activeTab === 'limits') {
+      loadLimitsUsers();
+    }
+  }, [activeTab]);
+
   const formatFileSize = (bytes) => {
     if (bytes < 1024) return `${bytes} B`;
     if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -573,6 +644,12 @@ function AdminPanel() {
         </button>
         {user?.role === 'super_admin' && (
           <>
+            <button
+              className={`admin-panel-tab ${activeTab === 'limits' ? 'active' : ''}`}
+              onClick={() => setActiveTab('limits')}
+            >
+              📈 Лимиты
+            </button>
             <button
               className={`admin-panel-tab ${activeTab === 'statistics' ? 'active' : ''}`}
               onClick={() => setActiveTab('statistics')}
@@ -850,6 +927,151 @@ function AdminPanel() {
 
         {/* Group Management Tab */}
         {activeTab === 'group' && <GroupManagement />}
+
+        {/* Limits Tab (Super Admin Only) */}
+        {activeTab === 'limits' && (
+          <div className="admin-panel-section">
+            <h2>Лимиты использования API</h2>
+            <p className="admin-panel-description">
+              Просмотр использования и настройка лимитов для каждого пользователя
+            </p>
+
+            {limitsLoading ? (
+              <div className="admin-panel-loading-small">Загрузка данных...</div>
+            ) : limitsUsers.length === 0 ? (
+              <div className="admin-panel-empty"><p>Нет пользователей</p></div>
+            ) : (
+              <div className="admin-panel-materials-table admin-panel-limits-table">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Пользователь</th>
+                      <th>Роль</th>
+                      <th>AI сегодня</th>
+                      <th>AI в месяце</th>
+                      <th>Транскр. сегодня</th>
+                      <th>Действия</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {limitsUsers.map((u) => {
+                      const llm = u.usage?.llm || {};
+                      const tr = u.usage?.transcription || {};
+                      const isEditing = editingLimits && editingLimits.userId === u.id;
+                      return (
+                        <tr key={u.id}>
+                          <td className="admin-panel-material-name">
+                            <span className="material-icon">👤</span>
+                            {u.username}
+                          </td>
+                          <td>
+                            <span className={`user-role-badge user-role-${u.role}`}>
+                              {u.role === 'super_admin' ? 'SA' : u.role}
+                            </span>
+                          </td>
+                          <td>
+                            {isEditing && editingLimits.usageType === 'llm' ? (
+                              <input
+                                type="number"
+                                className="admin-panel-input admin-panel-limit-input"
+                                value={editingLimits.daily}
+                                onChange={(e) => setEditingLimits({...editingLimits, daily: e.target.value})}
+                                placeholder="daily"
+                                min="0"
+                              />
+                            ) : (
+                              <span className={llm.daily_limit && llm.daily_used >= llm.daily_limit ? 'limit-exceeded' : ''}>
+                                {llm.daily_used ?? 0} / {llm.daily_limit ?? '∞'}
+                              </span>
+                            )}
+                          </td>
+                          <td>
+                            {isEditing && editingLimits.usageType === 'llm' ? (
+                              <input
+                                type="number"
+                                className="admin-panel-input admin-panel-limit-input"
+                                value={editingLimits.monthly}
+                                onChange={(e) => setEditingLimits({...editingLimits, monthly: e.target.value})}
+                                placeholder="monthly"
+                                min="0"
+                              />
+                            ) : (
+                              <span className={llm.monthly_limit && llm.monthly_used >= llm.monthly_limit ? 'limit-exceeded' : ''}>
+                                {llm.monthly_used ?? 0} / {llm.monthly_limit ?? '∞'}
+                              </span>
+                            )}
+                          </td>
+                          <td>
+                            {isEditing && editingLimits.usageType === 'transcription' ? (
+                              <input
+                                type="number"
+                                className="admin-panel-input admin-panel-limit-input"
+                                value={editingLimits.daily}
+                                onChange={(e) => setEditingLimits({...editingLimits, daily: e.target.value})}
+                                placeholder="daily"
+                                min="0"
+                              />
+                            ) : (
+                              <span className={tr.daily_limit && tr.daily_used >= tr.daily_limit ? 'limit-exceeded' : ''}>
+                                {tr.daily_used ?? 0} / {tr.daily_limit ?? '∞'}
+                              </span>
+                            )}
+                          </td>
+                          <td className="admin-panel-limits-actions">
+                            {isEditing ? (
+                              <>
+                                <button
+                                  className="admin-panel-save-btn admin-panel-limit-btn"
+                                  onClick={handleSaveLimits}
+                                  disabled={savingLimits}
+                                >
+                                  {savingLimits ? '...' : 'OK'}
+                                </button>
+                                <button
+                                  className="admin-panel-reset-btn admin-panel-limit-btn"
+                                  onClick={() => setEditingLimits(null)}
+                                >
+                                  ✕
+                                </button>
+                              </>
+                            ) : (
+                              <>
+                                <button
+                                  className="admin-panel-limit-btn admin-panel-edit-btn"
+                                  onClick={() => handleEditLimits(u.id, 'llm', llm)}
+                                  title="Редактировать лимиты AI"
+                                >
+                                  AI
+                                </button>
+                                <button
+                                  className="admin-panel-limit-btn admin-panel-edit-btn"
+                                  onClick={() => handleEditLimits(u.id, 'transcription', tr)}
+                                  title="Редактировать лимиты транскрибации"
+                                >
+                                  TR
+                                </button>
+                                <button
+                                  className="admin-panel-limit-btn admin-panel-reset-limit-btn"
+                                  onClick={() => {
+                                    handleResetLimits(u.id, 'llm');
+                                    handleResetLimits(u.id, 'transcription');
+                                  }}
+                                  title="Сбросить все лимиты к умолчанию"
+                                >
+                                  ↺
+                                </button>
+                              </>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Statistics Tab (Super Admin Only) */}
         {activeTab === 'statistics' && (
