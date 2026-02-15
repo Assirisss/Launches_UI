@@ -9,6 +9,7 @@ import {
   assignProRole
 } from '../api/admin';
 import { authAPI } from '../api/auth';
+import GroupManagement from './GroupManagement';
 import './AdminPanel.css';
 
 // Default prompts (fallback if not set by admin)
@@ -564,6 +565,12 @@ function AdminPanel() {
         >
           📎 Материалы
         </button>
+        <button
+          className={`admin-panel-tab ${activeTab === 'group' ? 'active' : ''}`}
+          onClick={() => setActiveTab('group')}
+        >
+          👥 Группа
+        </button>
         {user?.role === 'super_admin' && (
           <>
             <button
@@ -840,6 +847,9 @@ function AdminPanel() {
             </div>
           </div>
         )}
+
+        {/* Group Management Tab */}
+        {activeTab === 'group' && <GroupManagement />}
 
         {/* Statistics Tab (Super Admin Only) */}
         {activeTab === 'statistics' && (

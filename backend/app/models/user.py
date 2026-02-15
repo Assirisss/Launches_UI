@@ -40,6 +40,7 @@ class UserResponse(BaseModel):
     role: UserRole = Field(..., description="User role: user or admin")
     is_active: bool = Field(..., description="Is user active")
     is_verified: bool = Field(..., description="Is email verified")
+    group_id: Optional[str] = Field(None, description="Group ID the user belongs to")
     created_at: datetime = Field(..., description="Creation timestamp")
     updated_at: datetime = Field(..., description="Last update timestamp")
 

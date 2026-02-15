@@ -89,6 +89,7 @@ backend/app/
 ├── services/                    # Business logic layer (30+ services)
 │   ├── llm_service.py           # Polza.AI/DeepSeek LLM client
 │   ├── telegram_parser.py       # Telethon channel scraping
+│   ├── telegram_bot_service.py  # Bot management, file sending, surveys
 │   ├── transcription_processor.py # Audio/video pipeline with RunPod
 │   ├── qdrant_service.py        # Vector database operations
 │   ├── expert_service.py        # PostgreSQL CRUD (raw asyncpg, no ORM)
@@ -98,6 +99,17 @@ backend/app/
     ├── config.py                # Settings, env vars, CORS
     ├── security.py              # JWT, bcrypt password hashing
     └── dependencies.py          # FastAPI Depends (auth)
+
+telegram_bot_worker/             # Separate service for Telegram bot polling
+├── main.py                      # Entry point, FastAPI control API (port 8001)
+├── bot_manager.py               # Bot lifecycle, polling with retry/backoff
+├── database_sync.py             # Periodic sync from main DB (bots, materials)
+├── handlers/                    # aiogram 3 message handlers
+│   ├── survey.py                # Survey flow logic
+│   └── common.py                # Start command, completion media
+├── api/
+│   └── control.py               # /health, /bots/sync, /bots/{id}/start|stop
+└── models.py                    # Pydantic models for worker API
 ```
 
 ### Multi-Tenancy Pattern
@@ -188,15 +200,20 @@ Backend → adds X-Workspace: {user_id} header → LightRAG → ContextVar isola
 
 Each user gets isolated graph database + vector search namespace.
 
-### Telegram (Telethon)
+### Telegram
 
-Per-user sessions: `telegram_session_{user_id}` files.
-
-Features:
-- Parse last 6 months of channel posts
-- Track views and reactions
-- Return top 50 posts by engagement
+**Telethon** (channel parsing): Per-user sessions `telegram_session_{user_id}`.
+- Parse last 6 months of channel posts, top 50 by engagement
 - Store in `experts.telegram_posts` as JSONB
+
+**aiogram 3** (survey bots via `telegram-worker` service):
+- Separate Docker service (`telegram_bot_worker/`)
+- Polls Telegram API for bot updates, runs survey flows
+- Syncs bot configs + materials from main DB every 30s
+- Sends completion media (files/images) after survey
+- Bot tokens encrypted with Fernet (`BOT_TOKEN_ENCRYPTION_KEY`)
+- Polling has exponential backoff retry (5 attempts, max 60s delay)
+- Control API on port 8001: `/health`, `/bots/sync`, `/bots/{id}/start|stop`
 
 ## Common Workflows
 
@@ -331,16 +348,24 @@ See `.env.example` for full list.
 
 ## Docker Services
 
+**Two docker-compose files**:
+- `docker-compose.yml` — production (nginx, SSL, internal network)
+- `docker-compose.dev.yml` — local development (ports exposed, no nginx)
+
 ```yaml
-launches-ui:    # Main app (port 8000, internal only)
-postgres:       # Database (port 5432, internal)
-qdrant:         # Vector DB (port 6333, internal)
-lightrag:       # RAG service (port 9621, internal)
-nginx:          # Reverse proxy (ports 80/443, public)
-certbot:        # SSL auto-renewal
+# Production (docker-compose.yml)
+launches-ui:       # Main app (port 8000, internal only)
+telegram-worker:   # Telegram bot polling (port 8001, internal only)
+postgres:          # Database (port 5432, internal)
+qdrant:            # Vector DB (port 6333, internal)
+lightrag:          # RAG service (port 9621, internal)
+nginx:             # Reverse proxy (ports 80/443, public)
+certbot:           # SSL auto-renewal
 ```
 
 All services on internal Docker network. Only nginx exposed to public.
+
+**IMPORTANT**: For local dev always use `docker compose -f docker-compose.dev.yml`. The production `docker-compose.yml` does NOT expose ports externally (only via nginx).
 
 ## Known Issues & Gotchas
 
@@ -374,6 +399,23 @@ Transcription service handles CUDA initialization failures:
 - Creates new job if first one fails
 - Falls back to lighter model ("small") if persistent GPU errors
 
+### Material File Path Consistency
+
+**CRITICAL**: When saving materials to disk, filename must be sanitized identically in ALL services:
+```python
+safe_filename = "".join(c for c in filename if c.isalnum() or c in ".-_ ").strip()
+file_path = Path("materials") / user_id / f"{material_id}_{safe_filename}"
+```
+Both `material_service.py` and `telegram_bot_worker/database_sync.py` must use the same sanitization. The `material_id` used in the file path MUST match the DB record ID (pass it explicitly via `create_material(material_id=...)`).
+
+### Nginx DNS Caching After Container Rebuild
+
+When rebuilding containers on production (`docker compose up -d --build`), nginx caches the old container IP. This causes **502 Bad Gateway**. Fix:
+```bash
+docker exec nginx nginx -s reload
+```
+Always reload nginx after rebuilding any upstream service (launches-ui, telegram-worker).
+
 ## Testing Checklist
 
 When making changes, verify:
@@ -396,13 +438,17 @@ nano .env  # Fill in secrets
 # 2. Build and start
 docker compose up -d --build
 
-# 3. Check logs
+# 3. IMPORTANT: Reload nginx to pick up new container IPs
+docker exec nginx nginx -s reload
+
+# 4. Check logs
 docker compose logs -f
 
-# 4. Verify health
+# 5. Verify health
 curl https://yourdomain.com/health
+curl https://yourdomain.com/api/v1/telegram-worker/health
 
-# 5. Register first user (becomes super_admin)
+# 6. Register first user (becomes super_admin)
 ```
 
 See nginx/nginx.conf for SSL configuration (Let's Encrypt via certbot).
@@ -447,7 +493,9 @@ docker compose logs -f launches-ui postgres
 - **404 on /api/v1/books/\***: Check router is registered in main.py
 - **WebSocket disconnect (code 1008)**: Task not found (server restarted)
 - **Health check failing**: Check service dependencies (postgres, qdrant)
+- **502 Bad Gateway after deploy**: Nginx cached old container IP → `docker exec nginx nginx -s reload`
+- **Telegram bot not sending files**: Check material file path matches DB record (sanitized filename + same material_id)
 
 ---
 
-**Last updated**: January 2026
+**Last updated**: February 2026

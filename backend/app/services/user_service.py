@@ -101,7 +101,7 @@ async def create_user(
 
             # Fetch the created user
             row = await conn.fetchrow(
-                "SELECT id, username, email, hashed_password, role, is_active, is_verified, created_at, updated_at FROM users WHERE id = $1",
+                "SELECT id, username, email, hashed_password, role, is_active, is_verified, group_id, created_at, updated_at FROM users WHERE id = $1",
                 user_id
             )
             if row:
@@ -113,6 +113,7 @@ async def create_user(
                     "role": row["role"],
                     "is_active": row["is_active"],
                     "is_verified": row["is_verified"],
+                    "group_id": row["group_id"],
                     "created_at": row["created_at"],
                     "updated_at": row["updated_at"],
                 }
@@ -131,7 +132,7 @@ async def get_user_by_username(username: str) -> Optional[dict]:
         pool = await get_pool()
         async with pool.acquire() as conn:
             row = await conn.fetchrow(
-                "SELECT id, username, email, hashed_password, role, is_active, is_verified, created_at, updated_at FROM users WHERE username = $1",
+                "SELECT id, username, email, hashed_password, role, is_active, is_verified, group_id, created_at, updated_at FROM users WHERE username = $1",
                 username
             )
             if row:
@@ -143,6 +144,7 @@ async def get_user_by_username(username: str) -> Optional[dict]:
                     "role": row["role"],
                     "is_active": row["is_active"],
                     "is_verified": row["is_verified"],
+                    "group_id": row["group_id"],
                     "created_at": row["created_at"],
                     "updated_at": row["updated_at"],
                 }
@@ -158,7 +160,7 @@ async def get_user_by_id(user_id: str) -> Optional[dict]:
         pool = await get_pool()
         async with pool.acquire() as conn:
             row = await conn.fetchrow(
-                "SELECT id, username, email, hashed_password, role, is_active, is_verified, created_at, updated_at FROM users WHERE id = $1",
+                "SELECT id, username, email, hashed_password, role, is_active, is_verified, group_id, created_at, updated_at FROM users WHERE id = $1",
                 user_id
             )
             if row:
@@ -170,6 +172,7 @@ async def get_user_by_id(user_id: str) -> Optional[dict]:
                     "role": row["role"],
                     "is_active": row["is_active"],
                     "is_verified": row["is_verified"],
+                    "group_id": row["group_id"],
                     "created_at": row["created_at"],
                     "updated_at": row["updated_at"],
                 }
@@ -186,7 +189,7 @@ async def get_user_by_email(email: str) -> Optional[dict]:
         pool = await get_pool()
         async with pool.acquire() as conn:
             row = await conn.fetchrow(
-                "SELECT id, username, email, hashed_password, role, is_active, is_verified, created_at, updated_at FROM users WHERE LOWER(email) = $1",
+                "SELECT id, username, email, hashed_password, role, is_active, is_verified, group_id, created_at, updated_at FROM users WHERE LOWER(email) = $1",
                 normalized_email
             )
             if row:
@@ -198,6 +201,7 @@ async def get_user_by_email(email: str) -> Optional[dict]:
                     "role": row["role"],
                     "is_active": row["is_active"],
                     "is_verified": row["is_verified"],
+                    "group_id": row["group_id"],
                     "created_at": row["created_at"],
                     "updated_at": row["updated_at"],
                 }
@@ -207,14 +211,20 @@ async def get_user_by_email(email: str) -> Optional[dict]:
         raise
 
 
-async def list_users() -> List[dict]:
-    """List all users (without passwords)."""
+async def list_users(group_id: Optional[str] = None) -> List[dict]:
+    """List all users (without passwords). Optionally filter by group_id."""
     try:
         pool = await get_pool()
         async with pool.acquire() as conn:
-            rows = await conn.fetch(
-                "SELECT id, username, email, role, is_active, is_verified, created_at, updated_at FROM users ORDER BY created_at DESC"
-            )
+            if group_id:
+                rows = await conn.fetch(
+                    "SELECT id, username, email, role, is_active, is_verified, group_id, created_at, updated_at FROM users WHERE group_id = $1 ORDER BY created_at DESC",
+                    group_id
+                )
+            else:
+                rows = await conn.fetch(
+                    "SELECT id, username, email, role, is_active, is_verified, group_id, created_at, updated_at FROM users ORDER BY created_at DESC"
+                )
             return [
                 {
                     "id": row["id"],
@@ -223,6 +233,7 @@ async def list_users() -> List[dict]:
                     "role": row["role"],
                     "is_active": row["is_active"],
                     "is_verified": row["is_verified"],
+                    "group_id": row["group_id"],
                     "created_at": row["created_at"],
                     "updated_at": row["updated_at"],
                 }

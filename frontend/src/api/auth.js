@@ -57,6 +57,14 @@ export const authAPI = {
     return user ? JSON.parse(user) : null;
   },
 
+  // Refresh user data from server and update localStorage
+  async refreshUser() {
+    const response = await axiosInstance.get(`${AUTH_URL}/auth/me`);
+    const userData = response.data;
+    localStorage.setItem('user', JSON.stringify(userData));
+    return userData;
+  },
+
   // Verify email with code
   async verifyEmail(userId, code) {
     const response = await axiosInstance.post(`${AUTH_URL}/auth/verify-email`, {

@@ -63,17 +63,20 @@ class PromptData(BaseModel):
 # === System Prompts Endpoints ===
 
 @router.get("/prompts")
-async def get_all_prompts(current_user: dict = Depends(get_current_user)):
+async def get_all_prompts(
+    current_user: dict = Depends(get_current_user),
+    group_id: str = None
+):
     """
     Get all system prompt configurations.
 
     Available to all authenticated users (read-only for non-admins).
-
-    Returns:
-        Dict of all system prompts, keyed by block_name
+    Returns group-specific prompts merged with global fallbacks.
     """
     try:
-        prompts = await get_all_system_prompts()
+        # Super admin can override group_id via query param
+        effective_group_id = group_id if current_user.get("role") == "super_admin" and group_id else current_user.get("group_id")
+        prompts = await get_all_system_prompts(group_id=effective_group_id)
         return {"prompts": prompts}
     except Exception as e:
         logger.error(f"Error getting all system prompts: {e}", exc_info=True)
@@ -86,21 +89,16 @@ async def get_all_prompts(current_user: dict = Depends(get_current_user)):
 @router.get("/prompts/{block_name}")
 async def get_prompt(
     block_name: str,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(get_current_user),
+    group_id: str = None
 ):
     """
     Get system prompt configuration for a specific block.
-
-    Available to all authenticated users (read-only for non-admins).
-
-    Args:
-        block_name: Block name ('offer', 'post_writer', 'objection_handler')
-
-    Returns:
-        Prompt configuration or 404 if not found
+    Returns group-specific prompt with fallback to global.
     """
     try:
-        prompt = await get_system_prompt(block_name)
+        effective_group_id = group_id if current_user.get("role") == "super_admin" and group_id else current_user.get("group_id")
+        prompt = await get_system_prompt(block_name, group_id=effective_group_id)
 
         if prompt is None:
             raise HTTPException(
@@ -149,7 +147,8 @@ async def save_prompt(
                 detail=f"Invalid block_name. Must be one of: {', '.join(valid_blocks)}"
             )
 
-        success = await save_system_prompt(block_name, prompt_data.data)
+        admin_group_id = admin_user.get("group_id")
+        success = await save_system_prompt(block_name, prompt_data.data, group_id=admin_group_id)
 
         if not success:
             raise HTTPException(
@@ -188,7 +187,8 @@ async def delete_prompt(
         Success message
     """
     try:
-        success = await delete_system_prompt(block_name)
+        admin_group_id = admin_user.get("group_id")
+        success = await delete_system_prompt(block_name, group_id=admin_group_id)
 
         if not success:
             raise HTTPException(
@@ -234,7 +234,7 @@ async def upload_system_material(
         file_size = len(file_content)
 
         # Use admin user ID for system materials
-        admin_user_id = admin_user.get("user_id", "system")
+        admin_user_id = admin_user.get("id", "system")
 
         # Generate material ID first
         import uuid
@@ -253,6 +253,7 @@ async def upload_system_material(
             f.write(file_content)
 
         # Create material record with the same ID
+        admin_group_id = admin_user.get("group_id")
         material = await create_material(
             name=file.filename,
             filename=file.filename,
@@ -261,7 +262,8 @@ async def upload_system_material(
             user_id=admin_user_id,
             mime_type=file.content_type,
             is_system=True,
-            material_id=material_id
+            material_id=material_id,
+            group_id=admin_group_id
         )
 
         logger.info(f"Admin {admin_user_id} uploaded system material: {file.filename}")
@@ -290,7 +292,8 @@ async def get_system_materials(admin_user: dict = Depends(require_admin)):
         List of all system materials
     """
     try:
-        materials = await list_system_materials()
+        admin_group_id = admin_user.get("group_id")
+        materials = await list_system_materials(group_id=admin_group_id)
         return {
             "materials": materials,
             "count": len(materials)
@@ -328,7 +331,7 @@ async def delete_system_material_endpoint(
                 detail=f"System material with ID '{material_id}' not found"
             )
 
-        logger.info(f"Admin {admin_user.get('user_id')} deleted system material: {material_id}")
+        logger.info(f"Admin {admin_user.get('id')} deleted system material: {material_id}")
 
         return {
             "message": "System material deleted successfully",

@@ -93,13 +93,15 @@ async def create_material(
     user_id: str,
     mime_type: Optional[str] = None,
     is_system: bool = False,
-    material_id: Optional[str] = None
+    material_id: Optional[str] = None,
+    group_id: Optional[str] = None
 ) -> dict:
     """Create a new material record.
 
     Args:
         material_id: Optional ID for the material. If not provided, generates new UUID.
                      IMPORTANT: Pass this when file was already saved with specific ID.
+        group_id: Optional group ID for group-scoped system materials.
     """
     if material_id is None:
         material_id = str(uuid.uuid4())
@@ -110,15 +112,15 @@ async def create_material(
         async with pool.acquire() as conn:
             await conn.execute(
                 """
-                INSERT INTO materials (id, name, filename, file_path, file_size, mime_type, user_id, is_system, created_at, updated_at)
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+                INSERT INTO materials (id, name, filename, file_path, file_size, mime_type, user_id, is_system, group_id, created_at, updated_at)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
                 """,
-                material_id, name, filename, file_path, file_size, mime_type, user_id, is_system, now, now
+                material_id, name, filename, file_path, file_size, mime_type, user_id, is_system, group_id, now, now
             )
 
             # Fetch the created material
             row = await conn.fetchrow(
-                "SELECT id, name, filename, file_path, file_size, mime_type, user_id, is_system, folder_id, created_at, updated_at FROM materials WHERE id = $1",
+                "SELECT id, name, filename, file_path, file_size, mime_type, user_id, is_system, folder_id, group_id, created_at, updated_at FROM materials WHERE id = $1",
                 material_id
             )
             if row:
@@ -131,6 +133,7 @@ async def create_material(
                     "mime_type": row["mime_type"],
                     "user_id": row["user_id"],
                     "is_system": row["is_system"],
+                    "group_id": row.get("group_id"),
                     "created_at": row["created_at"],
                     "updated_at": row["updated_at"],
                 }
@@ -169,15 +172,31 @@ async def get_material(material_id: str, user_id: str) -> Optional[dict]:
         raise
 
 
-async def list_materials(user_id: str) -> List[dict]:
-    """List all materials for a specific user (includes both user materials and system materials)."""
+async def list_materials(user_id: str, group_id: Optional[str] = None) -> List[dict]:
+    """List all materials for a specific user (includes both user materials and system materials).
+    System materials are filtered by group_id: user sees group-specific + global (NULL) system materials.
+    """
     try:
         pool = await get_pool()
         async with pool.acquire() as conn:
-            rows = await conn.fetch(
-                "SELECT id, name, filename, file_path, file_size, mime_type, user_id, is_system, folder_id, created_at, updated_at FROM materials WHERE user_id = $1 OR is_system = true ORDER BY created_at DESC",
-                user_id
-            )
+            if group_id:
+                rows = await conn.fetch(
+                    """SELECT id, name, filename, file_path, file_size, mime_type, user_id, is_system, folder_id, created_at, updated_at
+                    FROM materials
+                    WHERE user_id = $1
+                       OR (is_system = true AND (group_id IS NULL OR group_id = $2))
+                    ORDER BY created_at DESC""",
+                    user_id, group_id
+                )
+            else:
+                rows = await conn.fetch(
+                    """SELECT id, name, filename, file_path, file_size, mime_type, user_id, is_system, folder_id, created_at, updated_at
+                    FROM materials
+                    WHERE user_id = $1
+                       OR (is_system = true AND group_id IS NULL)
+                    ORDER BY created_at DESC""",
+                    user_id
+                )
             return [
                 {
                     "id": row["id"],
@@ -299,14 +318,22 @@ async def delete_system_material(material_id: str) -> bool:
         raise
 
 
-async def list_system_materials() -> List[dict]:
-    """List all system materials (admin only)."""
+async def list_system_materials(group_id: Optional[str] = None) -> List[dict]:
+    """List system materials. If group_id is provided, returns group-specific + global materials."""
     try:
         pool = await get_pool()
         async with pool.acquire() as conn:
-            rows = await conn.fetch(
-                "SELECT id, name, filename, file_path, file_size, mime_type, user_id, is_system, folder_id, created_at, updated_at FROM materials WHERE is_system = true ORDER BY created_at DESC"
-            )
+            if group_id:
+                rows = await conn.fetch(
+                    """SELECT id, name, filename, file_path, file_size, mime_type, user_id, is_system, folder_id, created_at, updated_at
+                    FROM materials WHERE is_system = true AND (group_id IS NULL OR group_id = $1)
+                    ORDER BY created_at DESC""",
+                    group_id
+                )
+            else:
+                rows = await conn.fetch(
+                    "SELECT id, name, filename, file_path, file_size, mime_type, user_id, is_system, folder_id, created_at, updated_at FROM materials WHERE is_system = true ORDER BY created_at DESC"
+                )
             return [
                 {
                     "id": row["id"],

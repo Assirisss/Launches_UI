@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react'
-import { BrowserRouter as Router, Routes, Route, Link, useLocation } from 'react-router-dom'
+import { BrowserRouter as Router, Routes, Route, Link, Navigate, useLocation } from 'react-router-dom'
 import BookUploader from './components/BookUploader'
 import LightRAGWebUI from './components/LightRAGWebUI'
 import KnowledgeGraph from './components/KnowledgeGraph'
@@ -23,6 +23,7 @@ import EmailVerificationPage from './components/EmailVerificationPage'
 import ForgotPasswordPage from './components/ForgotPasswordPage'
 import PasswordResetVerificationPage from './components/PasswordResetVerificationPage'
 import ProtectedRoute from './components/ProtectedRoute'
+import LandingPage from './components/landing/LandingPage'
 import { setupAxiosInterceptors } from './api/axiosSetup'
 import { authAPI } from './api/auth'
 import './App.css'
@@ -139,6 +140,11 @@ function Sidebar() {
                user.role === 'admin' ? 'Администратор' :
                user.role === 'pro' ? 'Pro пользователь' : 'Пользователь'}
             </div>
+            {user.group_id && (
+              <div className="user-info-group" style={{ fontSize: '11px', color: 'var(--text-muted, #888)', marginTop: '2px' }}>
+                👥 Группа
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -163,6 +169,13 @@ function App() {
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/reset-password-verify" element={<PasswordResetVerificationPage />} />
 
+          {/* Landing page — public */}
+          <Route path="/" element={
+            authAPI.isAuthenticated()
+              ? <Navigate to="/expert-selection" replace />
+              : <LandingPage />
+          } />
+
           {/* Protected routes */}
           <Route path="/*" element={
             <ProtectedRoute>
@@ -183,7 +196,6 @@ function App() {
                     <Route path="/telegram-bot" element={<TelegramBot />} />
                     <Route path="/auto-search" element={<AutoSearch />} />
                     <Route path="/trends" element={<TrendSearch />} />
-                    <Route path="/" element={<ExpertSelection />} />
                     {/* Старые маршруты для обратной совместимости */}
                     <Route path="/lightrag" element={<LightRAGWebUI />} />
                     <Route path="/graph" element={<KnowledgeGraph />} />

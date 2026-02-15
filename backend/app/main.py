@@ -26,6 +26,7 @@ from backend.app.routers.extract import router as extract_router
 from backend.app.routers.auto_search import router as auto_search_router
 from backend.app.routers.trends import router as trends_router
 from backend.app.routers.presentations import router as presentations_router
+from backend.app.routers.groups import router as groups_router
 
 # Try to import grammar router
 try:
@@ -50,6 +51,7 @@ from backend.app.services.password_reset_service import init_password_reset_tabl
 from backend.app.services.auto_search_service import init_auto_search_table
 from backend.app.services.trends_service import init_trends_tables
 from backend.app.services.presentation_service import init_presentations_table
+from backend.app.services.group_service import init_groups_table
 from backend.app.services.qdrant_service import QdrantService
 
 
@@ -86,6 +88,8 @@ async def lifespan(app: FastAPI):
     await init_trends_tables()
     # Initialize presentations tables
     await init_presentations_table()
+    # Initialize groups table and migrations
+    await init_groups_table()
     # Initialize Qdrant collections (books_posts, books_objections, books_offers, transcriptions)
     try:
         qdrant_service = QdrantService()
@@ -203,6 +207,8 @@ app.include_router(auto_search_router, prefix=settings.api_v1_prefix)
 app.include_router(trends_router, prefix=settings.api_v1_prefix)
 # Presentations router - slide builder
 app.include_router(presentations_router, prefix=settings.api_v1_prefix)
+# Groups router - group management
+app.include_router(groups_router, prefix=settings.api_v1_prefix)
 
 
 # Favicon handler - return 204 (No Content) to prevent 404 errors

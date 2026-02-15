@@ -182,6 +182,7 @@ async def verify_email(verification_data: EmailVerificationCode):
                 "role": user["role"],
                 "is_active": user["is_active"],
                 "is_verified": user["is_verified"],
+                "group_id": user.get("group_id"),
                 "created_at": user["created_at"],
                 "updated_at": user["updated_at"]
             }
@@ -361,6 +362,8 @@ async def get_current_user_info(current_user: dict = Depends(get_current_user)):
         "email": current_user["email"],
         "role": current_user["role"],
         "is_active": current_user["is_active"],
+        "is_verified": current_user.get("is_verified", False),
+        "group_id": current_user.get("group_id"),
         "created_at": current_user["created_at"],
         "updated_at": current_user["updated_at"]
     }
@@ -374,7 +377,16 @@ async def get_users(current_user: dict = Depends(get_current_user)):
     In future: can be restricted to admin only.
     """
     try:
-        users = await list_users()
+        # Admin sees users from their group, super_admin sees all
+        user_role = current_user.get("role")
+        user_group_id = current_user.get("group_id")
+
+        if user_role == "super_admin":
+            users = await list_users()
+        elif user_role in ["admin", "pro"] and user_group_id:
+            users = await list_users(group_id=user_group_id)
+        else:
+            users = await list_users()
         return users
     except Exception as e:
         logger.error(f"Error getting users: {e}")

@@ -70,6 +70,7 @@ def _row_to_dict(row) -> dict:
         "slides_data": _parse_slides_data(row["slides_data"]),
         "thumbnail": row["thumbnail"],
         "is_shared": row.get("is_shared", False),
+        "group_id": row.get("group_id"),
         "created_at": row["created_at"],
         "updated_at": row["updated_at"],
     }
@@ -203,14 +204,15 @@ async def delete_presentation(pres_id: str, user_id: str) -> bool:
         raise
 
 
-async def toggle_shared(pres_id: str, user_id: str, is_shared: bool) -> Optional[dict]:
-    """Toggle shared status of a presentation (admin only, own presentations)."""
+async def toggle_shared(pres_id: str, user_id: str, is_shared: bool, group_id: Optional[str] = None) -> Optional[dict]:
+    """Toggle shared status of a presentation (admin only, own presentations).
+    When sharing, sets the group_id so only group members can see it."""
     try:
         pool = await get_pool()
         async with pool.acquire() as conn:
             result = await conn.execute(
-                "UPDATE presentations SET is_shared = $1, updated_at = NOW() WHERE id = $2 AND user_id = $3",
-                is_shared, pres_id, user_id
+                "UPDATE presentations SET is_shared = $1, group_id = $2, updated_at = NOW() WHERE id = $3 AND user_id = $4",
+                is_shared, group_id if is_shared else None, pres_id, user_id
             )
             updated_count = int(result.split()[-1]) if result else 0
             if updated_count == 0:
@@ -225,14 +227,20 @@ async def toggle_shared(pres_id: str, user_id: str, is_shared: bool) -> Optional
         raise
 
 
-async def list_shared_presentations() -> List[dict]:
-    """List all shared presentations (visible to all users)."""
+async def list_shared_presentations(group_id: Optional[str] = None) -> List[dict]:
+    """List shared presentations. If group_id provided, shows group-specific + global shared."""
     try:
         pool = await get_pool()
         async with pool.acquire() as conn:
-            rows = await conn.fetch(
-                "SELECT id, user_id, title, thumbnail, is_shared, created_at, updated_at FROM presentations WHERE is_shared = true ORDER BY updated_at DESC"
-            )
+            if group_id:
+                rows = await conn.fetch(
+                    "SELECT id, user_id, title, thumbnail, is_shared, created_at, updated_at FROM presentations WHERE is_shared = true AND (group_id IS NULL OR group_id = $1) ORDER BY updated_at DESC",
+                    group_id
+                )
+            else:
+                rows = await conn.fetch(
+                    "SELECT id, user_id, title, thumbnail, is_shared, created_at, updated_at FROM presentations WHERE is_shared = true AND group_id IS NULL ORDER BY updated_at DESC"
+                )
             return [
                 {
                     "id": row["id"],
@@ -250,15 +258,21 @@ async def list_shared_presentations() -> List[dict]:
         raise
 
 
-async def get_shared_presentation(pres_id: str) -> Optional[dict]:
-    """Get a shared presentation by ID (any user can view)."""
+async def get_shared_presentation(pres_id: str, group_id: Optional[str] = None) -> Optional[dict]:
+    """Get a shared presentation by ID. Checks group access if group_id provided."""
     try:
         pool = await get_pool()
         async with pool.acquire() as conn:
-            row = await conn.fetchrow(
-                "SELECT * FROM presentations WHERE id = $1 AND is_shared = true",
-                pres_id
-            )
+            if group_id:
+                row = await conn.fetchrow(
+                    "SELECT * FROM presentations WHERE id = $1 AND is_shared = true AND (group_id IS NULL OR group_id = $2)",
+                    pres_id, group_id
+                )
+            else:
+                row = await conn.fetchrow(
+                    "SELECT * FROM presentations WHERE id = $1 AND is_shared = true AND group_id IS NULL",
+                    pres_id
+                )
             if row:
                 return _row_to_dict(row)
             return None
@@ -280,8 +294,8 @@ def _template_row_to_dict(row) -> dict:
     }
 
 
-async def create_template(title: str, slides_data: List[Any], created_by: str, thumbnail: Optional[str] = None) -> dict:
-    """Create a global presentation template (admin only)."""
+async def create_template(title: str, slides_data: List[Any], created_by: str, thumbnail: Optional[str] = None, group_id: Optional[str] = None) -> dict:
+    """Create a presentation template (admin only). Scoped to group if group_id provided."""
     tmpl_id = str(uuid.uuid4())
     now = datetime.utcnow()
     data = json.dumps(slides_data)
@@ -291,10 +305,10 @@ async def create_template(title: str, slides_data: List[Any], created_by: str, t
         async with pool.acquire() as conn:
             await conn.execute(
                 """
-                INSERT INTO presentation_templates (id, title, slides_data, thumbnail, created_by, created_at)
-                VALUES ($1, $2, $3::jsonb, $4, $5, $6)
+                INSERT INTO presentation_templates (id, title, slides_data, thumbnail, created_by, group_id, created_at)
+                VALUES ($1, $2, $3::jsonb, $4, $5, $6, $7)
                 """,
-                tmpl_id, title, data, thumbnail, created_by, now
+                tmpl_id, title, data, thumbnail, created_by, group_id, now
             )
             row = await conn.fetchrow(
                 "SELECT * FROM presentation_templates WHERE id = $1",
@@ -306,14 +320,20 @@ async def create_template(title: str, slides_data: List[Any], created_by: str, t
         raise
 
 
-async def list_templates() -> List[dict]:
-    """List all global templates."""
+async def list_templates(group_id: Optional[str] = None) -> List[dict]:
+    """List templates. If group_id provided, shows group-specific + global templates."""
     try:
         pool = await get_pool()
         async with pool.acquire() as conn:
-            rows = await conn.fetch(
-                "SELECT * FROM presentation_templates ORDER BY created_at DESC"
-            )
+            if group_id:
+                rows = await conn.fetch(
+                    "SELECT * FROM presentation_templates WHERE group_id IS NULL OR group_id = $1 ORDER BY created_at DESC",
+                    group_id
+                )
+            else:
+                rows = await conn.fetch(
+                    "SELECT * FROM presentation_templates WHERE group_id IS NULL ORDER BY created_at DESC"
+                )
             return [_template_row_to_dict(row) for row in rows]
     except Exception as e:
         logger.error(f"Error listing templates: {e}")

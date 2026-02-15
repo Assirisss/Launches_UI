@@ -65,12 +65,15 @@ async def init_db():
         logger.info("System prompts table initialized")
 
 
-async def get_system_prompt(block_name: str) -> Optional[Dict[str, Any]]:
+async def get_system_prompt(block_name: str, group_id: Optional[str] = None) -> Optional[Dict[str, Any]]:
     """
     Get system prompt configuration for a specific block.
+    If group_id is provided, first looks for group-specific prompt,
+    then falls back to global prompt (group_id IS NULL).
 
     Args:
         block_name: Block name (e.g., 'offer', 'post_writer', 'objection_handler')
+        group_id: Optional group ID for group-scoped prompts
 
     Returns:
         Prompt configuration as dict or None if not found
@@ -78,11 +81,25 @@ async def get_system_prompt(block_name: str) -> Optional[Dict[str, Any]]:
     try:
         pool = await get_pool()
         async with pool.acquire() as conn:
+            # If group_id provided, try group-specific first
+            if group_id:
+                row = await conn.fetchrow(
+                    """
+                    SELECT prompt_data
+                    FROM system_prompts
+                    WHERE block_name = $1 AND group_id = $2
+                    """,
+                    block_name, group_id
+                )
+                if row:
+                    return json.loads(row['prompt_data']) if isinstance(row['prompt_data'], str) else row['prompt_data']
+
+            # Fallback to global prompt
             row = await conn.fetchrow(
                 """
                 SELECT prompt_data
                 FROM system_prompts
-                WHERE block_name = $1
+                WHERE block_name = $1 AND group_id IS NULL
                 """,
                 block_name
             )
@@ -95,13 +112,14 @@ async def get_system_prompt(block_name: str) -> Optional[Dict[str, Any]]:
         return None
 
 
-async def save_system_prompt(block_name: str, prompt_data: Dict[str, Any]) -> bool:
+async def save_system_prompt(block_name: str, prompt_data: Dict[str, Any], group_id: Optional[str] = None) -> bool:
     """
     Save or update system prompt configuration for a block.
 
     Args:
         block_name: Block name (e.g., 'offer', 'post_writer', 'objection_handler')
         prompt_data: Prompt configuration as dict
+        group_id: Optional group ID for group-scoped prompts
 
     Returns:
         True if successful, False otherwise
@@ -109,29 +127,60 @@ async def save_system_prompt(block_name: str, prompt_data: Dict[str, Any]) -> bo
     try:
         pool = await get_pool()
         async with pool.acquire() as conn:
-            # Используем INSERT ... ON CONFLICT для upsert
-            await conn.execute(
-                """
-                INSERT INTO system_prompts (block_name, prompt_data, updated_at)
-                VALUES ($1, $2, CURRENT_TIMESTAMP)
-                ON CONFLICT (block_name)
-                DO UPDATE SET
-                    prompt_data = EXCLUDED.prompt_data,
-                    updated_at = CURRENT_TIMESTAMP
-                """,
-                block_name, json.dumps(prompt_data)
-            )
+            # Use the unique index on (block_name, COALESCE(group_id, '__global__'))
+            # Check if row exists first, then insert or update
+            if group_id:
+                existing = await conn.fetchrow(
+                    "SELECT id FROM system_prompts WHERE block_name = $1 AND group_id = $2",
+                    block_name, group_id
+                )
+            else:
+                existing = await conn.fetchrow(
+                    "SELECT id FROM system_prompts WHERE block_name = $1 AND group_id IS NULL",
+                    block_name
+                )
 
-            logger.info(f"Saved system prompt for block {block_name}")
+            if existing:
+                if group_id:
+                    await conn.execute(
+                        """
+                        UPDATE system_prompts SET prompt_data = $1, updated_at = CURRENT_TIMESTAMP
+                        WHERE block_name = $2 AND group_id = $3
+                        """,
+                        json.dumps(prompt_data), block_name, group_id
+                    )
+                else:
+                    await conn.execute(
+                        """
+                        UPDATE system_prompts SET prompt_data = $1, updated_at = CURRENT_TIMESTAMP
+                        WHERE block_name = $2 AND group_id IS NULL
+                        """,
+                        json.dumps(prompt_data), block_name
+                    )
+            else:
+                await conn.execute(
+                    """
+                    INSERT INTO system_prompts (block_name, prompt_data, group_id, updated_at)
+                    VALUES ($1, $2, $3, CURRENT_TIMESTAMP)
+                    """,
+                    block_name, json.dumps(prompt_data), group_id
+                )
+
+            logger.info(f"Saved system prompt for block {block_name} (group_id={group_id})")
             return True
     except Exception as e:
         logger.error(f"Error saving system prompt for block {block_name}: {e}", exc_info=True)
         return False
 
 
-async def get_all_system_prompts() -> Dict[str, Any]:
+async def get_all_system_prompts(group_id: Optional[str] = None) -> Dict[str, Any]:
     """
     Get all system prompt configurations.
+    Returns group-specific prompts merged with global fallbacks.
+    Group-specific prompts take priority over global ones.
+
+    Args:
+        group_id: Optional group ID for group-scoped prompts
 
     Returns:
         Dict of all system prompts, keyed by block_name
@@ -139,10 +188,12 @@ async def get_all_system_prompts() -> Dict[str, Any]:
     try:
         pool = await get_pool()
         async with pool.acquire() as conn:
+            # First get global prompts
             rows = await conn.fetch(
                 """
                 SELECT block_name, prompt_data
                 FROM system_prompts
+                WHERE group_id IS NULL
                 """
             )
 
@@ -151,18 +202,34 @@ async def get_all_system_prompts() -> Dict[str, Any]:
                 value = row['prompt_data']
                 result[row['block_name']] = json.loads(value) if isinstance(value, str) else value
 
+            # Override with group-specific prompts if group_id provided
+            if group_id:
+                group_rows = await conn.fetch(
+                    """
+                    SELECT block_name, prompt_data
+                    FROM system_prompts
+                    WHERE group_id = $1
+                    """,
+                    group_id
+                )
+                for row in group_rows:
+                    value = row['prompt_data']
+                    result[row['block_name']] = json.loads(value) if isinstance(value, str) else value
+
             return result
     except Exception as e:
         logger.error(f"Error getting all system prompts: {e}", exc_info=True)
         return {}
 
 
-async def delete_system_prompt(block_name: str) -> bool:
+async def delete_system_prompt(block_name: str, group_id: Optional[str] = None) -> bool:
     """
     Delete system prompt configuration for a block.
+    If group_id is provided, deletes only the group-specific prompt.
 
     Args:
         block_name: Block name to delete
+        group_id: Optional group ID
 
     Returns:
         True if successful, False otherwise
@@ -170,15 +237,24 @@ async def delete_system_prompt(block_name: str) -> bool:
     try:
         pool = await get_pool()
         async with pool.acquire() as conn:
-            await conn.execute(
-                """
-                DELETE FROM system_prompts
-                WHERE block_name = $1
-                """,
-                block_name
-            )
+            if group_id:
+                await conn.execute(
+                    """
+                    DELETE FROM system_prompts
+                    WHERE block_name = $1 AND group_id = $2
+                    """,
+                    block_name, group_id
+                )
+            else:
+                await conn.execute(
+                    """
+                    DELETE FROM system_prompts
+                    WHERE block_name = $1 AND group_id IS NULL
+                    """,
+                    block_name
+                )
 
-            logger.info(f"Deleted system prompt for block {block_name}")
+            logger.info(f"Deleted system prompt for block {block_name} (group_id={group_id})")
             return True
     except Exception as e:
         logger.error(f"Error deleting system prompt for block {block_name}: {e}", exc_info=True)

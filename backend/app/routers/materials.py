@@ -47,7 +47,7 @@ logger = logging.getLogger(__name__)
 async def get_materials_list(current_user: dict = Depends(get_current_user)):
     """Get list of all materials for the current user."""
     try:
-        materials = await list_materials(current_user["id"])
+        materials = await list_materials(current_user["id"], group_id=current_user.get("group_id"))
         return materials
     except Exception as e:
         logger.error(f"Error getting materials: {e}")

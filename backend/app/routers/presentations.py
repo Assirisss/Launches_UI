@@ -61,9 +61,9 @@ async def list_presentations(current_user: dict = Depends(get_current_user)):
 
 @router.get("/templates", response_model=List[TemplateResponse])
 async def list_templates(current_user: dict = Depends(get_current_user)):
-    """List all global templates (available to all users)."""
+    """List templates available to the user (group-specific + global)."""
     try:
-        return await presentation_service.list_templates()
+        return await presentation_service.list_templates(group_id=current_user.get("group_id"))
     except Exception as e:
         logger.error(f"Error listing templates: {e}")
         raise HTTPException(status_code=500, detail=str(e))
@@ -71,9 +71,9 @@ async def list_templates(current_user: dict = Depends(get_current_user)):
 
 @router.get("/shared", response_model=List[PresentationListItem])
 async def list_shared_presentations(current_user: dict = Depends(get_current_user)):
-    """List all shared presentations (visible to all users)."""
+    """List shared presentations visible to the user (group-specific + global)."""
     try:
-        return await presentation_service.list_shared_presentations()
+        return await presentation_service.list_shared_presentations(group_id=current_user.get("group_id"))
     except Exception as e:
         logger.error(f"Error listing shared presentations: {e}")
         raise HTTPException(status_code=500, detail=str(e))
@@ -84,7 +84,7 @@ async def get_presentation(pres_id: str, current_user: dict = Depends(get_curren
     """Get a presentation by ID (own or shared)."""
     result = await presentation_service.get_presentation(pres_id, current_user["id"])
     if not result:
-        result = await presentation_service.get_shared_presentation(pres_id)
+        result = await presentation_service.get_shared_presentation(pres_id, group_id=current_user.get("group_id"))
     if not result:
         raise HTTPException(status_code=404, detail="Презентация не найдена")
     return result
@@ -116,7 +116,7 @@ async def delete_presentation(pres_id: str, current_user: dict = Depends(get_cur
 @router.post("/{pres_id}/share", response_model=PresentationResponse)
 async def toggle_share(pres_id: str, data: ShareRequest, current_user: dict = Depends(get_current_active_admin)):
     """Toggle shared status of a presentation (admin only, own presentations)."""
-    result = await presentation_service.toggle_shared(pres_id, current_user["id"], data.is_shared)
+    result = await presentation_service.toggle_shared(pres_id, current_user["id"], data.is_shared, group_id=current_user.get("group_id"))
     if not result:
         raise HTTPException(status_code=404, detail="Презентация не найдена")
     return result
@@ -232,6 +232,7 @@ async def create_template(data: TemplateCreate, current_user: dict = Depends(get
             title=data.title,
             slides_data=data.slides_data,
             created_by=current_user["id"],
+            group_id=current_user.get("group_id"),
         )
         return result
     except Exception as e:
