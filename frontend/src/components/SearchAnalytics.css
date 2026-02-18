@@ -1,0 +1,54 @@
+.search-analytics-container {
+  width: 100%;
+  min-height: 100vh;
+}
+
+.search-analytics-header {
+  padding: 30px 30px 0 30px;
+  margin-bottom: 0;
+}
+
+.search-analytics-header h2 {
+  color: #ffffff;
+  margin-bottom: 24px;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+}
+
+.search-analytics-nav {
+  display: inline-flex;
+  gap: 4px;
+  background: rgba(118, 118, 128, 0.24);
+  padding: 3px;
+  border-radius: 12px;
+  backdrop-filter: blur(10px);
+  margin-top: 0;
+}
+
+.search-analytics-nav a {
+  padding: 8px 16px;
+  text-decoration: none;
+  color: #ffffff;
+  border-radius: 9px;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  font-size: 15px;
+  font-weight: 500;
+  white-space: nowrap;
+  background: transparent;
+  border: none;
+}
+
+.search-analytics-nav a:hover:not(.active) {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.search-analytics-nav a.active {
+  background: #636366;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.2);
+  color: #ffffff;
+}
+
+.search-analytics-content {
+  margin-top: 0;
+}

@@ -395,6 +395,13 @@ function ExpertSelection() {
             💼 Коллекция офферов
           </button>
           <button
+            className="expert-offers-library-button"
+            onClick={() => navigate('/objections')}
+            title="Отработка возражений"
+          >
+            💬 Отработка возражений
+          </button>
+          <button
             className="expert-add-folder-button"
             onClick={() => setShowAddFolderModal(true)}
             title="Создать папку для экспертов"

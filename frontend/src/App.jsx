@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react'
+import React from 'react'
 import { BrowserRouter as Router, Routes, Route, Link, Navigate, useLocation } from 'react-router-dom'
 import BookUploader from './components/BookUploader'
 import LightRAGWebUI from './components/LightRAGWebUI'
@@ -52,19 +52,21 @@ function Sidebar() {
           <span className="nav-icon">👤</span>
           <span className="nav-text">Подбор Эксперта</span>
         </Link>
+        {(user?.role === 'admin' || user?.role === 'pro' || user?.role === 'super_admin') && (
+          <Link
+            to="/auto-search"
+            className={`nav-item ${location.pathname === '/auto-search' ? 'active' : ''}`}
+          >
+            <span className="nav-icon">🔍</span>
+            <span className="nav-text">Авто-Поиск</span>
+          </Link>
+        )}
         <Link
           to="/expert-work"
           className={`nav-item ${location.pathname.startsWith('/expert-work') ? 'active' : ''}`}
         >
           <span className="nav-icon">💼</span>
           <span className="nav-text">Работа с экспертом</span>
-        </Link>
-        <Link
-          to="/objections"
-          className={`nav-item ${location.pathname.startsWith('/objections') ? 'active' : ''}`}
-        >
-          <span className="nav-icon">💬</span>
-          <span className="nav-text">Отработка возражений</span>
         </Link>
         <Link
           to="/tools"
@@ -88,22 +90,13 @@ function Sidebar() {
           <span className="nav-text">Настройки</span>
         </Link>
         {(user?.role === 'admin' || user?.role === 'pro' || user?.role === 'super_admin') && (
-          <>
-            <Link
-              to="/auto-search"
-              className={`nav-item ${location.pathname === '/auto-search' ? 'active' : ''}`}
-            >
-              <span className="nav-icon">🔍</span>
-              <span className="nav-text">Авто-Поиск</span>
-            </Link>
-            <Link
-              to="/telegram-bot"
-              className={`nav-item ${location.pathname === '/telegram-bot' ? 'active' : ''}`}
-            >
-              <span className="nav-icon">🤖</span>
-              <span className="nav-text">Telegram Бот</span>
-            </Link>
-          </>
+          <Link
+            to="/telegram-bot"
+            className={`nav-item ${location.pathname === '/telegram-bot' ? 'active' : ''}`}
+          >
+            <span className="nav-icon">🤖</span>
+            <span className="nav-text">Telegram Бот</span>
+          </Link>
         )}
         {(user?.role === 'admin' || user?.role === 'super_admin') && (
           <>
@@ -157,7 +150,7 @@ function App() {
   if (import.meta.env.DEV) {
     console.log('App component rendered');
   }
-  
+
   try {
     return (
       <Router>
