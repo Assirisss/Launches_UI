@@ -208,6 +208,10 @@ function Settings() {
                 {renderUsageBar(usageStats.transcription?.daily_used || 0, usageStats.transcription?.daily_limit, 'Сегодня')}
                 {usageStats.transcription?.monthly_limit != null && renderUsageBar(usageStats.transcription?.monthly_used || 0, usageStats.transcription?.monthly_limit, 'В месяце')}
               </div>
+              <div className="settings-usage-group">
+                <h3 className="settings-usage-group-title">Автопоиск каналов</h3>
+                {renderUsageBar(usageStats.channel_search?.daily_used || 0, usageStats.channel_search?.daily_limit, 'Сегодня')}
+              </div>
             </div>
           ) : (
             <p className="settings-field-description">Не удалось загрузить статистику</p>

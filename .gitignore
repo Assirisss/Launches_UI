@@ -107,4 +107,11 @@ books/*.pdf
 /files_for_test/tg_channel_audio.mp3
 /files_for_test/IMG_7952.MOV
 materials/
+media/
 telegram_sessions/
+
+# Demo videos (large binary files — host on CDN in production)
+frontend/public/videos/*.mp4
+frontend/public/videos/posters/*.jpg
+remotion/public/recordings/*.mp4
+remotion/node_modules/

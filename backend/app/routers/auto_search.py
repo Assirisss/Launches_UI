@@ -15,10 +15,19 @@ from backend.app.services.auto_search_service import (
     get_unscanned_channels,
     get_channel_by_id,
     mark_as_scanned,
+    create_folder,
+    list_folders,
+    get_folder,
+    update_folder,
+    delete_folder,
 )
 from backend.app.models.auto_search import (
     StartScanRequest,
     StartScanResponse,
+    AddChannelRequest as AddChannelModel,
+    FolderCreate,
+    FolderUpdate,
+    FolderResponse,
     ChannelResponse as NewChannelResponse,
     ChannelsListResponse as NewChannelsListResponse,
     ScanProgressUpdate,
@@ -27,6 +36,7 @@ from backend.app.models.auto_search import (
     ScanCancelled,
 )
 from backend.app.services.scan_manager import scan_manager
+from backend.app.services.usage_service import check_quota, record_usage
 
 logger = logging.getLogger(__name__)
 
@@ -54,11 +64,6 @@ except ImportError as e:
 router = APIRouter(prefix="/auto-search", tags=["AutoSearch"])
 
 
-class AddChannelRequest(BaseModel):
-    """Request model for adding a channel."""
-    channel: str
-
-
 class ChannelResponse(BaseModel):
     """Channel response model."""
     id: str
@@ -74,6 +79,7 @@ class ChannelResponse(BaseModel):
     parent_id: Optional[str] = None
     depth: int = 0
     is_scanned: bool = False
+    folder_id: Optional[str] = None
     created_at: datetime
     updated_at: datetime
 
@@ -96,6 +102,76 @@ class ScanResponse(BaseModel):
     total_scanned: int
     message: str
     channels_exhausted: bool = False
+
+
+# --- Folder endpoints ---
+
+@router.post("/folders", response_model=FolderResponse)
+async def create_folder_endpoint(
+    request: FolderCreate,
+    admin_user: dict = Depends(get_current_active_pro_or_admin)
+):
+    """Create a new auto-search folder."""
+    user_id = admin_user["id"]
+    try:
+        folder = await create_folder(user_id, request.name, request.color)
+        return FolderResponse(**folder)
+    except Exception as e:
+        logger.error(f"Error creating folder: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to create folder: {str(e)}")
+
+
+@router.get("/folders", response_model=List[FolderResponse])
+async def list_folders_endpoint(
+    admin_user: dict = Depends(get_current_active_pro_or_admin)
+):
+    """List all folders with channel counts."""
+    user_id = admin_user["id"]
+    try:
+        folders = await list_folders(user_id)
+        return [FolderResponse(**f) for f in folders]
+    except Exception as e:
+        logger.error(f"Error listing folders: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to list folders: {str(e)}")
+
+
+@router.put("/folders/{folder_id}", response_model=FolderResponse)
+async def update_folder_endpoint(
+    folder_id: str,
+    request: FolderUpdate,
+    admin_user: dict = Depends(get_current_active_pro_or_admin)
+):
+    """Update a folder."""
+    user_id = admin_user["id"]
+    try:
+        folder = await update_folder(folder_id, user_id, request.name, request.color, request.position)
+        if not folder:
+            raise HTTPException(status_code=404, detail="Folder not found")
+        return FolderResponse(**folder)
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error updating folder: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to update folder: {str(e)}")
+
+
+@router.delete("/folders/{folder_id}")
+async def delete_folder_endpoint(
+    folder_id: str,
+    admin_user: dict = Depends(get_current_active_pro_or_admin)
+):
+    """Delete a folder and all its channels."""
+    user_id = admin_user["id"]
+    try:
+        deleted = await delete_folder(folder_id, user_id)
+        if not deleted:
+            raise HTTPException(status_code=404, detail="Folder not found")
+        return {"message": "Folder deleted successfully"}
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error deleting folder: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to delete folder: {str(e)}")
 
 
 async def get_channel_info(client, channel_username: str) -> Optional[dict]:
@@ -252,19 +328,27 @@ async def get_similar_channels(client, channel_username: str) -> List[str]:
 
 
 @router.get("/channels", response_model=ChannelsListResponse)
-async def get_channels(admin_user: dict = Depends(get_current_active_pro_or_admin)):
+async def get_channels(
+    folder_id: Optional[str] = None,
+    show_all: bool = True,
+    admin_user: dict = Depends(get_current_active_pro_or_admin)
+):
     """
-    Get list of channels for current user.
-    
-    Admin only endpoint.
-    
-    Returns:
-        ChannelsListResponse with list of channels
+    Get list of channels for current user, optionally filtered by folder.
+
+    Query params:
+        folder_id: Filter by folder ID. If omitted and show_all=True, returns all channels.
+        show_all: If True (default) and no folder_id, returns all channels. If False and no folder_id, returns unfiled channels.
     """
     try:
         user_id = admin_user["id"]
-        channels = await list_channels(user_id)
-        
+        if folder_id:
+            channels = await list_channels(user_id, folder_id=folder_id)
+        elif show_all:
+            channels = await list_channels(user_id)  # default "__unset__" = all
+        else:
+            channels = await list_channels(user_id, folder_id=None)
+
         return ChannelsListResponse(
             channels=[ChannelResponse(**ch) for ch in channels],
             total=len(channels)
@@ -279,22 +363,17 @@ async def get_channels(admin_user: dict = Depends(get_current_active_pro_or_admi
 
 @router.post("/channels", response_model=ChannelResponse)
 async def add_channel(
-    request: AddChannelRequest,
+    request: AddChannelModel,
     admin_user: dict = Depends(get_current_active_pro_or_admin)
 ):
     """
-    Add a channel to the user's list.
-    
-    Admin only endpoint.
-    
+    Add a channel to the user's list, optionally into a folder.
+
     Args:
-        request: AddChannelRequest with channel URL or username
-        
-    Returns:
-        ChannelResponse with added channel info
+        request: AddChannelRequest with channel URL/username and optional folder_id
     """
     user_id = admin_user["id"]
-    
+
     # Parse and validate channel username
     try:
         channel_username = extract_channel_username(request.channel)
@@ -305,13 +384,20 @@ async def add_channel(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Invalid channel format: {str(e)}"
         )
-    
+
+    # Validate folder exists if provided
+    if request.folder_id:
+        folder = await get_folder(request.folder_id, user_id)
+        if not folder:
+            raise HTTPException(status_code=404, detail="Folder not found")
+
     # Add channel to database (without fetching info yet)
     try:
         channel = await upsert_channel(
             user_id=user_id,
             channel=channel_username,
-            source="seed"
+            source="seed",
+            folder_id=request.folder_id
         )
         return ChannelResponse(**channel)
     except Exception as e:
@@ -382,8 +468,20 @@ async def scan_channels(
         )
     
     user_id = admin_user["id"]
+    user_role = admin_user.get("role", "user")
     limit = min(request.limit, 50)  # Cap at 50 to prevent abuse
-    
+
+    # Check channel_search quota (skip for super_admin)
+    if user_role != "super_admin":
+        quota = await check_quota(user_id, "channel_search")
+        if not quota["allowed"]:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Достигнут дневной лимит автопоиска каналов. Попробуйте завтра."
+            )
+        remaining = (quota["daily_limit"] - quota["daily_used"]) if quota["daily_limit"] else limit
+        limit = min(limit, remaining)
+
     # Get seed channels from database
     try:
         seed_channels = await get_channel_usernames(user_id)
@@ -485,6 +583,7 @@ async def scan_channels(
                 # Only increment counter for NEW channels
                 if result.get("is_new", False):
                     new_channels_found += 1
+                    await record_usage(user_id, "channel_search", "auto-search/scan")
                     logger.info(f"Found new channel: {channel_username} ({new_channels_found}/{limit})")
                 else:
                     logger.info(f"Updated existing channel: {channel_username}")
@@ -592,10 +691,30 @@ async def start_scan(
         )
 
     user_id = admin_user["id"]
+    user_role = admin_user.get("role", "user")
+    scan_folder_id = request.folder_id
 
-    # Get unscanned channels
+    # Check channel_search quota (skip for super_admin)
+    effective_limit = request.limit
+    if user_role != "super_admin":
+        quota = await check_quota(user_id, "channel_search")
+        if not quota["allowed"]:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Достигнут дневной лимит автопоиска каналов. Попробуйте завтра."
+            )
+        remaining = (quota["daily_limit"] - quota["daily_used"]) if quota["daily_limit"] else request.limit
+        effective_limit = min(request.limit, remaining)
+
+    # Validate folder exists if provided
+    if scan_folder_id:
+        folder = await get_folder(scan_folder_id, user_id)
+        if not folder:
+            raise HTTPException(status_code=404, detail="Folder not found")
+
+    # Get unscanned channels (scoped to folder if provided)
     try:
-        channels_to_scan = await get_unscanned_channels(user_id)
+        channels_to_scan = await get_unscanned_channels(user_id, folder_id=scan_folder_id if scan_folder_id else "__unset__")
         if not channels_to_scan:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -654,8 +773,9 @@ async def start_scan(
             task_id=task_id,
             user_id=user_id,
             channels_to_scan=channels_to_scan,
-            limit=request.limit,
-            min_subscribers=request.min_subscribers
+            limit=effective_limit,
+            min_subscribers=request.min_subscribers,
+            folder_id=scan_folder_id
         )
     )
 
@@ -671,7 +791,8 @@ async def process_scan_task(
     user_id: str,
     channels_to_scan: List[dict],
     limit: int,
-    min_subscribers: Optional[int]
+    min_subscribers: Optional[int],
+    folder_id: Optional[str] = None
 ):
     """
     Background scan processing with WebSocket progress updates.
@@ -826,11 +947,13 @@ async def process_scan_task(
                         engagement=engagement,
                         source="discovered",
                         parent_id=parent_id,  # HIERARCHY
-                        depth=parent_depth + 1
+                        depth=parent_depth + 1,
+                        folder_id=folder_id
                     )
 
                     if result.get("is_new", False):
                         total_found += 1
+                        await record_usage(user_id, "channel_search", "auto-search/scan/start")
 
                         # Send progress
                         await scan_manager.send_progress(task_id, ScanProgressUpdate(

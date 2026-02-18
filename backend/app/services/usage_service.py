@@ -11,6 +11,7 @@ logger = logging.getLogger(__name__)
 DEFAULT_LIMITS = {
     "llm": {"daily": 100, "monthly": 1500},
     "transcription": {"daily": 2, "monthly": None},
+    "channel_search": {"daily": 100, "monthly": None},
 }
 
 

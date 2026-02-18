@@ -12,6 +12,34 @@ class ScanStatus(str, Enum):
     SCANNED = "scanned"      # Green circle
 
 
+# --- Folder models ---
+
+class FolderCreate(BaseModel):
+    """Request to create a folder."""
+    name: str = Field(..., min_length=1, max_length=255)
+    color: Optional[str] = None
+
+
+class FolderUpdate(BaseModel):
+    """Request to update a folder."""
+    name: Optional[str] = Field(None, min_length=1, max_length=255)
+    color: Optional[str] = None
+    position: Optional[int] = None
+
+
+class FolderResponse(BaseModel):
+    """Folder response model."""
+    id: str
+    name: str
+    color: Optional[str] = None
+    position: int = 0
+    channel_count: int = 0
+    created_at: datetime
+    updated_at: datetime
+
+
+# --- Channel models ---
+
 class ChannelResponse(BaseModel):
     """Channel model with hierarchy support."""
     id: str
@@ -29,6 +57,9 @@ class ChannelResponse(BaseModel):
     parent_id: Optional[str] = None
     depth: int = 0
     is_scanned: bool = False
+
+    # Folder
+    folder_id: Optional[str] = None
 
     created_at: datetime
     updated_at: datetime
@@ -73,10 +104,17 @@ class ScanCancelled(BaseModel):
     timestamp: datetime = Field(default_factory=datetime.utcnow)
 
 
+class AddChannelRequest(BaseModel):
+    """Request to add a channel."""
+    channel: str
+    folder_id: Optional[str] = None
+
+
 class StartScanRequest(BaseModel):
     """Request to start a scan."""
     limit: int = Field(default=20, ge=1, le=50)
     min_subscribers: Optional[int] = None
+    folder_id: Optional[str] = None
 
 
 class StartScanResponse(BaseModel):

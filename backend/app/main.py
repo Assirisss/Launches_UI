@@ -48,7 +48,7 @@ from backend.app.services.telegram_bot_service import init_telegram_bot_tables
 from backend.app.services.rate_limit_service import init_login_attempts_table
 from backend.app.services.email_verification_service import init_email_verification_table
 from backend.app.services.password_reset_service import init_password_reset_table
-from backend.app.services.auto_search_service import init_auto_search_table
+from backend.app.services.auto_search_service import init_auto_search_table, init_auto_search_folders_table
 from backend.app.services.trends_service import init_trends_tables
 from backend.app.services.group_service import init_groups_table
 from backend.app.services.usage_service import init_usage_tables
@@ -84,6 +84,8 @@ async def lifespan(app: FastAPI):
     await init_telegram_bot_tables()
     # Initialize auto-search channels table
     await init_auto_search_table()
+    # Initialize auto-search folders table (must be after channels table)
+    await init_auto_search_folders_table()
     # Initialize trends tables
     await init_trends_tables()
     # Initialize groups table and migrations
