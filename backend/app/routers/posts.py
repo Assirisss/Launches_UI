@@ -14,7 +14,6 @@ from pydantic import BaseModel, Field
 import httpx
 
 from backend.app.services import LLMService, EmbeddingService, QdrantService
-from backend.app.services.embedding_service import get_user_embedding_api_key
 from backend.app.core.dependencies import get_current_user, make_quota_dependency
 
 router = APIRouter(prefix="/posts", tags=["Posts"])
@@ -22,7 +21,6 @@ logger = logging.getLogger(__name__)
 
 LIGHTRAG_URL = os.getenv("LIGHTRAG_URL", "http://lightrag:9621")
 DEEPSEEK_API_KEY = os.getenv("DEEPSEEK_API_KEY", "")
-DEEPSEEK_API_URL = os.getenv("DEEPSEEK_API_URL", "https://api.deepseek.com")
 
 # Lazy service initialization
 embedding_service = None
@@ -135,8 +133,7 @@ async def generate_post(request: PostGenerateRequest, current_user: dict = Depen
             add_log(f"Запрос к Qdrant: '{search_query}'", "info")
             
             try:
-                # Use DEEPSEEK_API_KEY for embeddings
-                embedding = get_embedding_service(api_key=DEEPSEEK_API_KEY)
+                embedding = get_embedding_service()
                 qdrant = get_qdrant_service()
 
                 # Check if collection exists
@@ -313,8 +310,6 @@ async def generate_post(request: PostGenerateRequest, current_user: dict = Depen
         add_log("Генерация поста...", "info")
 
         llm = get_llm_service()
-        llm.set_api_key(DEEPSEEK_API_KEY)
-        llm.api_url = DEEPSEEK_API_URL
 
         # Always use DeepSeek model
         llm_model = "deepseek-chat"
@@ -516,8 +511,6 @@ async def regenerate_post(request: PostRegenerateRequest, current_user: dict = D
 
         # Get LLM service
         llm = get_llm_service()
-        llm.set_api_key(DEEPSEEK_API_KEY)
-        llm.api_url = DEEPSEEK_API_URL
 
         # Always use DeepSeek model
         llm_model = "deepseek-chat"
