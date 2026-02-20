@@ -1,8 +1,7 @@
 import React from 'react';
 import { Routes, Route, Link, useLocation, Outlet } from 'react-router-dom';
-import Transcriber from './Transcriber';
 import GrammarChecker from './GrammarChecker';
-import Extract from './Extract';
+import VideoUnpack from './VideoUnpack';
 import './Tools.css';
 
 function Tools() {
@@ -14,10 +13,10 @@ function Tools() {
         <h2>Инструменты</h2>
         <nav className="tools-nav">
           <Link
-            to="/tools/transcribe"
-            className={location.pathname === '/tools/transcribe' || location.pathname === '/tools' ? 'active' : ''}
+            to="/tools/unpack"
+            className={location.pathname === '/tools/unpack' || location.pathname === '/tools' ? 'active' : ''}
           >
-            Транскрибация
+            Распаковка видео
           </Link>
           <Link
             to="/tools/grammar"
@@ -25,20 +24,13 @@ function Tools() {
           >
             Проверка грамматики
           </Link>
-          <Link
-            to="/tools/extract"
-            className={location.pathname === '/tools/extract' ? 'active' : ''}
-          >
-            Выжимка
-          </Link>
         </nav>
       </div>
       <div className="tools-content">
         <Routes>
-          <Route path="transcribe" element={<Transcriber />} />
+          <Route path="unpack" element={<VideoUnpack />} />
           <Route path="grammar" element={<GrammarChecker />} />
-          <Route path="extract" element={<Extract />} />
-          <Route index element={<Transcriber />} />
+          <Route index element={<VideoUnpack />} />
         </Routes>
       </div>
     </div>
