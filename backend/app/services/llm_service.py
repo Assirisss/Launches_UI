@@ -1,4 +1,4 @@
-"""Service for text generation using Polza.AI"""
+"""Service for text generation using DeepSeek API"""
 
 import os
 import logging
@@ -9,47 +9,25 @@ from tenacity import retry, stop_after_attempt, wait_exponential
 logger = logging.getLogger(__name__)
 
 
-async def get_user_api_key(user_id: str) -> Optional[str]:
-    """
-    Get user's Polza API key from settings.
-
-    Args:
-        user_id: User ID to get the key for
-
-    Returns:
-        API key string or None if not set
-    """
-    from backend.app.services.user_settings_service import get_user_setting
-
-    try:
-        settings = await get_user_setting(user_id, "polza_api_key")
-        if settings and settings.get("api_key"):
-            return settings["api_key"]
-    except Exception as e:
-        logger.error(f"Error getting user API key: {e}")
-
-    return None
-
-
 class LLMService:
-    """Service for text generation via Polza.AI API (OpenAI-compatible)"""
+    """Service for text generation via DeepSeek API (OpenAI-compatible)"""
 
     def __init__(
         self,
         api_key: Optional[str] = None,
-        api_url: str = "https://api.polza.ai/v1",
-        model: str = "gpt-4o",
+        api_url: Optional[str] = None,
+        model: str = "deepseek-chat",
     ):
         """
         Initialize LLM service
 
         Args:
-            api_key: Polza.AI API key (default: from POLZA_AI_API_KEY env var)
-            api_url: Polza.AI API URL (default: https://api.polza.ai/v1)
-            model: Model name (default: gpt-4o)
+            api_key: DeepSeek API key (default: from DEEPSEEK_API_KEY env var)
+            api_url: DeepSeek API URL (default: from DEEPSEEK_API_URL env var or https://api.deepseek.com)
+            model: Model name (default: deepseek-chat)
         """
-        self.api_key = api_key or os.getenv("POLZA_AI_API_KEY", "")
-        self.api_url = api_url.rstrip("/")
+        self.api_key = api_key or os.getenv("DEEPSEEK_API_KEY", "")
+        self.api_url = (api_url or os.getenv("DEEPSEEK_API_URL", "https://api.deepseek.com")).rstrip("/")
         self.model = model
 
     def set_api_key(self, api_key: str):
@@ -79,29 +57,17 @@ class LLMService:
             Generated text
         """
         if not self.api_key:
-            raise ValueError("Polza.AI API key is required. Set POLZA_AI_API_KEY environment variable.")
+            raise ValueError("DeepSeek API key is required. Set DEEPSEEK_API_KEY environment variable.")
 
         model_name = override_model or self.model
 
         messages = []
 
-        # For YandexGPT models, some may not support system role
-        # If model is YandexGPT, include system prompt in user message
-        is_yandex = "yandex" in model_name.lower()
-        
         if system_prompt and system_prompt.strip():
-            if is_yandex:
-                # For YandexGPT, combine system and user prompts
-                combined_prompt = f"{system_prompt}\n\n{prompt}"
-                messages.append({"role": "user", "content": combined_prompt})
-                logger.info(f"LLMService: YandexGPT - System prompt combined with user prompt "
-                          f"(system: {len(system_prompt)} chars, user: {len(prompt)} chars, total: {len(combined_prompt)} chars)")
-            else:
-                messages.append({"role": "system", "content": system_prompt})
-                messages.append({"role": "user", "content": prompt})
-                logger.info(f"LLMService: System prompt added ({len(system_prompt)} chars), user prompt ({len(prompt)} chars)")
+            messages.append({"role": "system", "content": system_prompt})
+            messages.append({"role": "user", "content": prompt})
+            logger.info(f"LLMService: System prompt added ({len(system_prompt)} chars), user prompt ({len(prompt)} chars)")
         else:
-            # No system prompt, just user prompt
             messages.append({"role": "user", "content": prompt})
             logger.info(f"LLMService: User prompt only ({len(prompt)} chars)")
 
@@ -114,7 +80,6 @@ class LLMService:
         if max_tokens:
             payload["max_tokens"] = max_tokens
 
-        # Log payload for debugging (without sensitive data)
         logger.info(f"LLMService: Sending request to {self.api_url}/chat/completions")
         logger.info(f"LLMService: Model: {model_name}, Messages count: {len(messages)}")
         logger.info(f"LLMService: Total prompt length: {sum(len(m.get('content', '')) for m in messages)} chars")
@@ -133,7 +98,6 @@ class LLMService:
                 response.raise_for_status()
                 data = response.json()
             except httpx.HTTPStatusError as e:
-                # Log detailed error information
                 error_detail = "Unknown error"
                 try:
                     error_data = e.response.json()
@@ -142,25 +106,23 @@ class LLMService:
                 except:
                     error_detail = str(e.response.text)
                     logger.error(f"LLMService: API error (non-JSON): {error_detail}")
-                
+
                 logger.error(f"LLMService: HTTP {e.response.status_code} error: {error_detail}")
                 raise ValueError(f"API error ({e.response.status_code}): {error_detail}")
             except httpx.RequestError as e:
                 logger.error(f"LLMService: Request error: {e}")
                 raise ValueError(f"Request error: {str(e)}")
 
-            # Log response usage if available
             if "usage" in data:
                 usage = data["usage"]
                 logger.info(f"LLMService: API usage - prompt_tokens: {usage.get('prompt_tokens', 0)}, "
                           f"completion_tokens: {usage.get('completion_tokens', 0)}, "
                           f"total_tokens: {usage.get('total_tokens', 0)}")
 
-            # Extract text from response
             if "choices" in data and len(data["choices"]) > 0:
                 result = data["choices"][0]["message"]["content"]
                 logger.info(f"LLMService: Response received ({len(result)} chars)")
                 return result
             else:
                 logger.error(f"LLMService: Invalid response from API: {data}")
-                raise ValueError("Invalid response from Polza.AI API")
+                raise ValueError("Invalid response from DeepSeek API")

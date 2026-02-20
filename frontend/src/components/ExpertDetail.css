@@ -14,10 +14,10 @@
 
 .expert-detail-back-button {
   padding: 10px 20px;
-  background: #2a2a2a;
+  background: rgba(255, 255, 255, 0.06);
   color: #ffffff;
-  border: 1px solid #3a3a3a;
-  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
   font-size: 14px;
   cursor: pointer;
   transition: all 0.2s;
@@ -25,8 +25,8 @@
 }
 
 .expert-detail-back-button:hover {
-  background: #3a3a3a;
-  border-color: #4a4a4a;
+  background: rgba(255, 255, 255, 0.10);
+  border-color: rgba(255, 255, 255, 0.15);
 }
 
 .expert-detail-title {
@@ -37,10 +37,13 @@
 }
 
 .expert-detail-content {
-  background: #1a1a1a;
+  background: rgba(255, 255, 255, 0.04);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   padding: 30px;
-  border-radius: 8px;
-  border: 1px solid #2a2a2a;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.2);
 }
 
 .expert-detail-loading,
@@ -72,7 +75,7 @@
   font-size: 1.5em;
   margin: 0 0 20px 0;
   padding-bottom: 10px;
-  border-bottom: 2px solid #3a3a3a;
+  border-bottom: 2px solid rgba(255, 255, 255, 0.08);
 }
 
 .expert-detail-info-grid {
@@ -101,9 +104,9 @@
   color: #ffffff;
   font-size: 16px;
   padding: 12px;
-  background: #2a2a2a;
-  border-radius: 6px;
-  border: 1px solid #3a3a3a;
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
   word-wrap: break-word;
   min-height: 44px;
   height: 44px;
@@ -132,9 +135,9 @@
   padding: 30px;
   text-align: center;
   color: #666;
-  background: #252525;
-  border-radius: 6px;
-  border: 1px dashed #3a3a3a;
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 12px;
+  border: 1px dashed rgba(255, 255, 255, 0.08);
 }
 
 .expert-detail-placeholder p {
@@ -217,8 +220,8 @@
 }
 
 .expert-detail-clickable:hover {
-  background: #333333;
-  border-color: #4a4a4a;
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.10);
 }
 
 .expert-detail-clickable:hover::after {
@@ -234,7 +237,7 @@
 }
 
 .expert-detail-clickable:active {
-  background: #2a2a2a;
+  background: rgba(255, 255, 255, 0.04);
 }
 
 /* Priority badge doesn't need edit icon padding */
@@ -276,7 +279,7 @@
 
 .expert-detail-editable {
   flex: 1;
-  background: #2a2a2a;
+  background: rgba(255, 255, 255, 0.06);
   border: 2px solid #4A90E2;
   border-radius: 6px;
   color: #ffffff;
@@ -509,7 +512,7 @@
 .expert-detail-parse-section {
   margin-top: 20px;
   padding-top: 20px;
-  border-top: 1px solid #3a3a3a;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -637,9 +640,9 @@
 .expert-detail-analysis-result {
   margin-top: 20px;
   padding: 20px;
-  background: #2a2a2a;
-  border-radius: 8px;
-  border: 1px solid #3a3a3a;
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
 }
 
 .expert-detail-analysis-result h4 {
@@ -647,7 +650,7 @@
   font-size: 1.2em;
   margin: 0 0 20px 0;
   padding-bottom: 12px;
-  border-bottom: 2px solid #3a3a3a;
+  border-bottom: 2px solid rgba(255, 255, 255, 0.08);
 }
 
 .analysis-section {
@@ -666,10 +669,10 @@
 }
 
 .analysis-post-info {
-  background: #1a1a1a;
+  background: rgba(255, 255, 255, 0.03);
   padding: 16px;
-  border-radius: 6px;
-  border: 1px solid #3a3a3a;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -681,7 +684,7 @@
   align-items: flex-start;
   gap: 16px;
   padding-bottom: 12px;
-  border-bottom: 1px solid #2a2a2a;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
 }
 
 .analysis-info-row:last-child {
@@ -706,10 +709,10 @@
 
 /* Engagement Block */
 .analysis-engagement {
-  background: #1a1a1a;
+  background: rgba(255, 255, 255, 0.03);
   padding: 20px;
-  border-radius: 6px;
-  border: 1px solid #3a3a3a;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: 20px;
@@ -720,9 +723,9 @@
   flex-direction: column;
   gap: 8px;
   padding: 16px;
-  background: #252525;
-  border-radius: 6px;
-  border: 1px solid #3a3a3a;
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
 }
 
 .analysis-metric-label {
@@ -754,9 +757,9 @@
 .expert-detail-expert-analysis {
   margin-top: 20px;
   padding: 20px;
-  background: #2a2a2a;
-  border-radius: 8px;
-  border: 1px solid #3a3a3a;
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
 }
 
 .expert-detail-expert-analysis h4 {
@@ -764,7 +767,7 @@
   font-size: 1.2em;
   margin: 0 0 20px 0;
   padding-bottom: 12px;
-  border-bottom: 2px solid #3a3a3a;
+  border-bottom: 2px solid rgba(255, 255, 255, 0.08);
 }
 
 .expert-analysis-cards {
@@ -774,17 +777,17 @@
 }
 
 .expert-analysis-card {
-  background: #1a1a1a;
+  background: rgba(255, 255, 255, 0.03);
   padding: 20px;
-  border-radius: 8px;
-  border: 1px solid #3a3a3a;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
   display: flex;
   flex-direction: column;
   transition: all 0.2s;
 }
 
 .expert-analysis-card:hover {
-  border-color: #4a4a4a;
+  border-color: rgba(255, 255, 255, 0.12);
   transform: translateY(-2px);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
 }
@@ -795,7 +798,7 @@
   margin: 0 0 12px 0;
   font-weight: 600;
   padding-bottom: 8px;
-  border-bottom: 1px solid #3a3a3a;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
 }
 
 .expert-analysis-card-content {
@@ -811,7 +814,7 @@
 .expert-detail-offer-section {
   margin-top: 30px;
   padding-top: 30px;
-  border-top: 2px solid #3a3a3a;
+  border-top: 2px solid rgba(255, 255, 255, 0.08);
 }
 
 .expert-detail-offer-header {
@@ -820,7 +823,7 @@
   align-items: center;
   margin-bottom: 20px;
   padding-bottom: 12px;
-  border-bottom: 1px solid #3a3a3a;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   flex-wrap: wrap;
   gap: 15px;
 }
@@ -839,9 +842,9 @@
 
 .expert-detail-offer-settings-btn {
   padding: 6px 10px;
-  background: #2a2a2a;
+  background: rgba(255, 255, 255, 0.06);
   color: #a0a0a0;
-  border: 1px solid #3a3a3a;
+  border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 4px;
   font-size: 14px;
   cursor: pointer;
@@ -854,7 +857,7 @@
 }
 
 .expert-detail-offer-settings-btn:hover {
-  background: #3a3a3a;
+  background: rgba(255, 255, 255, 0.10);
   border-color: #4A90E2;
   color: #ffffff;
 }
@@ -866,9 +869,9 @@
 
 .expert-detail-offer-tab {
   padding: 8px 16px;
-  background: #2a2a2a;
+  background: rgba(255, 255, 255, 0.06);
   color: #a0a0a0;
-  border: 1px solid #3a3a3a;
+  border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 6px;
   font-size: 14px;
   font-weight: 500;
@@ -877,8 +880,8 @@
 }
 
 .expert-detail-offer-tab:hover:not(.active) {
-  background: #333;
-  border-color: #4a4a4a;
+  background: rgba(255, 255, 255, 0.10);
+  border-color: rgba(255, 255, 255, 0.15);
   color: #ffffff;
 }
 
@@ -899,9 +902,9 @@
   gap: 12px;
   margin-bottom: 20px;
   padding: 20px;
-  background: #2a2a2a;
-  border-radius: 8px;
-  border: 1px solid #3a3a3a;
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
 }
 
 .expert-detail-offer-warning {
@@ -927,9 +930,9 @@
 .expert-detail-offer-topic-input {
   width: 100%;
   padding: 12px;
-  border: 1px solid #444;
-  border-radius: 6px;
-  background: #1a1a1a;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
   color: #ffffff;
   font-size: 14px;
   font-family: inherit;
@@ -998,9 +1001,9 @@
   gap: 12px;
   margin-bottom: 20px;
   padding: 16px;
-  background: #2a2a2a;
-  border-radius: 8px;
-  border: 1px solid #3a3a3a;
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
 }
 
 .expert-detail-offer-save-btn {
@@ -1046,9 +1049,9 @@
 .expert-detail-offer-textarea {
   width: 100%;
   padding: 15px;
-  border: 1px solid #444;
-  border-radius: 8px;
-  background: #1a1a1a;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
   color: #ffffff;
   font-size: 14px;
   font-family: inherit;
@@ -1083,6 +1086,8 @@
   right: 0;
   bottom: 0;
   background: rgba(0, 0, 0, 0.85);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1101,9 +1106,11 @@
 }
 
 .posts-modal-content {
-  background: #1a1a1a;
-  border: 1px solid #3a3a3a;
-  border-radius: 12px;
+  background: rgba(30, 30, 30, 0.95);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
   width: 100%;
   max-width: 1200px;
   max-height: 90vh;
@@ -1129,7 +1136,7 @@
   justify-content: space-between;
   align-items: center;
   padding: 24px 30px;
-  border-bottom: 2px solid #3a3a3a;
+  border-bottom: 2px solid rgba(255, 255, 255, 0.08);
   flex-shrink: 0;
 }
 
@@ -1158,15 +1165,15 @@
 }
 
 .posts-modal-close-btn:hover {
-  background: #2a2a2a;
+  background: rgba(255, 255, 255, 0.06);
   color: #ffffff;
   transform: scale(1.1);
 }
 
 .posts-modal-info {
   padding: 16px 30px;
-  background: #2a2a2a;
-  border-bottom: 1px solid #3a3a3a;
+  background: rgba(255, 255, 255, 0.03);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   display: flex;
   gap: 40px;
   flex-wrap: wrap;
@@ -1198,7 +1205,7 @@
 }
 
 .posts-modal-json {
-  background: #2a2a2a;
+  background: rgba(255, 255, 255, 0.03);
   padding: 20px;
   border-radius: 8px;
   overflow-x: auto;
@@ -1209,7 +1216,7 @@
   font-size: 13px;
   line-height: 1.6;
   margin: 0;
-  border: 1px solid #3a3a3a;
+  border: 1px solid rgba(255, 255, 255, 0.06);
 }
 
 /* Custom scrollbar for modal */

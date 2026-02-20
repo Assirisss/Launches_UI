@@ -20,7 +20,6 @@ from pypdf import PdfReader
 
 from backend.app.models.document import SearchResult
 from backend.app.services import ChunkingService, EmbeddingService, QdrantService
-from backend.app.services.embedding_service import get_user_embedding_api_key
 from backend.app.core.dependencies import get_current_user
 
 router = APIRouter(prefix="/books", tags=["Books"])
@@ -139,7 +138,7 @@ async def upload_book(
 
     Processes the book by:
     1. Splitting into chunks (1024 tokens, 50 overlap)
-    2. Generating embeddings via Polza.AI
+    2. Generating embeddings via embedding API
     3. Storing in Qdrant
     """
     try:
@@ -147,12 +146,9 @@ async def upload_book(
         book_id = str(uuid.uuid4())
         user_id = current_user["id"]
 
-        # Get API key from user settings
-        api_key = await get_user_embedding_api_key(user_id)
-
         # Get services
         chunking = get_chunking_service()
-        embedding = get_embedding_service(api_key=api_key)
+        embedding = get_embedding_service()
         qdrant = get_qdrant_service()
 
         # Split into chunks
@@ -256,11 +252,8 @@ async def search_books(
     try:
         user_id = current_user["id"]
 
-        # Get API key from user settings
-        api_key = await get_user_embedding_api_key(user_id)
-
         # Get services
-        embedding = get_embedding_service(api_key=api_key)
+        embedding = get_embedding_service()
         qdrant = get_qdrant_service()
 
         # Generate embedding for query

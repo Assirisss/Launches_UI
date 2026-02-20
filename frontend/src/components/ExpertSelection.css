@@ -126,7 +126,7 @@
 .expert-table {
   width: 100%;
   border-collapse: collapse;
-  background: #1a1a1a;
+  background: transparent;
   font-size: 13px;
 }
 
@@ -135,8 +135,8 @@
   text-align: left;
   font-weight: 600;
   color: #ffffff;
-  background: #2a2a2a;
-  border-bottom: 2px solid #3a3a3a;
+  background: rgba(255, 255, 255, 0.03);
+  border-bottom: 2px solid rgba(255, 255, 255, 0.06);
   position: sticky;
   top: 0;
   z-index: 10;
@@ -151,7 +151,7 @@
 }
 
 .expert-table-row {
-  border-bottom: 1px solid #2a2a2a;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
   transition: background-color 0.15s ease;
 }
 
@@ -160,11 +160,11 @@
 }
 
 .expert-table-row-clickable:hover {
-  background-color: #252525;
+  background-color: rgba(255, 255, 255, 0.04);
 }
 
 .expert-table-row-clickable:active {
-  background-color: #2a2a2a;
+  background-color: rgba(255, 255, 255, 0.06);
 }
 
 .expert-table-row:last-child {
@@ -564,7 +564,7 @@
 }
 
 .expert-table-header-clickable:hover {
-  background-color: #3a3a3a;
+  background-color: rgba(255, 255, 255, 0.06);
 }
 
 /* Niche Filter Popup */
@@ -582,9 +582,11 @@
 }
 
 .expert-filter-popup {
-  background: #1a1a1a;
-  border: 1px solid #3a3a3a;
-  border-radius: 8px;
+  background: rgba(30, 30, 30, 0.95);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
   padding: 0;
   min-width: 280px;
   max-width: 370px;
@@ -595,7 +597,7 @@
 
 .expert-filter-header {
   padding: 14px 18px;
-  border-bottom: 1px solid #3a3a3a;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -649,8 +651,8 @@
 .expert-filter-action-btn {
   flex: 1;
   padding: 8px 12px;
-  background: #2a2a2a;
-  border: 1px solid #3a3a3a;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 4px;
   color: #ffffff;
   font-size: 14px;
@@ -659,8 +661,8 @@
 }
 
 .expert-filter-action-btn:hover {
-  background: #3a3a3a;
-  border-color: #4a4a4a;
+  background: rgba(255, 255, 255, 0.10);
+  border-color: rgba(255, 255, 255, 0.12);
 }
 
 .expert-filter-list {
@@ -674,8 +676,8 @@
   align-items: center;
   gap: 10px;
   padding: 8px 12px;
-  background: #2a2a2a;
-  border: 1px solid #3a3a3a;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 4px;
   cursor: pointer;
   transition: all 0.2s;
@@ -683,8 +685,8 @@
 }
 
 .expert-filter-checkbox-label:hover {
-  background: #3a3a3a;
-  border-color: #4a4a4a;
+  background: rgba(255, 255, 255, 0.10);
+  border-color: rgba(255, 255, 255, 0.12);
 }
 
 .expert-filter-checkbox-label input[type="checkbox"] {
@@ -708,9 +710,11 @@
 }
 
 .expert-folder {
-  background: #2a2a2a;
-  border: 1px solid #3a3a3a;
-  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
   overflow: hidden;
   transition: all 0.3s;
 }
@@ -726,15 +730,15 @@
   justify-content: space-between;
   align-items: center;
   padding: 11px 13px;
-  background: #2d2d2d;
-  border-bottom: 1px solid #3a3a3a;
+  background: rgba(255, 255, 255, 0.03);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   cursor: pointer;
   transition: background 0.2s;
   min-height: 40px;
 }
 
 .expert-folder-header:hover {
-  background: #333;
+  background: rgba(255, 255, 255, 0.06);
 }
 
 .expert-folder-header[data-drag-over="true"] {
@@ -795,8 +799,8 @@
 }
 
 .expert-table-in-folder thead th {
-  background: #262626;
-  border-bottom: 1px solid #3a3a3a;
+  background: rgba(255, 255, 255, 0.03);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
 }
 
 .expert-table-row[draggable="true"] {
@@ -857,7 +861,7 @@
   margin: 0;
   border-radius: 0;
   border: none;
-  background: #1a1a1a;
+  background: transparent;
 }
 
 .expert-table-wrapper-drag-over {

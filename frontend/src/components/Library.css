@@ -25,30 +25,33 @@
   padding: 10px 20px;
   text-decoration: none;
   color: #a0a0a0;
-  border: 1px solid #2a2a2a;
-  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 10px;
   transition: all 0.3s;
   font-weight: 500;
-  background: #1a1a1a;
+  background: rgba(255, 255, 255, 0.03);
 }
 
 .library-nav a:hover {
-  background-color: #2a2a2a;
+  background-color: rgba(255, 255, 255, 0.06);
   color: #ffffff;
-  border-color: #3a3a3a;
+  border-color: rgba(255, 255, 255, 0.10);
 }
 
 .library-nav a.active {
-  background-color: #2a2a2a;
+  background-color: rgba(255, 255, 255, 0.08);
   color: #ffffff;
-  border-color: #4a4a4a;
+  border-color: rgba(255, 255, 255, 0.15);
 }
 
 .library-content {
-  background: #0a0a0a;
+  background: rgba(255, 255, 255, 0.04);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   padding: 20px;
-  border-radius: 8px;
-  border: 1px solid #1a1a1a;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.2);
   min-height: 500px;
 }
 

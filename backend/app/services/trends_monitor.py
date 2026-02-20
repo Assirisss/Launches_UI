@@ -19,6 +19,7 @@ from backend.app.services.trends_service import (
     update_channel_check,
     save_post,
     get_active_admin_channels,
+    cleanup_old_posts,
 )
 
 PROJECT_ROOT = Path(__file__).parent.parent.parent.parent
@@ -167,6 +168,9 @@ async def trends_monitor_background():
 
             for user_id in users:
                 try:
+                    expired = await cleanup_old_posts(user_id)
+                    if expired:
+                        logger.info(f"Trends cleanup: removed {expired} expired posts for user {user_id}")
                     await fetch_posts_for_user(user_id)
                 except Exception as e:
                     logger.error(f"Trends monitor error for user {user_id}: {e}")

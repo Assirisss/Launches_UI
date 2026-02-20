@@ -50,14 +50,13 @@ DEEPSEEK_API_URL = os.getenv("DEEPSEEK_API_URL", "https://api.deepseek.com")
 
 # Try to import LLMService - if it fails, the analyze endpoint will be disabled
 try:
-    from backend.app.services.llm_service import LLMService, get_user_api_key
+    from backend.app.services.llm_service import LLMService
     LLM_SERVICE_AVAILABLE = True
     logger.info("LLMService module loaded successfully")
 except ImportError as e:
     logger.warning(f"LLMService not available: {e}. Analyze endpoint will be disabled.")
     LLM_SERVICE_AVAILABLE = False
     LLMService = None
-    get_user_api_key = None
 
 # Try to import telegram parser - if it fails, the parse endpoint will be disabled
 try:

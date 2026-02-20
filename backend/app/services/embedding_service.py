@@ -1,4 +1,4 @@
-"""Service for generating embeddings using Polza.AI"""
+"""Service for generating embeddings using Polza.AI (global API key from env)"""
 
 import os
 import logging
@@ -9,30 +9,8 @@ from tenacity import retry, stop_after_attempt, wait_exponential
 logger = logging.getLogger(__name__)
 
 
-async def get_user_embedding_api_key(user_id: str) -> Optional[str]:
-    """
-    Get user's Polza API key from settings for embeddings.
-
-    Args:
-        user_id: User ID to get the key for
-
-    Returns:
-        API key string or None if not set
-    """
-    from backend.app.services.user_settings_service import get_user_setting
-
-    try:
-        settings = await get_user_setting(user_id, "polza_api_key")
-        if settings and settings.get("api_key"):
-            return settings["api_key"]
-    except Exception as e:
-        logger.error(f"Error getting user API key for embeddings: {e}")
-
-    return None
-
-
 class EmbeddingService:
-    """Service for generating embeddings via Polza.AI API"""
+    """Service for generating embeddings via Polza.AI API (global key from POLZA_AI_API_KEY env)"""
 
     def __init__(
         self,
@@ -100,7 +78,7 @@ class EmbeddingService:
             List of embedding vectors
         """
         if not self.api_key:
-            raise ValueError("Polza.AI API key is required. Set POLZA_AI_API_KEY environment variable.")
+            raise ValueError("Embedding API key is required. Set POLZA_AI_API_KEY environment variable.")
 
         all_embeddings = []
 

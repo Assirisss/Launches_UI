@@ -37,10 +37,13 @@
 }
 
 .offer-collection-content {
-  background: #1a1a1a;
+  background: rgba(255, 255, 255, 0.04);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   padding: 0;
-  border-radius: 8px;
-  border: 1px solid #2a2a2a;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.2);
   min-height: 400px;
   overflow: hidden;
 }
@@ -88,7 +91,7 @@
 .offer-table {
   width: 100%;
   border-collapse: collapse;
-  background: #1a1a1a;
+  background: transparent;
   font-size: 14px;
 }
 
@@ -97,8 +100,8 @@
   text-align: left;
   font-weight: 600;
   color: #ffffff;
-  background: #2a2a2a;
-  border-bottom: 2px solid #3a3a3a;
+  background: rgba(255, 255, 255, 0.03);
+  border-bottom: 2px solid rgba(255, 255, 255, 0.06);
   white-space: nowrap;
 }
 
@@ -108,13 +111,13 @@
 }
 
 .offer-table-row {
-  border-bottom: 1px solid #2a2a2a;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
   transition: background 0.2s;
   cursor: pointer;
 }
 
 .offer-table-row:hover {
-  background: #252525;
+  background: rgba(255, 255, 255, 0.04);
 }
 
 .offer-table-cell {
@@ -175,6 +178,8 @@
   right: 0;
   bottom: 0;
   background: rgba(0, 0, 0, 0.7);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -183,9 +188,11 @@
 }
 
 .offer-modal {
-  background: #1a1a1a;
-  border-radius: 8px;
-  border: 1px solid #3a3a3a;
+  background: rgba(30, 30, 30, 0.95);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
   width: 100%;
   max-width: 600px;
   max-height: 90vh;
@@ -203,7 +210,7 @@
   justify-content: space-between;
   align-items: center;
   padding: 20px;
-  border-bottom: 1px solid #3a3a3a;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .offer-modal-header h3 {
@@ -255,9 +262,9 @@
 .offer-form-group textarea {
   width: 100%;
   padding: 12px;
-  background: #2a2a2a;
-  border: 1px solid #3a3a3a;
-  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
   color: #ffffff;
   font-size: 14px;
   font-family: inherit;
@@ -304,9 +311,9 @@
 .offer-content-left textarea {
   width: 100%;
   padding: 12px;
-  background: #2a2a2a;
-  border: 1px solid #3a3a3a;
-  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
   color: #ffffff;
   font-size: 14px;
   font-family: 'Courier New', monospace;
@@ -341,7 +348,7 @@
   gap: 12px;
   margin-top: 24px;
   padding-top: 20px;
-  border-top: 1px solid #3a3a3a;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .offer-cancel-button,

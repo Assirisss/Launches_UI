@@ -94,12 +94,10 @@ async def upload_objection_book_file(
             sys.path.insert(0, str(backend_path))
 
         from backend.app.services.chunking_service import ChunkingService
-        from backend.app.services.embedding_service import EmbeddingService, get_user_embedding_api_key
+        from backend.app.services.embedding_service import EmbeddingService
         from backend.app.services.qdrant_service import QdrantService
 
-        # Get API key from user settings
         user_id = current_user["id"]
-        api_key = await get_user_embedding_api_key(user_id)
 
         # Read file content
         content = await file.read()
@@ -134,7 +132,7 @@ async def upload_objection_book_file(
 
         # Get services
         chunking = ChunkingService(chunk_size=1024, overlap=50)
-        embedding = EmbeddingService(api_key=api_key)
+        embedding = EmbeddingService()
         qdrant = QdrantService(collection_name="books_objections")
 
         # Split into chunks
@@ -244,7 +242,7 @@ async def process_objection(request: ObjectionRequest, current_user: dict = Depe
             sys.path.insert(0, str(backend_path))
 
         from backend.app.services.qdrant_service import QdrantService
-        from backend.app.services.embedding_service import EmbeddingService, get_user_embedding_api_key
+        from backend.app.services.embedding_service import EmbeddingService
 
         objection_text = request.objection.strip()
         if not objection_text:
@@ -266,50 +264,42 @@ async def process_objection(request: ObjectionRequest, current_user: dict = Depe
 
         if use_books_library:
             # Initialize services for library search
-            # Get embedding API key from user settings
-            embedding_api_key = await get_user_embedding_api_key(user_id)
-            if not embedding_api_key:
-                logger.warning("Embedding API key not found, skipping library search")
-                use_books_library = False
-                context = ""
-                search_results = []
-            else:
-                embedding_service = EmbeddingService(api_key=embedding_api_key)
-                qdrant_service = QdrantService(collection_name="books_objections")
+            embedding_service = EmbeddingService()
+            qdrant_service = QdrantService(collection_name="books_objections")
 
-                # Get embedding for the objection
-                logger.info("Generating embedding for objection...")
-                embeddings = await embedding_service.get_embeddings([objection_text])
-                query_embedding = embeddings[0]
+            # Get embedding for the objection
+            logger.info("Generating embedding for objection...")
+            embeddings = await embedding_service.get_embeddings([objection_text])
+            query_embedding = embeddings[0]
 
-                # Search for relevant context in the objections library
-                logger.info("Searching for relevant context in objections library...")
-                import asyncio
-                import concurrent.futures
-                loop = asyncio.get_event_loop()
-                with concurrent.futures.ThreadPoolExecutor() as executor:
-                    search_results = await loop.run_in_executor(
-                        executor,
-                        lambda: qdrant_service.search(
-                            query_vector=query_embedding,
-                            limit=5,
-                            collection_name="books_objections",
-                            user_id=user_id
-                        )
+            # Search for relevant context in the objections library
+            logger.info("Searching for relevant context in objections library...")
+            import asyncio
+            import concurrent.futures
+            loop = asyncio.get_event_loop()
+            with concurrent.futures.ThreadPoolExecutor() as executor:
+                search_results = await loop.run_in_executor(
+                    executor,
+                    lambda: qdrant_service.search(
+                        query_vector=query_embedding,
+                        limit=5,
+                        collection_name="books_objections",
+                        user_id=user_id
                     )
+                )
 
-                logger.info(f"Found {len(search_results)} relevant chunks")
+            logger.info(f"Found {len(search_results)} relevant chunks")
 
-                # Build context from search results
-                # If no results found, use empty context and continue without library
-                if not search_results:
-                    logger.info("No books found in library, proceeding without context")
-                    context = ""
-                else:
-                    context_parts = []
-                    for i, result in enumerate(search_results, 1):
-                        context_parts.append(f"Источник {i} (из книги '{result.book_title}'):\n{result.text}")
-                    context = "\n\n".join(context_parts)
+            # Build context from search results
+            # If no results found, use empty context and continue without library
+            if not search_results:
+                logger.info("No books found in library, proceeding without context")
+                context = ""
+            else:
+                context_parts = []
+                for i, result in enumerate(search_results, 1):
+                    context_parts.append(f"Источник {i} (из книги '{result.book_title}'):\n{result.text}")
+                context = "\n\n".join(context_parts)
         else:
             logger.info("Books library usage is disabled, skipping search")
 

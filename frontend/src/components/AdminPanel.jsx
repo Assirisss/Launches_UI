@@ -1,10 +1,7 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   getAllSystemPrompts,
   saveSystemPrompt,
-  getSystemMaterials,
-  uploadSystemMaterial,
-  deleteSystemMaterial,
   changeUserRole,
   assignProRole
 } from '../api/admin';
@@ -256,12 +253,6 @@ function AdminPanel() {
   const [success, setSuccess] = useState(null);
   const [editedPrompts, setEditedPrompts] = useState({});
 
-  // Materials state
-  const [materials, setMaterials] = useState([]);
-  const [uploading, setUploading] = useState(false);
-  const [materialsLoading, setMaterialsLoading] = useState(false);
-  const fileInputRef = useRef(null);
-
   // Role management state (admin and super admin)
   const [assignEmail, setAssignEmail] = useState('');
   const [selectedRole, setSelectedRole] = useState('pro');
@@ -349,21 +340,6 @@ function AdminPanel() {
       ...prev,
       [blockName]: DEFAULT_PROMPTS[blockName]
     }));
-  };
-
-  // Materials functions
-  const loadMaterials = async () => {
-    try {
-      setMaterialsLoading(true);
-      setError(null);
-      const materials = await getSystemMaterials();
-      setMaterials(materials || []);
-    } catch (e) {
-      console.error('Error loading materials:', e);
-      setError('Ошибка загрузки материалов');
-    } finally {
-      setMaterialsLoading(false);
-    }
   };
 
   const loadUsers = async () => {
@@ -485,62 +461,6 @@ function AdminPanel() {
     }
   };
 
-  const handleFileUpload = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    try {
-      setUploading(true);
-      setError(null);
-      setSuccess(null);
-
-      await uploadSystemMaterial(file);
-      setSuccess(`Файл "${file.name}" успешно загружен`);
-      setTimeout(() => setSuccess(null), 3000);
-
-      // Reload materials
-      await loadMaterials();
-
-      // Clear file input
-      if (fileInputRef.current) {
-        fileInputRef.current.value = '';
-      }
-    } catch (e) {
-      console.error('Error uploading material:', e);
-      setError(`Ошибка загрузки файла: ${e.response?.data?.detail || e.message}`);
-    } finally {
-      setUploading(false);
-    }
-  };
-
-  const handleDeleteMaterial = async (materialId, materialName) => {
-    if (!window.confirm(`Вы уверены, что хотите удалить материал "${materialName}"?`)) {
-      return;
-    }
-
-    try {
-      setError(null);
-      setSuccess(null);
-
-      await deleteSystemMaterial(materialId);
-      setSuccess(`Материал "${materialName}" успешно удален`);
-      setTimeout(() => setSuccess(null), 3000);
-
-      // Reload materials
-      await loadMaterials();
-    } catch (e) {
-      console.error('Error deleting material:', e);
-      setError(`Ошибка удаления: ${e.response?.data?.detail || e.message}`);
-    }
-  };
-
-  // Load materials when switching to materials tab
-  useEffect(() => {
-    if (activeTab === 'materials') {
-      loadMaterials();
-    }
-  }, [activeTab]);
-
   // Load users when switching to statistics tab
   useEffect(() => {
     if (activeTab === 'statistics') {
@@ -554,12 +474,6 @@ function AdminPanel() {
       loadLimitsUsers();
     }
   }, [activeTab]);
-
-  const formatFileSize = (bytes) => {
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-  };
 
   const getBlockTitle = (blockName) => {
     const titles = {
@@ -629,12 +543,6 @@ function AdminPanel() {
           onClick={() => setActiveTab('objection_handler')}
         >
           💬 Отработка возражений
-        </button>
-        <button
-          className={`admin-panel-tab ${activeTab === 'materials' ? 'active' : ''}`}
-          onClick={() => setActiveTab('materials')}
-        >
-          📎 Материалы
         </button>
         <button
           className={`admin-panel-tab ${activeTab === 'group' ? 'active' : ''}`}
@@ -841,86 +749,6 @@ function AdminPanel() {
               >
                 {saving ? 'Сохранение...' : 'Сохранить промпты'}
               </button>
-            </div>
-          </div>
-        )}
-
-        {/* Materials Tab */}
-        {activeTab === 'materials' && (
-          <div className="admin-panel-section">
-            <h2>Системные материалы</h2>
-            <p className="admin-panel-description">
-              Загрузите файлы, которые будут видны всем пользователям в разделе "Материалы"
-            </p>
-
-            {/* Upload Section */}
-            <div className="admin-panel-upload-section">
-              <input
-                ref={fileInputRef}
-                type="file"
-                onChange={handleFileUpload}
-                style={{ display: 'none' }}
-                id="material-file-upload"
-              />
-              <label htmlFor="material-file-upload" className="admin-panel-upload-btn">
-                {uploading ? '⏳ Загрузка...' : '📤 Загрузить файл'}
-              </label>
-              <p className="admin-panel-hint">
-                Поддерживаются все типы файлов. Максимальный размер файла зависит от настроек сервера.
-              </p>
-            </div>
-
-            {/* Materials List */}
-            <div className="admin-panel-materials-list">
-              <h3>Загруженные материалы ({materials.length})</h3>
-              {materialsLoading ? (
-                <div className="admin-panel-loading-small">Загрузка материалов...</div>
-              ) : materials.length === 0 ? (
-                <div className="admin-panel-empty">
-                  <p>Нет загруженных материалов</p>
-                  <p className="admin-panel-hint">Загрузите файлы, чтобы они отображались у всех пользователей</p>
-                </div>
-              ) : (
-                <div className="admin-panel-materials-table">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Имя файла</th>
-                        <th>Размер</th>
-                        <th>Дата загрузки</th>
-                        <th>Действия</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {materials.map((material) => (
-                        <tr key={material.id}>
-                          <td className="admin-panel-material-name">
-                            <span className="material-icon">📄</span>
-                            {material.name}
-                          </td>
-                          <td>{formatFileSize(material.file_size)}</td>
-                          <td>{new Date(material.created_at).toLocaleDateString('ru-RU', {
-                            year: 'numeric',
-                            month: 'short',
-                            day: 'numeric',
-                            hour: '2-digit',
-                            minute: '2-digit'
-                          })}</td>
-                          <td>
-                            <button
-                              className="admin-panel-delete-material-btn"
-                              onClick={() => handleDeleteMaterial(material.id, material.name)}
-                              title="Удалить"
-                            >
-                              🗑️ Удалить
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
             </div>
           </div>
         )}

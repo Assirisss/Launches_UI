@@ -1,0 +1,923 @@
+/* ========================================
+   Custdev Page — Apple / Notion Style
+   ======================================== */
+
+.audience-page {
+  width: 100%;
+  padding: 40px 32px;
+  min-height: 100vh;
+  max-width: 960px;
+  margin: 0 auto;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', system-ui, sans-serif;
+}
+
+/* ---- Header ---- */
+.audience-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 48px;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.audience-header h1 {
+  margin: 0;
+  color: #ffffff;
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: -0.8px;
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.btn-analyze {
+  padding: 10px 22px;
+  background: rgba(10, 132, 255, 0.9);
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  box-shadow: 0 2px 12px rgba(10, 132, 255, 0.25);
+  font-family: inherit;
+}
+
+.btn-analyze:hover:not(:disabled) {
+  background: #007aff;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 20px rgba(10, 132, 255, 0.4);
+}
+
+.btn-analyze:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.btn-analyze:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.btn-template {
+  padding: 10px 22px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  font-family: inherit;
+}
+
+.btn-template:hover {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #fff;
+}
+
+.analyze-count {
+  color: rgba(255, 255, 255, 0.3);
+  font-size: 13px;
+}
+
+/* ---- Error ---- */
+.audience-error {
+  text-align: center;
+  padding: 14px 20px;
+  color: #ff453a;
+  font-size: 14px;
+  background: rgba(255, 69, 58, 0.08);
+  border: 1px solid rgba(255, 69, 58, 0.15);
+  border-radius: 12px;
+  margin-bottom: 24px;
+}
+
+/* ---- Section Labels ---- */
+.section-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+  color: rgba(255, 255, 255, 0.35);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
+}
+
+.section-label::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+/* ========================================
+   Template Section — Notion Style
+   ======================================== */
+.template-section {
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 16px;
+  padding: 28px 32px;
+  margin-bottom: 48px;
+  transition: border-color 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+
+.template-section:hover {
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.template-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 24px;
+}
+
+.template-title-input {
+  width: 100%;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: #fff;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+  outline: none;
+  transition: border-color 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  font-family: inherit;
+}
+
+.template-title-input::placeholder {
+  color: rgba(255, 255, 255, 0.2);
+}
+
+.template-title-input:focus {
+  border-bottom-color: rgba(10, 132, 255, 0.5);
+}
+
+/* Template save status */
+.template-status {
+  font-size: 12px;
+  font-weight: 500;
+  min-width: 100px;
+  text-align: right;
+  flex-shrink: 0;
+  transition: opacity 0.4s ease;
+}
+
+.template-status.saving {
+  color: rgba(255, 255, 255, 0.3);
+}
+
+.template-status.saved {
+  color: rgba(52, 199, 89, 0.7);
+}
+
+/* Questions list */
+.questions-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.question-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  transition: border-color 0.2s ease, background 0.2s ease;
+  position: relative;
+}
+
+.question-item:hover {
+  border-color: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.question-item:focus-within {
+  border-color: rgba(10, 132, 255, 0.25);
+}
+
+.question-number {
+  color: rgba(255, 255, 255, 0.25);
+  font-size: 13px;
+  font-weight: 600;
+  min-width: 20px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.question-input {
+  flex: 1;
+  padding: 6px 0;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 15px;
+  outline: none;
+  transition: border-color 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  font-family: inherit;
+}
+
+.question-input::placeholder {
+  color: rgba(255, 255, 255, 0.2);
+}
+
+.question-input:focus {
+  border-bottom-color: rgba(10, 132, 255, 0.4);
+}
+
+.btn-remove-question {
+  padding: 6px 10px;
+  background: transparent;
+  border: none;
+  color: rgba(255, 255, 255, 0.2);
+  cursor: pointer;
+  font-size: 18px;
+  border-radius: 8px;
+  transition: all 0.15s ease;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.btn-remove-question:hover {
+  color: #ff453a;
+  background: rgba(255, 69, 58, 0.1);
+}
+
+/* Add question — dashed zone */
+.btn-add-question {
+  padding: 14px 16px;
+  background: transparent;
+  border: 1px dashed rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.3);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  border-radius: 12px;
+  text-align: center;
+  font-family: inherit;
+}
+
+.btn-add-question:hover {
+  color: rgba(255, 255, 255, 0.5);
+  border-color: rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+/* ========================================
+   Participants Table
+   ======================================== */
+.subscribers-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  background: rgba(255, 255, 255, 0.025);
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.subscribers-table th {
+  padding: 14px 20px;
+  text-align: left;
+  color: rgba(255, 255, 255, 0.35);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  background: rgba(255, 255, 255, 0.015);
+}
+
+.subscribers-table td {
+  padding: 16px 20px;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+}
+
+.subscribers-table tr:last-child td {
+  border-bottom: none;
+}
+
+.subscribers-table tbody tr {
+  transition: background 0.2s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  cursor: pointer;
+}
+
+.subscribers-table tbody tr:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.subscribers-table tbody tr.inline-add-row {
+  cursor: default;
+}
+
+.subscribers-table tbody tr.inline-add-row:hover {
+  background: rgba(255, 255, 255, 0.02);
+}
+
+/* Badge */
+.badge-filled {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.badge-filled.yes {
+  background: rgba(52, 199, 89, 0.12);
+  color: rgba(52, 199, 89, 0.9);
+}
+
+.badge-filled.no {
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(255, 255, 255, 0.25);
+}
+
+/* Row actions */
+.row-actions {
+  display: flex;
+  gap: 6px;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+tr:hover .row-actions {
+  opacity: 1;
+}
+
+.inline-add-row .row-actions {
+  opacity: 1;
+}
+
+.btn-icon {
+  padding: 6px 10px;
+  border: none;
+  border-radius: 8px;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(255, 255, 255, 0.5);
+  line-height: 1;
+}
+
+.btn-icon:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+
+.btn-icon.delete:hover {
+  background: rgba(255, 69, 58, 0.12);
+  color: #ff453a;
+}
+
+/* Inline edit/add row */
+.inline-add-row td {
+  padding: 10px 20px !important;
+}
+
+.inline-add-row input {
+  width: 100%;
+  padding: 8px 12px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  color: #fff;
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.2s ease;
+  font-family: inherit;
+}
+
+.inline-add-row input:focus {
+  border-color: rgba(10, 132, 255, 0.5);
+}
+
+.btn-save-small {
+  padding: 6px 14px;
+  background: rgba(52, 199, 89, 0.7);
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  font-family: inherit;
+}
+
+.btn-save-small:hover {
+  background: rgba(52, 199, 89, 0.9);
+}
+
+.btn-cancel-small {
+  padding: 6px 14px;
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.6);
+  border: none;
+  border-radius: 8px;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  font-family: inherit;
+}
+
+.btn-cancel-small:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+/* Add participant button row */
+.add-participant-row td {
+  padding: 0 !important;
+  border-bottom: none !important;
+}
+
+.btn-add-participant {
+  width: 100%;
+  padding: 14px 20px;
+  background: transparent;
+  border: none;
+  color: rgba(255, 255, 255, 0.25);
+  font-size: 14px;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.2s ease;
+  font-family: inherit;
+}
+
+.btn-add-participant:hover {
+  color: rgba(255, 255, 255, 0.5);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+/* ========================================
+   Report Block
+   ======================================== */
+.report-block {
+  margin-top: 40px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 16px;
+  padding: 28px 32px;
+  animation: fadeInUp 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+
+.report-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.report-header h3 {
+  margin: 0;
+  color: #fff;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.2px;
+}
+
+.btn-copy {
+  padding: 6px 14px;
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.5);
+  border: none;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  font-family: inherit;
+}
+
+.btn-copy:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+
+.report-text {
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 14px;
+  line-height: 1.75;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+}
+
+/* ========================================
+   Fullscreen Fill View
+   ======================================== */
+.fill-overlay {
+  position: fixed;
+  top: 0;
+  left: 240px;
+  right: 0;
+  bottom: 0;
+  background: #0a0a0a;
+  z-index: 100;
+  overflow-y: auto;
+  animation: slideInRight 0.35s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+
+.fill-overlay.closing {
+  animation: slideOutRight 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+}
+
+@keyframes slideInRight {
+  from {
+    opacity: 0;
+    transform: translateX(40px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes slideOutRight {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(40px);
+  }
+}
+
+.fill-container {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 48px 32px 120px;
+}
+
+.fill-container--wide {
+  max-width: 1100px;
+}
+
+.fill-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 0;
+  background: transparent;
+  border: none;
+  color: rgba(10, 132, 255, 0.9);
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 0.15s ease;
+  margin-bottom: 32px;
+  font-family: inherit;
+}
+
+.fill-back-btn:hover {
+  color: #007aff;
+}
+
+.fill-title {
+  color: #fff;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+  margin: 0 0 8px;
+}
+
+.fill-subtitle {
+  color: rgba(255, 255, 255, 0.35);
+  font-size: 14px;
+  margin-bottom: 40px;
+}
+
+.fill-empty {
+  text-align: center;
+  padding: 48px 20px;
+  color: rgba(255, 255, 255, 0.25);
+  font-size: 15px;
+}
+
+/* Fill question cards — 3 column grid */
+.fill-questions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+  margin-bottom: 36px;
+}
+
+.fill-question-card {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 14px;
+  padding: 24px;
+  transition: border-color 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+
+.fill-question-card:focus-within {
+  border-color: rgba(10, 132, 255, 0.2);
+}
+
+.fill-question-label {
+  display: block;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 12px;
+  letter-spacing: -0.1px;
+}
+
+.fill-question-card textarea {
+  width: 100%;
+  padding: 12px 0;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  color: #fff;
+  font-size: 15px;
+  line-height: 1.6;
+  resize: none;
+  min-height: 48px;
+  outline: none;
+  transition: border-color 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  font-family: inherit;
+}
+
+.fill-question-card textarea::placeholder {
+  color: rgba(255, 255, 255, 0.15);
+}
+
+.fill-question-card textarea:focus {
+  border-bottom-color: rgba(10, 132, 255, 0.4);
+}
+
+/* Call notes section */
+.fill-call-notes {
+  margin-bottom: 36px;
+}
+
+.fill-call-notes-label {
+  color: rgba(255, 255, 255, 0.35);
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  margin-bottom: 12px;
+}
+
+.fill-call-notes textarea {
+  width: 100%;
+  padding: 16px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 12px;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 14px;
+  line-height: 1.6;
+  resize: vertical;
+  min-height: 80px;
+  outline: none;
+  transition: border-color 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  font-family: inherit;
+}
+
+.fill-call-notes textarea::placeholder {
+  color: rgba(255, 255, 255, 0.15);
+}
+
+.fill-call-notes textarea:focus {
+  border-color: rgba(10, 132, 255, 0.3);
+}
+
+/* Fill actions */
+.fill-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.btn-fill-save {
+  padding: 12px 32px;
+  background: rgba(10, 132, 255, 0.9);
+  color: #fff;
+  border: none;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  box-shadow: 0 2px 16px rgba(10, 132, 255, 0.25);
+  font-family: inherit;
+}
+
+.btn-fill-save:hover:not(:disabled) {
+  background: #007aff;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 24px rgba(10, 132, 255, 0.4);
+}
+
+.btn-fill-save:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.btn-fill-save:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* ========================================
+   Fullscreen Template View
+   ======================================== */
+.template-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  background: #0a0a0a;
+  padding: 16px 0;
+  z-index: 10;
+  margin: -16px 0 24px;
+}
+
+.template-top-bar .fill-back-btn {
+  margin-bottom: 0;
+}
+
+.template-top-bar-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.btn-template-save {
+  padding: 9px 24px;
+  background: rgba(10, 132, 255, 0.9);
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  box-shadow: 0 2px 12px rgba(10, 132, 255, 0.25);
+  font-family: inherit;
+}
+
+.btn-template-save:hover:not(:disabled) {
+  background: #007aff;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 20px rgba(10, 132, 255, 0.4);
+}
+
+.btn-template-save:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.btn-template-save:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.template-title-input--fullscreen {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+  margin-bottom: 32px;
+}
+
+/* ========================================
+   Loading / Empty States
+   ======================================== */
+.audience-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 400px;
+  color: rgba(255, 255, 255, 0.25);
+  font-size: 15px;
+}
+
+.audience-empty {
+  text-align: center;
+  padding: 60px 20px;
+  color: rgba(255, 255, 255, 0.2);
+  font-size: 15px;
+}
+
+.btn-add-participant-empty {
+  margin-top: 16px;
+  padding: 10px 24px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  font-family: inherit;
+}
+
+.btn-add-participant-empty:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+/* ========================================
+   Animations
+   ======================================== */
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ========================================
+   Responsive
+   ======================================== */
+@media (max-width: 1024px) {
+  .fill-questions {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .fill-container--wide {
+    max-width: 800px;
+  }
+}
+
+@media (max-width: 768px) {
+  .audience-page {
+    padding: 24px 16px;
+  }
+
+  .audience-header {
+    margin-bottom: 32px;
+  }
+
+  .audience-header h1 {
+    font-size: 26px;
+  }
+
+  .template-section {
+    padding: 20px;
+  }
+
+  .subscribers-table th,
+  .subscribers-table td {
+    padding: 12px 14px;
+  }
+
+  .fill-overlay {
+    left: 0;
+  }
+
+  .fill-container {
+    padding: 32px 16px 100px;
+  }
+
+  .fill-container--wide {
+    max-width: 100%;
+  }
+
+  .fill-title {
+    font-size: 24px;
+  }
+
+  .fill-question-card {
+    padding: 18px;
+  }
+
+  .fill-questions {
+    grid-template-columns: 1fr;
+  }
+}

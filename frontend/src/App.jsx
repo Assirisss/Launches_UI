@@ -3,20 +3,20 @@ import { BrowserRouter as Router, Routes, Route, Link, Navigate, useLocation } f
 import BookUploader from './components/BookUploader'
 import LightRAGWebUI from './components/LightRAGWebUI'
 import KnowledgeGraph from './components/KnowledgeGraph'
-import PostWriter from './components/PostWriter'
 import Tools from './components/Tools'
 import ExpertSelection from './components/ExpertSelection'
-import ExpertWork from './components/ExpertWork'
 import ExpertDetail from './components/ExpertDetail'
 import OfferCollection from './components/OfferCollection'
 import Library from './components/Library'
 import ObjectionHandler from './components/ObjectionHandler'
 import Settings from './components/Settings'
-import Materials from './components/Materials'
 import AdminPanel from './components/AdminPanel'
 import TelegramBot from './components/TelegramBot'
 import AutoSearch from './components/AutoSearch'
 import TrendSearch from './components/TrendSearch'
+import ExpertWorkspace from './components/ExpertWorkspace'
+import KnowledgeBase from './components/KnowledgeBase'
+import AudienceAnalysis from './components/AudienceAnalysis'
 import LoginPage from './components/LoginPage'
 import RegisterPage from './components/RegisterPage'
 import EmailVerificationPage from './components/EmailVerificationPage'
@@ -61,13 +61,15 @@ function Sidebar() {
             <span className="nav-text">Авто-Поиск</span>
           </Link>
         )}
-        <Link
-          to="/expert-work"
-          className={`nav-item ${location.pathname.startsWith('/expert-work') ? 'active' : ''}`}
-        >
-          <span className="nav-icon">💼</span>
-          <span className="nav-text">Работа с экспертом</span>
-        </Link>
+        {user?.role === 'super_admin' && (
+          <Link
+            to="/expert-workspace"
+            className={`nav-item ${location.pathname.startsWith('/expert-workspace') || location.pathname === '/knowledge' ? 'active' : ''}`}
+          >
+            <span className="nav-icon">🗂️</span>
+            <span className="nav-text">Рабочий стол</span>
+          </Link>
+        )}
         <Link
           to="/tools"
           className={`nav-item ${location.pathname.startsWith('/tools') ? 'active' : ''}`}
@@ -76,28 +78,12 @@ function Sidebar() {
           <span className="nav-text">Инструменты</span>
         </Link>
         <Link
-          to="/materials"
-          className={`nav-item ${location.pathname.startsWith('/materials') ? 'active' : ''}`}
-        >
-          <span className="nav-icon">📎</span>
-          <span className="nav-text">Материалы</span>
-        </Link>
-        <Link
           to="/settings"
           className={`nav-item ${location.pathname === '/settings' ? 'active' : ''}`}
         >
           <span className="nav-icon">⚙️</span>
           <span className="nav-text">Настройки</span>
         </Link>
-        {(user?.role === 'admin' || user?.role === 'pro' || user?.role === 'super_admin') && (
-          <Link
-            to="/telegram-bot"
-            className={`nav-item ${location.pathname === '/telegram-bot' ? 'active' : ''}`}
-          >
-            <span className="nav-icon">🤖</span>
-            <span className="nav-text">Telegram Бот</span>
-          </Link>
-        )}
         {(user?.role === 'admin' || user?.role === 'super_admin') && (
           <>
             <Link
@@ -179,20 +165,20 @@ function App() {
                     <Route path="/expert-selection" element={<ExpertSelection />} />
                     <Route path="/expert-selection/:expertId" element={<ExpertDetail />} />
                     <Route path="/library/*" element={<Library />} />
-                    <Route path="/expert-work/*" element={<ExpertWork />} />
+                    <Route path="/expert-workspace" element={authAPI.getUser()?.role === 'super_admin' ? <ExpertWorkspace /> : <Navigate to="/expert-selection" replace />} />
+                    <Route path="/knowledge" element={<KnowledgeBase />} />
                     <Route path="/objections" element={<ObjectionHandler />} />
                     <Route path="/tools/*" element={<Tools />} />
                     <Route path="/offers" element={<OfferCollection />} />
-                    <Route path="/materials" element={<Materials />} />
                     <Route path="/settings" element={<Settings />} />
                     <Route path="/admin" element={<AdminPanel />} />
                     <Route path="/telegram-bot" element={<TelegramBot />} />
+                    <Route path="/audience" element={<AudienceAnalysis />} />
                     <Route path="/auto-search" element={<AutoSearch />} />
                     <Route path="/trends" element={<TrendSearch />} />
                     {/* Старые маршруты для обратной совместимости */}
                     <Route path="/lightrag" element={<LightRAGWebUI />} />
                     <Route path="/graph" element={<KnowledgeGraph />} />
-                    <Route path="/post" element={<PostWriter />} />
                   </Routes>
                 </div>
               </div>

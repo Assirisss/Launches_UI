@@ -243,10 +243,12 @@ async def refresh_trends(admin_user: dict = Depends(get_current_active_admin)):
 
     # Import here to avoid circular imports
     from backend.app.services.trends_monitor import fetch_posts_for_user
+    from backend.app.services.trends_service import cleanup_old_posts
 
     try:
+        expired = await cleanup_old_posts(user_id)
         result = await fetch_posts_for_user(user_id)
-        return {"message": f"Refresh complete", "new_posts": result.get("new_posts", 0), "channels_checked": result.get("channels_checked", 0)}
+        return {"message": "Refresh complete", "new_posts": result.get("new_posts", 0), "channels_checked": result.get("channels_checked", 0), "expired_deleted": expired}
     except Exception as e:
         logger.error(f"Error refreshing trends for user {user_id}: {e}")
         raise HTTPException(status_code=500, detail=f"Refresh failed: {str(e)}")
