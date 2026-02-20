@@ -63,6 +63,7 @@
 .documents-table {
   width: 100%;
   border-collapse: collapse;
+  table-layout: fixed;
   background: #1a1a1a;
   border: 1px solid #2a2a2a;
   border-radius: 8px;
@@ -85,6 +86,13 @@
   padding: 12px;
   border-bottom: 1px solid #2a2a2a;
   color: #a0a0a0;
+}
+
+.documents-table td:first-child {
+  max-width: 250px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .documents-table tbody tr:hover {
