@@ -26,6 +26,7 @@ function AutoSearch() {
   const [addingChannel, setAddingChannel] = useState(false);
   const [sendingToExperts, setSendingToExperts] = useState({});
   const [successMessage, setSuccessMessage] = useState(null);
+  const [channelSearchQuery, setChannelSearchQuery] = useState('');
 
   // Folders state
   const [folders, setFolders] = useState([]);
@@ -73,6 +74,7 @@ function AutoSearch() {
   // Reload channels when folder changes
   useEffect(() => {
     loadChannels(selectedFolderId);
+    setChannelSearchQuery('');
   }, [selectedFolderId]);
 
   // Save search params
@@ -518,6 +520,20 @@ function AutoSearch() {
     return <span className="status-dot unscanned" title="Не сканировался" />;
   };
 
+  // Computed values
+  const totalChannelCount = folders.reduce((sum, f) => sum + (f.channel_count || 0), 0);
+
+  const filteredChannels = channelSearchQuery.trim()
+    ? channels.filter(ch => {
+        const q = channelSearchQuery.toLowerCase();
+        return (
+          (ch.channel && ch.channel.toLowerCase().includes(q)) ||
+          (ch.title && ch.title.toLowerCase().includes(q)) ||
+          (ch.description && ch.description.toLowerCase().includes(q))
+        );
+      })
+    : channels;
+
   // Get active folder name for header
   const activeFolderName = selectedFolderId
     ? folders.find(f => f.id === selectedFolderId)?.name || 'Папка'
@@ -536,11 +552,51 @@ function AutoSearch() {
 
   return (
     <div className="auto-search-container">
+      {/* Header: title + action buttons */}
       <div className="auto-search-header">
-        <h1 className="auto-search-title">Авто-Поиск каналов</h1>
-        <p className="auto-search-description">
-          Добавьте Telegram каналы и нажмите «Начать поиск». Система найдёт похожие каналы и соберёт статистику.
-        </p>
+        <h1 className="auto-search-title">Авто-Поиск</h1>
+        <div className="header-actions">
+          <button
+            className="auto-search-add-button"
+            onClick={() => setShowAddModal(true)}
+          >
+            + Добавить
+          </button>
+          <button
+            className="auto-search-params-button"
+            onClick={handleOpenParamsModal}
+          >
+            <span className="params-icon">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+                <circle cx="8" cy="8" r="3" />
+                <path d="M8 1v2M8 13v2M1 8h2M13 8h2M3.05 3.05l1.41 1.41M11.54 11.54l1.41 1.41M3.05 12.95l1.41-1.41M11.54 4.46l1.41-1.41" />
+              </svg>
+            </span>
+            Настройки
+          </button>
+          <button
+            className="auto-search-scan-button"
+            onClick={handleStartScan}
+            disabled={scanningActive || channels.length === 0 || !telegramAuthStatus?.authorized}
+          >
+            {scanningActive ? (
+              <>
+                <span className="spinner"></span>
+                Сканирование...
+              </>
+            ) : (
+              <>
+                <span className="scan-icon">
+                  <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+                    <circle cx="7" cy="7" r="5" />
+                    <path d="M11 11l3.5 3.5" />
+                  </svg>
+                </span>
+                Начать поиск
+              </>
+            )}
+          </button>
+        </div>
       </div>
 
       {/* Telegram auth status */}
@@ -588,253 +644,225 @@ function AutoSearch() {
         </div>
       )}
 
-      <div className="auto-search-layout">
-        {/* Sidebar with folders */}
-        <div className="auto-search-sidebar">
-          <div className="sidebar-header">Папки</div>
+      {/* Horizontal folder tabs bar */}
+      <div className="folder-tabs-bar">
+        <div className="folder-tabs">
+          {/* "All channels" tab */}
+          <button
+            className={`folder-tab ${selectedFolderId === null ? 'active' : ''}`}
+            onClick={() => setSelectedFolderId(null)}
+          >
+            <span className="folder-color-dot" style={{ background: '#8e8e93' }} />
+            Все каналы
+            <span className="tab-count">{totalChannelCount}</span>
+          </button>
 
-          <div className="folder-list">
-            {/* "All channels" item */}
-            <div
-              className={`sidebar-folder-item ${selectedFolderId === null ? 'active' : ''}`}
-              onClick={() => setSelectedFolderId(null)}
+          {/* Folder tabs */}
+          {folders.map(folder => (
+            <button
+              key={folder.id}
+              className={`folder-tab ${selectedFolderId === folder.id ? 'active' : ''}`}
+              onClick={() => {
+                setSelectedFolderId(folder.id);
+                setFolderContextMenu(null);
+              }}
+              onContextMenu={(e) => handleFolderContextMenu(e, folder.id)}
             >
-              <span className="folder-color-dot" style={{ background: '#8e8e93' }} />
-              <span className="folder-name">Все каналы</span>
-            </div>
-
-            {/* Folder list */}
-            {folders.map(folder => (
-              <div
-                key={folder.id}
-                className={`sidebar-folder-item ${selectedFolderId === folder.id ? 'active' : ''}`}
-                onClick={() => {
-                  setSelectedFolderId(folder.id);
-                  setFolderContextMenu(null);
-                }}
-                onContextMenu={(e) => handleFolderContextMenu(e, folder.id)}
-              >
-                {editingFolderId === folder.id ? (
-                  <input
-                    className="folder-rename-input"
-                    value={editFolderName}
-                    onChange={(e) => setEditFolderName(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') handleRenameFolder(folder.id);
-                      if (e.key === 'Escape') { setEditingFolderId(null); setEditFolderName(''); }
-                    }}
-                    onBlur={() => handleRenameFolder(folder.id)}
-                    autoFocus
-                    onClick={(e) => e.stopPropagation()}
-                  />
-                ) : (
-                  <>
-                    <span className="folder-color-dot" style={{ background: folder.color || '#666' }} />
-                    <span className="folder-name">{folder.name}</span>
-                    <span className="folder-count">{folder.channel_count}</span>
-                  </>
-                )}
-              </div>
-            ))}
-          </div>
-
-          <div className="sidebar-add-folder-section">
-            {creatingFolder ? (
-              <div className="sidebar-folder-item creating">
+              {editingFolderId === folder.id ? (
                 <input
-                  className="folder-create-input"
-                  value={newFolderName}
-                  onChange={(e) => setNewFolderName(e.target.value)}
+                  className="folder-rename-input"
+                  value={editFolderName}
+                  onChange={(e) => setEditFolderName(e.target.value)}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter') handleCreateFolder();
-                    if (e.key === 'Escape') { setCreatingFolder(false); setNewFolderName(''); }
+                    if (e.key === 'Enter') handleRenameFolder(folder.id);
+                    if (e.key === 'Escape') { setEditingFolderId(null); setEditFolderName(''); }
                   }}
-                  onBlur={() => {
-                    if (newFolderName.trim()) handleCreateFolder();
-                    else { setCreatingFolder(false); setNewFolderName(''); }
-                  }}
-                  placeholder="Название папки..."
+                  onBlur={() => handleRenameFolder(folder.id)}
                   autoFocus
+                  onClick={(e) => e.stopPropagation()}
                 />
-              </div>
-            ) : (
-              <div
-                className="sidebar-folder-item add-folder"
-                onClick={() => setCreatingFolder(true)}
-              >
-                <span className="add-folder-icon">+</span>
-                <span className="folder-name">Новая папка</span>
-              </div>
-            )}
-          </div>
-        </div>
+              ) : (
+                <>
+                  <span className="folder-color-dot" style={{ background: folder.color || '#666' }} />
+                  {folder.name}
+                  <span className="tab-count">{folder.channel_count}</span>
+                </>
+              )}
+            </button>
+          ))}
 
-        {/* Main content area */}
-        <div className="auto-search-main">
-          {/* Actions bar */}
-          <div className="auto-search-actions">
-            <div className="actions-left">
-              <span className="current-folder-label">{activeFolderName}</span>
+          {/* Add folder tab */}
+          {creatingFolder ? (
+            <div className="creating-tab">
+              <input
+                className="folder-create-input"
+                value={newFolderName}
+                onChange={(e) => setNewFolderName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handleCreateFolder();
+                  if (e.key === 'Escape') { setCreatingFolder(false); setNewFolderName(''); }
+                }}
+                onBlur={() => {
+                  if (newFolderName.trim()) handleCreateFolder();
+                  else { setCreatingFolder(false); setNewFolderName(''); }
+                }}
+                placeholder="Название..."
+                autoFocus
+              />
             </div>
-            <div className="actions-right">
-              <button
-                className="auto-search-add-button"
-                onClick={() => setShowAddModal(true)}
-              >
-                + Добавить канал
-              </button>
-              <button
-                className="auto-search-params-button"
-                onClick={handleOpenParamsModal}
-              >
-                <span className="params-icon">
-                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
-                    <circle cx="8" cy="8" r="3" />
-                    <path d="M8 1v2M8 13v2M1 8h2M13 8h2M3.05 3.05l1.41 1.41M11.54 11.54l1.41 1.41M3.05 12.95l1.41-1.41M11.54 4.46l1.41-1.41" />
-                  </svg>
-                </span>
-                Параметры
-              </button>
-              <button
-                className="auto-search-scan-button"
-                onClick={handleStartScan}
-                disabled={scanningActive || channels.length === 0 || !telegramAuthStatus?.authorized}
-              >
-                {scanningActive ? (
-                  <>
-                    <span className="spinner"></span>
-                    Сканирование...
-                  </>
-                ) : (
-                  <>
-                    <span className="scan-icon">
-                      <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-                        <circle cx="7" cy="7" r="5" />
-                        <path d="M11 11l3.5 3.5" />
-                      </svg>
-                    </span>
-                    Начать поиск
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-
-          {/* Scan progress bar */}
-          {activeScanTask && (
-            <div className="scan-progress-bar">
-              <div className="progress-info">
-                <span className="progress-folder">📂 {folders.find(f => f.id === scanFolderId)?.name || 'Все каналы'}</span>
-                <span className="progress-separator">·</span>
-                <span className="progress-message">{scanProgress.message || 'Сканирование...'}</span>
-                <span className="progress-separator">·</span>
-                <span className="progress-count">Найдено: {scanProgress.found_so_far || 0}</span>
-              </div>
-              <button onClick={handleCancelScan} className="cancel-scan-button">Отменить</button>
-            </div>
+          ) : (
+            <button
+              className="add-folder-tab"
+              onClick={() => setCreatingFolder(true)}
+              title="Новая папка"
+            >
+              +
+            </button>
           )}
-
-          {/* Channels table */}
-          <div className="auto-search-table-container">
-            {channels.length === 0 ? (
-              <div className="auto-search-empty">
-                <div className="empty-icon" />
-                <p className="empty-title">
-                  {selectedFolderId ? 'Папка пуста' : 'Нет каналов'}
-                </p>
-                <p className="empty-subtitle">
-                  {selectedFolderId
-                    ? 'Добавьте канал в эту папку для начала поиска'
-                    : 'Добавьте Telegram канал, чтобы начать поиск похожих'}
-                </p>
-              </div>
-            ) : (
-              <div className="auto-search-table-wrapper">
-                <table className="auto-search-table">
-                  <thead>
-                    <tr>
-                      <th>Статус</th>
-                      <th>#</th>
-                      <th>Канал</th>
-                      <th>Название</th>
-                      <th>Описание</th>
-                      <th>Подписчики</th>
-                      <th>Просмотры посл. поста</th>
-                      <th>Вовлеченность</th>
-                      <th>Действия</th>
-                      <th></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {channels.map((channel, index) => (
-                      <tr key={channel.id}>
-                        <td className="cell-status">
-                          <ChannelStatusIcon
-                            channel={channel}
-                            isScanning={scanningActive && (scanFolderId === selectedFolderId || scanFolderId === null)}
-                          />
-                        </td>
-                        <td className="cell-number">{index + 1}</td>
-                        <td className="cell-channel">
-                          <a
-                            href={`https://t.me/${channel.channel.replace('@', '')}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          >
-                            @{channel.channel.replace('@', '')}
-                          </a>
-                        </td>
-                        <td className="cell-title">{channel.title || '—'}</td>
-                        <td className="cell-description">
-                          {channel.description ? (
-                            <div className="description-wrapper">
-                              <span className="description-icon">
-                                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                                  <path d="M3 4h10M3 8h7M3 12h5" />
-                                </svg>
-                              </span>
-                              <div className="description-tooltip">
-                                {channel.description}
-                              </div>
-                            </div>
-                          ) : (
-                            '—'
-                          )}
-                        </td>
-                        <td className="cell-subscribers">{formatNumber(channel.subscribers)}</td>
-                        <td className="cell-views">{formatNumber(channel.last_post_views)}</td>
-                        <td className="cell-engagement">{formatEngagement(channel.engagement)}</td>
-                        <td className="cell-send-to-experts">
-                          <button
-                            className="send-to-experts-button"
-                            onClick={() => handleSendToExperts(channel)}
-                            disabled={sendingToExperts[channel.id] || !channel.title}
-                            title={!channel.title ? "Невозможно создать эксперта: нет названия канала" : "Отправить в Подбор эксперта"}
-                          >
-                            {sendingToExperts[channel.id] ? (
-                              <span className="spinner-small"></span>
-                            ) : (
-                              '→'
-                            )}
-                          </button>
-                        </td>
-                        <td className="cell-actions">
-                          <button
-                            className="delete-button"
-                            onClick={() => handleDeleteChannel(channel.id)}
-                            title="Удалить канал"
-                          >
-                            ×
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
         </div>
+
+        {/* Channel search */}
+        <div className="channel-search-wrapper">
+          <svg className="channel-search-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+            <circle cx="7" cy="7" r="4.5" />
+            <path d="M10.5 10.5l3 3" />
+          </svg>
+          <input
+            className="channel-search-input"
+            type="text"
+            placeholder="Поиск по списку..."
+            value={channelSearchQuery}
+            onChange={(e) => setChannelSearchQuery(e.target.value)}
+          />
+          {channelSearchQuery && (
+            <button
+              className="channel-search-clear"
+              onClick={() => setChannelSearchQuery('')}
+            >
+              ×
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Scan progress bar */}
+      {activeScanTask && (
+        <div className="scan-progress-bar">
+          <div className="progress-info">
+            <span className="progress-folder">{folders.find(f => f.id === scanFolderId)?.name || 'Все каналы'}</span>
+            <span className="progress-separator">·</span>
+            <span className="progress-message">{scanProgress.message || 'Сканирование...'}</span>
+            <span className="progress-separator">·</span>
+            <span className="progress-count">Найдено: {scanProgress.found_so_far || 0}</span>
+          </div>
+          <button onClick={handleCancelScan} className="cancel-scan-button">Отменить</button>
+        </div>
+      )}
+
+      {/* Channels table */}
+      <div className="auto-search-table-container">
+        {channels.length === 0 ? (
+          <div className="auto-search-empty">
+            <div className="empty-icon" />
+            <p className="empty-title">
+              {selectedFolderId ? 'Папка пуста' : 'Нет каналов'}
+            </p>
+            <p className="empty-subtitle">
+              {selectedFolderId
+                ? 'Добавьте канал в эту папку для начала поиска'
+                : 'Добавьте Telegram канал, чтобы начать поиск похожих'}
+            </p>
+          </div>
+        ) : filteredChannels.length === 0 ? (
+          <div className="auto-search-empty">
+            <p className="empty-title">Ничего не найдено</p>
+            <p className="empty-subtitle">Попробуйте изменить поисковый запрос</p>
+          </div>
+        ) : (
+          <div className="auto-search-table-wrapper">
+            <table className="auto-search-table">
+              <thead>
+                <tr>
+                  <th>Статус</th>
+                  <th>#</th>
+                  <th>Канал</th>
+                  <th>Название</th>
+                  <th>Описание</th>
+                  <th>Подписчики</th>
+                  <th>Просмотры посл. поста</th>
+                  <th>Вовлеченность</th>
+                  <th>Действия</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredChannels.map((channel, index) => (
+                  <tr key={channel.id}>
+                    <td className="cell-status">
+                      <ChannelStatusIcon
+                        channel={channel}
+                        isScanning={scanningActive && (scanFolderId === selectedFolderId || scanFolderId === null)}
+                      />
+                    </td>
+                    <td className="cell-number">{index + 1}</td>
+                    <td className="cell-channel">
+                      <a
+                        href={`https://t.me/${channel.channel.replace('@', '')}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        @{channel.channel.replace('@', '')}
+                      </a>
+                    </td>
+                    <td className="cell-title">{channel.title || '—'}</td>
+                    <td className="cell-description">
+                      {channel.description ? (
+                        <div className="description-wrapper">
+                          <span className="description-icon">
+                            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                              <path d="M3 4h10M3 8h7M3 12h5" />
+                            </svg>
+                          </span>
+                          <div className="description-tooltip">
+                            {channel.description}
+                          </div>
+                        </div>
+                      ) : (
+                        '—'
+                      )}
+                    </td>
+                    <td className="cell-subscribers">{formatNumber(channel.subscribers)}</td>
+                    <td className="cell-views">{formatNumber(channel.last_post_views)}</td>
+                    <td className="cell-engagement">{formatEngagement(channel.engagement)}</td>
+                    <td className="cell-send-to-experts">
+                      <button
+                        className="send-to-experts-button"
+                        onClick={() => handleSendToExperts(channel)}
+                        disabled={sendingToExperts[channel.id] || !channel.title}
+                        title={!channel.title ? "Невозможно создать эксперта: нет названия канала" : "Отправить в Подбор эксперта"}
+                      >
+                        {sendingToExperts[channel.id] ? (
+                          <span className="spinner-small"></span>
+                        ) : (
+                          '→'
+                        )}
+                      </button>
+                    </td>
+                    <td className="cell-actions">
+                      <button
+                        className="delete-button"
+                        onClick={() => handleDeleteChannel(channel.id)}
+                        title="Удалить канал"
+                      >
+                        ×
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       {/* Folder context menu */}
