@@ -77,17 +77,37 @@ curl http://localhost:9621/status
 ```
 backend/app/
 ├── main.py                      # FastAPI entry point, router registration
-├── routers/                     # API endpoints (20+ routers)
+├── routers/                     # API endpoints (28 routers)
+│   ├── admin.py                 # System prompts, user management
+│   ├── audience.py              # Audience subscribers, questionnaires, answers
 │   ├── auth.py                  # Registration, login, JWT
+│   ├── auto_search.py           # Auto-search channels & folders
+│   ├── books.py                 # RAG document library
+│   ├── brand_voice.py           # Brand voice profiles
+│   ├── content_plan.py          # Content calendar
+│   ├── data.py                  # Data export/import
 │   ├── experts.py               # Expert CRUD, Telegram parsing, AI analysis
-│   ├── transcription.py         # WebSocket audio/video transcription
-│   ├── books.py                 # RAG document library (10 endpoints)
+│   ├── extract.py               # Content extraction
+│   ├── folders.py               # Expert folder management
+│   ├── funnel.py                # Sales funnel contacts
+│   ├── grammar.py               # Grammar checking
+│   ├── groups.py                # Expert groups
+│   ├── health.py                # Health check endpoint
 │   ├── lightrag.py              # LightRAG proxy with workspace isolation
-│   ├── offers.py                # Offer generation (separate books collection)
-│   ├── objections.py            # Objection handling (separate books collection)
-│   └── admin.py                 # System prompts, user management
+│   ├── materials.py             # File materials management
+│   ├── objections.py            # Objection handling
+│   ├── offers.py                # Offer generation
+│   ├── posts.py                 # Post generation
+│   ├── settings.py              # User settings
+│   ├── telegram_auth.py         # Telegram authorization
+│   ├── telegram_bot.py          # Survey bot management
+│   ├── todos.py                 # Workspace todos
+│   ├── transcription.py         # WebSocket audio/video transcription
+│   ├── trends.py                # Trend topics & channels
+│   ├── usage.py                 # API usage tracking & quotas
+│   └── video_unpack.py          # Video unpacking
 ├── services/                    # Business logic layer (30+ services)
-│   ├── llm_service.py           # Polza.AI/DeepSeek LLM client
+│   ├── llm_service.py           # DeepSeek LLM client (global API key from env)
 │   ├── telegram_parser.py       # Telethon channel scraping
 │   ├── telegram_bot_service.py  # Bot management, file sending, surveys
 │   ├── transcription_processor.py # Audio/video pipeline with RunPod
@@ -98,7 +118,9 @@ backend/app/
 └── core/
     ├── config.py                # Settings, env vars, CORS
     ├── security.py              # JWT, bcrypt password hashing
-    └── dependencies.py          # FastAPI Depends (auth)
+    └── dependencies.py          # FastAPI Depends: get_current_user, get_current_active_admin,
+                                 #   get_current_active_pro_or_admin, require_super_admin,
+                                 #   get_current_user_optional, make_quota_dependency
 
 telegram_bot_worker/             # Separate service for Telegram bot polling
 ├── main.py                      # Entry point, FastAPI control API (port 8001)
@@ -129,19 +151,52 @@ POST /auth/verify → JWT token issued (30 days default)
 All requests → Authorization: Bearer <token> → Depends(get_current_user)
 ```
 
-**Important**: First registered user automatically becomes `super_admin`.
+**Important**: First registered user automatically becomes `admin`.
 
 ### Database Schema (PostgreSQL)
 
 Tables (all have `user_id` for multi-tenancy):
-- `users` - Auth, roles (user/admin/super_admin), email verification
+
+**Core:**
+- `users` - Auth, roles (user/pro/admin/super_admin), email verification
+- `user_settings` - User preferences
+- `system_prompts` - Admin-configurable prompts
+- `login_attempts` - Rate limiting for auth
+- `password_reset_codes` - Password reset flow
+- `email_verification_codes` - Email verification flow
+
+**Experts & Content:**
 - `experts` - Expert profiles with `telegram_posts` JSONB field, analysis fields
-- `content_plans` - Content calendar entries
+- `folders` - Expert folder organization
+- `groups` - Expert groups
+- `content_plan_posts` - Content calendar entries
 - `offers` - Generated offers archive
 - `materials` - File metadata
-- `user_settings` - **Per-user API keys** (critical for LLM operations)
-- `system_prompts` - Admin-configurable prompts
+- `brand_voice` - Brand voice profiles
+- `workspace_todos` - Todo items
+
+**Audience:**
+- `audience_subscribers` - Audience subscriber profiles
+- `audience_questionnaire_template` - Questionnaire templates
+- `audience_answers` - Questionnaire responses
+
+**Telegram Bots:**
 - `telegram_bots` - Survey bot configurations (encrypted tokens)
+- `bot_questions` - Survey questions
+- `bot_question_options` - Answer options for questions
+- `bot_responses` - User responses to surveys
+
+**Auto-Search & Trends:**
+- `auto_search_channels` - Monitored Telegram channels
+- `auto_search_folders` - Auto-search folder organization
+- `trend_topics` - Trend topic tracking
+- `trend_channels` - Channels for trend monitoring
+- `trend_posts` - Collected trend posts
+
+**Usage & Funnel:**
+- `api_usage` - API call tracking
+- `usage_limits` - Quota limits per user/role
+- `funnel_contacts` - Sales funnel contacts
 
 **No ORM** - Raw SQL via `asyncpg` connection pool.
 
@@ -156,22 +211,18 @@ Vector size: 3072 (text-embedding-3-large), Distance: Cosine
 
 ## Key Integrations
 
-### Polza.AI (Primary LLM Provider)
+### DeepSeek (LLM) & Polza.AI (Embeddings)
 
-**CRITICAL**: API keys are **per-user**, stored in `user_settings` table (NOT env vars).
+**Global API keys** from environment variables (NOT per-user):
+- **LLM**: `DEEPSEEK_API_KEY` + `DEEPSEEK_API_URL` → `LLMService()` reads from env automatically
+- **Embeddings**: `POLZA_AI_API_KEY` → `EmbeddingService()` reads from env, model `text-embedding-3-large` (3072 dim)
 
 ```python
-# All LLM endpoints must check for API key:
-api_key = await llm_service.get_user_api_key(user_id)
-if not api_key:
-    raise HTTPException(403, "API ключ не настроен...")
-
-# Then use it:
-llm_service.set_api_key(api_key)
-response = await llm_service.chat(...)
+# No per-user key management needed — just call the service:
+from backend.app.services.llm_service import LLMService
+llm_service = LLMService()
+result = await llm_service.chat(...)
 ```
-
-User configures API key in Settings UI. If missing, global warning banner shows.
 
 ### RunPod (Audio Transcription)
 
@@ -263,29 +314,6 @@ async def init_your_table():
 
 Tables auto-create on app startup. No migrations - use `DO $$ BEGIN ... END $$` for schema changes.
 
-### Adding LLM-Powered Endpoint
-
-**MUST check for user API key first**:
-
-```python
-@router.post("/generate-something")
-async def generate(current_user: dict = Depends(get_current_user)):
-    user_id = current_user["id"]
-
-    # CRITICAL: Check API key
-    api_key = await llm_service.get_user_api_key(user_id)
-    if not api_key:
-        raise HTTPException(
-            status_code=403,
-            detail="API ключ не настроен. Перейдите в Настройки и добавьте ваш Polza.ai API ключ."
-        )
-
-    # Use API key
-    llm_service.set_api_key(api_key)
-    result = await llm_service.chat(...)
-    return result
-```
-
 ## Important Patterns
 
 ### Error Handling
@@ -294,9 +322,9 @@ async def generate(current_user: dict = Depends(get_current_user)):
 - Frontend shows user-friendly messages from `err.response?.data?.detail`
 - Common codes:
   - 401: Invalid/expired JWT
-  - 403: Missing API key or permission denied
+  - 403: Permission denied
   - 404: Resource not found
-  - 429: Rate limiting (login attempts)
+  - 429: Rate limiting / quota exceeded
 
 ### WebSocket Pattern (Transcription)
 
@@ -327,6 +355,13 @@ JWT_SECRET=<32-byte-hex>
 POSTGRES_PASSWORD=<strong-password>
 BOT_TOKEN_ENCRYPTION_KEY=<base64-fernet-key>
 
+# LLM (DeepSeek)
+DEEPSEEK_API_KEY=<your-key>
+DEEPSEEK_API_URL=https://api.deepseek.com
+
+# Embeddings (Polza.AI)
+POLZA_AI_API_KEY=<your-key>
+
 # Get from https://my.telegram.org/apps
 TELEGRAM_API_ID=<your-id>
 TELEGRAM_API_HASH=<your-hash>
@@ -341,7 +376,6 @@ CORS_ORIGINS=https://yourdomain.com,https://www.yourdomain.com
 
 ### User-Specific (NOT in .env)
 
-- **Polza.AI API key**: Each user enters in Settings UI, stored in `user_settings` table
 - **Telegram sessions**: Auto-created per user when they authorize
 
 See `.env.example` for full list.
@@ -376,14 +410,6 @@ All services on internal Docker network. Only nginx exposed to public.
 - Some legacy code migrated from old monolithic `main.py`
 - All new features MUST use modular router structure
 - Do NOT edit old monolithic files
-
-### API Key Migration
-
-**Migration completed Jan 2026** (from API_KEY_REQUIREMENTS.md):
-- Old: Global `POLZA_AI_API_KEY` env var (DEPRECATED)
-- New: Per-user API keys in database
-- All LLM endpoints now require user-specific key (403 if missing)
-- Global warning banner in UI if user hasn't configured key
 
 ### WebSocket Limitations
 
@@ -421,12 +447,11 @@ Always reload nginx after rebuilding any upstream service (launches-ui, telegram
 When making changes, verify:
 
 1. **Multi-tenancy**: Different users see different data
-2. **API key enforcement**: LLM endpoints return 403 without key
-3. **Authentication**: Protected routes require valid JWT
-4. **First user**: Auto-granted `super_admin` role
-5. **WebSocket**: Real-time progress updates work
-6. **Docker build**: `docker compose up --build` succeeds
-7. **Health checks**: All services show "healthy" status
+2. **Authentication**: Protected routes require valid JWT
+3. **First user**: Auto-granted `admin` role
+4. **WebSocket**: Real-time progress updates work
+5. **Docker build**: `docker compose up --build` succeeds
+6. **Health checks**: All services show "healthy" status
 
 ## Production Deployment
 
@@ -448,7 +473,7 @@ docker compose logs -f
 curl https://yourdomain.com/health
 curl https://yourdomain.com/api/v1/telegram-worker/health
 
-# 6. Register first user (becomes super_admin)
+# 6. Register first user (becomes admin)
 ```
 
 See nginx/nginx.conf for SSL configuration (Let's Encrypt via certbot).
@@ -488,7 +513,6 @@ docker compose logs -f launches-ui postgres
 
 ### Common errors
 
-- **403 "API ключ не настроен"**: User needs to add Polza.AI key in Settings
 - **401 Unauthorized**: JWT expired or invalid (re-login)
 - **404 on /api/v1/books/\***: Check router is registered in main.py
 - **WebSocket disconnect (code 1008)**: Task not found (server restarted)
