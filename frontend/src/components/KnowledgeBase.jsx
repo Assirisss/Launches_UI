@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { SigmaContainer, useRegisterEvents, useSigma, useSetSettings } from '@react-sigma/core';
 import { useLayoutForceAtlas2 } from '@react-sigma/layout-forceatlas2';
 import { EdgeArrowProgram, NodePointProgram, NodeCircleProgram } from 'sigma/rendering';
@@ -10,6 +11,7 @@ import { brandVoiceAPI } from '../api/brandVoice';
 import { resolveNodeColor, DEFAULT_NODE_COLOR } from '../utils/graphColor';
 import DocumentsManager from './DocumentsManager';
 import './KnowledgeGraph.css';
+import './ExpertWorkspace.css';
 
 import '@react-sigma/core/lib/style.css';
 
@@ -485,6 +487,7 @@ function StyleOfVoicePanel() {
 
 // ========== Main Component ==========
 function KnowledgeBase() {
+  const navigate = useNavigate();
   const [graph, setGraph] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -604,6 +607,9 @@ function KnowledgeBase() {
   // ---- Render helpers ----
   const renderGraphHeader = () => (
     <div className="graph-header">
+      <button className="workspace-back-btn" onClick={() => navigate('/expert-workspace')}>
+        ← Рабочий стол
+      </button>
       <h2>База знаний</h2>
       <div className="header-controls">
         <button

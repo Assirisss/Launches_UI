@@ -1,0 +1,375 @@
+/* Economics (Funnel CRM) */
+.economics-container {
+  width: 100%;
+  padding: 30px 20px;
+  min-height: 100vh;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.economics-header h2 {
+  color: #ffffff;
+  margin-bottom: 24px;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+}
+
+/* Stats cards */
+.economics-stats {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 28px;
+  flex-wrap: wrap;
+}
+
+.stat-card {
+  flex: 1;
+  min-width: 140px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  padding: 16px 18px;
+  backdrop-filter: blur(10px);
+}
+
+.stat-card-label {
+  font-size: 13px;
+  color: #86868b;
+  margin-bottom: 6px;
+}
+
+.stat-card-value {
+  font-size: 26px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.stat-card-value.revenue {
+  color: #30d158;
+}
+
+.stat-card-value.conversion {
+  color: #5e5ce6;
+}
+
+/* Sub-tabs nav (reuse tools-nav pattern) */
+.economics-nav {
+  display: inline-flex;
+  gap: 4px;
+  background: rgba(118, 118, 128, 0.24);
+  padding: 3px;
+  border-radius: 12px;
+  backdrop-filter: blur(10px);
+  margin-bottom: 24px;
+}
+
+.economics-nav button {
+  padding: 8px 16px;
+  background: none;
+  border: none;
+  color: #ffffff;
+  border-radius: 9px;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  font-size: 15px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.economics-nav button:hover:not(.active) {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.economics-nav button.active {
+  background: #636366;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.2);
+}
+
+/* Table */
+.econ-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.econ-table th {
+  text-align: left;
+  padding: 10px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #86868b;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.econ-table td {
+  padding: 10px 12px;
+  font-size: 14px;
+  color: #e5e5ea;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  vertical-align: middle;
+}
+
+.econ-table tr:hover td {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+/* Badge */
+.badge-purchased {
+  display: inline-block;
+  background: rgba(48, 209, 88, 0.15);
+  color: #30d158;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+
+/* Row actions */
+.econ-actions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.econ-actions button {
+  background: rgba(255, 255, 255, 0.08);
+  border: none;
+  color: #e5e5ea;
+  border-radius: 8px;
+  padding: 5px 10px;
+  cursor: pointer;
+  font-size: 13px;
+  transition: background 0.15s;
+}
+
+.econ-actions button:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.econ-actions button.promote-btn {
+  background: rgba(48, 209, 88, 0.15);
+  color: #30d158;
+}
+
+.econ-actions button.promote-btn:hover {
+  background: rgba(48, 209, 88, 0.25);
+}
+
+.econ-actions button.revert-btn {
+  background: rgba(255, 159, 10, 0.15);
+  color: #ff9f0a;
+}
+
+.econ-actions button.revert-btn:hover {
+  background: rgba(255, 159, 10, 0.25);
+}
+
+.econ-actions button.delete-btn {
+  background: rgba(255, 69, 58, 0.12);
+  color: #ff453a;
+}
+
+.econ-actions button.delete-btn:hover {
+  background: rgba(255, 69, 58, 0.22);
+}
+
+/* Inline add form */
+.econ-add-row td {
+  padding: 8px 12px;
+}
+
+.econ-add-row input {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  padding: 7px 10px;
+  color: #fff;
+  font-size: 14px;
+  outline: none;
+}
+
+.econ-add-row input:focus {
+  border-color: rgba(94, 92, 230, 0.6);
+}
+
+/* Inline edit */
+.econ-edit-input {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  padding: 5px 8px;
+  color: #fff;
+  font-size: 14px;
+  width: 100%;
+  outline: none;
+}
+
+.econ-edit-input:focus {
+  border-color: rgba(94, 92, 230, 0.6);
+}
+
+/* Add button */
+.econ-add-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(94, 92, 230, 0.15);
+  color: #5e5ce6;
+  border: none;
+  border-radius: 10px;
+  padding: 8px 16px;
+  font-size: 14px;
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.15s;
+  margin-left: auto;
+  margin-bottom: 16px;
+  width: fit-content;
+}
+
+.econ-add-btn:hover {
+  background: rgba(94, 92, 230, 0.25);
+}
+
+/* Modal overlay */
+.econ-modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.econ-modal {
+  background: #1c1c1e;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 16px;
+  padding: 28px;
+  width: 360px;
+  max-width: 90vw;
+}
+
+.econ-modal h3 {
+  color: #fff;
+  margin: 0 0 18px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.econ-modal label {
+  display: block;
+  color: #86868b;
+  font-size: 13px;
+  margin-bottom: 6px;
+}
+
+.econ-modal input {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  padding: 10px 12px;
+  color: #fff;
+  font-size: 16px;
+  outline: none;
+  margin-bottom: 18px;
+  box-sizing: border-box;
+}
+
+.econ-modal input:focus {
+  border-color: rgba(94, 92, 230, 0.6);
+}
+
+.econ-modal-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+}
+
+.econ-modal-actions button {
+  padding: 8px 20px;
+  border-radius: 10px;
+  border: none;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.econ-modal-actions .cancel-btn {
+  background: rgba(255, 255, 255, 0.08);
+  color: #e5e5ea;
+}
+
+.econ-modal-actions .confirm-btn {
+  background: #30d158;
+  color: #fff;
+}
+
+.econ-modal-actions .confirm-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Empty state */
+.econ-empty {
+  text-align: center;
+  padding: 60px 20px;
+  color: #86868b;
+}
+
+.econ-empty p {
+  font-size: 15px;
+}
+
+/* Error */
+.econ-error {
+  background: rgba(255, 69, 58, 0.12);
+  color: #ff453a;
+  padding: 10px 16px;
+  border-radius: 10px;
+  margin-bottom: 16px;
+  font-size: 14px;
+}
+
+/* Loading */
+.econ-loading {
+  text-align: center;
+  padding: 60px 20px;
+  color: #86868b;
+  font-size: 15px;
+}
+
+@media (max-width: 768px) {
+  .economics-container {
+    padding: 20px 16px;
+  }
+
+  .economics-stats {
+    flex-direction: column;
+  }
+
+  .stat-card {
+    min-width: unset;
+  }
+
+  .economics-nav {
+    display: flex;
+    overflow-x: auto;
+    width: 100%;
+  }
+
+  .econ-table {
+    display: block;
+    overflow-x: auto;
+  }
+}

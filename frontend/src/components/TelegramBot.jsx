@@ -1,10 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, Cell } from 'recharts';
 import telegramBotAPI from '../api/telegramBot';
 import { getMaterials, uploadMaterial } from '../api/materials';
 import './TelegramBot.css';
+import './ExpertWorkspace.css';
 
 const TelegramBot = () => {
+  const navigate = useNavigate();
   const [bot, setBot] = useState(null);
   const [questions, setQuestions] = useState([]);
   const [botStatus, setBotStatus] = useState(null);
@@ -31,6 +34,11 @@ const TelegramBot = () => {
   const [isUploading, setIsUploading] = useState(false);
   const [success, setSuccess] = useState(null);
   const fileInputRef = useRef(null);
+
+  // Toggle states for collapsible sections
+  const [showWelcome, setShowWelcome] = useState(false);
+  const [showFile, setShowFile] = useState(false);
+  const [showFinalMessage, setShowFinalMessage] = useState(false);
 
   useEffect(() => {
     loadBotData();
@@ -311,6 +319,9 @@ const TelegramBot = () => {
 
   return (
     <div className="telegram-bot-container">
+      <button className="workspace-back-btn" onClick={() => navigate('/expert-workspace')} style={{ marginBottom: '16px' }}>
+        ← Рабочий стол
+      </button>
       <div className="telegram-bot-header">
         <h1>Telegram Бот-опросник</h1>
         <p className="subtitle">Профессиональные инструменты для сбора данных в Telegram</p>
@@ -337,9 +348,7 @@ const TelegramBot = () => {
             <h3>Быстрый старт</h3>
             <ol>
               <li>Создайте бота через <strong>@BotFather</strong> в Telegram</li>
-              <li>Получите уникальный API токен</li>
-              <li>Настройте вопросы и варианты ответов</li>
-              <li>Запустите своего бота в один клик</li>
+              <li>Скопируйте токен и вставьте ниже</li>
             </ol>
           </div>
 
@@ -373,122 +382,139 @@ const TelegramBot = () => {
               <small>Токен используется только для связи с серверами Telegram и надежно зашифрован.</small>
             </div>
 
-            <div className="messages-section" style={{ marginTop: '30px', padding: '20px', background: 'rgba(255,255,255,0.03)', borderRadius: '12px' }}>
-              <h3 style={{ marginBottom: '20px', fontSize: '18px' }}>📱 Кастомизация сообщений</h3>
-
-              <div className="form-group">
-                <label>Приветственное сообщение</label>
-                <textarea
-                  value={welcomeMessage}
-                  onChange={(e) => setWelcomeMessage(e.target.value)}
-                  placeholder="Добро пожаловать! 👋"
-                  rows="3"
-                  style={{ fontFamily: 'inherit' }}
-                />
-                <small>Отображается перед первым вопросом. Поддерживает HTML: &lt;b&gt;жирный&lt;/b&gt;, &lt;i&gt;курсив&lt;/i&gt;, &lt;a href="url"&gt;ссылка&lt;/a&gt;</small>
-              </div>
-
-              <div className="form-group">
-                <label>Сообщение после завершения</label>
-                <textarea
-                  value={completionMessage}
-                  onChange={(e) => setCompletionMessage(e.target.value)}
-                  placeholder="Спасибо за участие в опросе! ✅"
-                  rows="3"
-                  style={{ fontFamily: 'inherit' }}
-                />
-                <small>Отображается после ответа на последний вопрос. Поддерживает HTML форматирование.</small>
-              </div>
-
-              <div className="form-group">
-                <label>Медиафайл для финального сообщения (опционально)</label>
-
-                {/* Скрытый input для загрузки файла */}
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/*,video/*,.pdf,.doc,.docx,.zip"
-                  onChange={handleFileUpload}
-                  style={{ display: 'none' }}
-                />
-
-                <div style={{ display: 'flex', gap: '10px', marginBottom: '10px' }}>
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    className="btn-secondary"
-                    disabled={isUploading}
-                    style={{ padding: '8px 16px', fontSize: '14px' }}
-                  >
-                    {isUploading ? `⏳ Загрузка... ${uploadProgress}%` : '📤 Загрузить файл'}
-                  </button>
-                  {materials.length > 0 && (
-                    <span style={{ alignSelf: 'center', fontSize: '13px', color: 'var(--apple-text-secondary)' }}>
-                      или выберите из загруженных ({materials.length})
-                    </span>
-                  )}
-                </div>
-
-                {/* Progress bar */}
-                {isUploading && uploadProgress > 0 && (
-                  <div style={{
-                    width: '100%',
-                    height: '4px',
-                    backgroundColor: 'rgba(255,255,255,0.1)',
-                    borderRadius: '2px',
-                    marginBottom: '10px',
-                    overflow: 'hidden'
-                  }}>
-                    <div style={{
-                      width: `${uploadProgress}%`,
-                      height: '100%',
-                      backgroundColor: 'var(--apple-blue)',
-                      transition: 'width 0.3s ease'
-                    }} />
+            <div style={{ marginTop: '24px' }}>
+              <button type="button" className="toggle-btn" onClick={() => setShowWelcome(!showWelcome)}>
+                <span className="toggle-icon">{showWelcome ? '−' : '+'}</span>
+                Приветственное сообщение
+              </button>
+              {showWelcome && (
+                <div className="toggle-section">
+                  <div className="form-group">
+                    <textarea
+                      value={welcomeMessage}
+                      onChange={(e) => setWelcomeMessage(e.target.value)}
+                      placeholder="Добро пожаловать! 👋"
+                      rows="3"
+                      style={{ fontFamily: 'inherit' }}
+                    />
+                    <small>Отображается перед первым вопросом. Поддерживает HTML: &lt;b&gt;жирный&lt;/b&gt;, &lt;i&gt;курсив&lt;/i&gt;, &lt;a href="url"&gt;ссылка&lt;/a&gt;</small>
                   </div>
-                )}
-
-                <div style={{ display: 'flex', gap: '10px' }}>
-                  <select
-                    value={completionMediaId}
-                    onChange={(e) => setCompletionMediaId(e.target.value)}
-                    style={{ flex: 2 }}
-                    disabled={isUploading}
-                  >
-                    <option value="">Без медиафайла</option>
-                    {materials.map(material => (
-                      <option key={material.id} value={material.id}>
-                        {material.filename} ({(material.file_size / 1024).toFixed(0)} KB)
-                      </option>
-                    ))}
-                  </select>
-
-                  <select
-                    value={completionMediaType}
-                    onChange={(e) => setCompletionMediaType(e.target.value)}
-                    style={{ flex: 1 }}
-                    disabled={!completionMediaId || isUploading}
-                  >
-                    <option value="">Выберите тип</option>
-                    <option value="photo">📷 Фото</option>
-                    <option value="video">🎥 Видео</option>
-                    <option value="document">📄 Документ</option>
-                  </select>
                 </div>
-                <small>Изображение, видео или документ, который будет отправлен вместе с финальным сообщением. Рекомендуемый размер: до 10MB.</small>
-              </div>
+              )}
 
-              <div className="form-group">
-                <label>Сообщение для повторного запуска</label>
-                <textarea
-                  value={alreadyCompletedMessage}
-                  onChange={(e) => setAlreadyCompletedMessage(e.target.value)}
-                  placeholder="Вы уже прошли опрос. Спасибо за участие! ✅"
-                  rows="2"
-                  style={{ fontFamily: 'inherit' }}
-                />
-                <small>Отображается если пользователь уже завершил опрос и отправляет /start снова.</small>
-              </div>
+              <button type="button" className="toggle-btn" onClick={() => setShowFile(!showFile)}>
+                <span className="toggle-icon">{showFile ? '−' : '+'}</span>
+                Файл завершения
+              </button>
+              {showFile && (
+                <div className="toggle-section">
+                  <div className="form-group">
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/*,video/*,.pdf,.doc,.docx,.zip"
+                      onChange={handleFileUpload}
+                      style={{ display: 'none' }}
+                    />
+
+                    <div style={{ display: 'flex', gap: '10px', marginBottom: '10px' }}>
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        className="btn-secondary"
+                        disabled={isUploading}
+                        style={{ padding: '8px 16px', fontSize: '14px' }}
+                      >
+                        {isUploading ? `Загрузка... ${uploadProgress}%` : 'Загрузить файл'}
+                      </button>
+                      {materials.length > 0 && (
+                        <span style={{ alignSelf: 'center', fontSize: '13px', color: 'var(--apple-text-secondary)' }}>
+                          или выберите из загруженных ({materials.length})
+                        </span>
+                      )}
+                    </div>
+
+                    {isUploading && uploadProgress > 0 && (
+                      <div style={{
+                        width: '100%',
+                        height: '4px',
+                        backgroundColor: 'rgba(255,255,255,0.1)',
+                        borderRadius: '2px',
+                        marginBottom: '10px',
+                        overflow: 'hidden'
+                      }}>
+                        <div style={{
+                          width: `${uploadProgress}%`,
+                          height: '100%',
+                          backgroundColor: 'var(--apple-blue)',
+                          transition: 'width 0.3s ease'
+                        }} />
+                      </div>
+                    )}
+
+                    <div className="select-row">
+                      <select
+                        className="select-file"
+                        value={completionMediaId}
+                        onChange={(e) => setCompletionMediaId(e.target.value)}
+                        disabled={isUploading}
+                      >
+                        <option value="">Без медиафайла</option>
+                        {materials.map(material => (
+                          <option key={material.id} value={material.id}>
+                            {material.filename} ({(material.file_size / 1024).toFixed(0)} KB)
+                          </option>
+                        ))}
+                      </select>
+
+                      <select
+                        className="select-type"
+                        value={completionMediaType}
+                        onChange={(e) => setCompletionMediaType(e.target.value)}
+                        disabled={!completionMediaId || isUploading}
+                      >
+                        <option value="">Тип</option>
+                        <option value="photo">Фото</option>
+                        <option value="video">Видео</option>
+                        <option value="document">Документ</option>
+                      </select>
+                    </div>
+                    <small>Файл, который будет отправлен вместе с финальным сообщением. До 10 MB.</small>
+                  </div>
+                </div>
+              )}
+
+              <button type="button" className="toggle-btn" onClick={() => setShowFinalMessage(!showFinalMessage)}>
+                <span className="toggle-icon">{showFinalMessage ? '−' : '+'}</span>
+                Финальное сообщение
+              </button>
+              {showFinalMessage && (
+                <div className="toggle-section">
+                  <div className="form-group">
+                    <label>Сообщение после завершения</label>
+                    <textarea
+                      value={completionMessage}
+                      onChange={(e) => setCompletionMessage(e.target.value)}
+                      placeholder="Спасибо за участие в опросе! ✅"
+                      rows="3"
+                      style={{ fontFamily: 'inherit' }}
+                    />
+                    <small>Отображается после ответа на последний вопрос.</small>
+                  </div>
+
+                  <div className="form-group">
+                    <label>Сообщение для повторного запуска</label>
+                    <textarea
+                      value={alreadyCompletedMessage}
+                      onChange={(e) => setAlreadyCompletedMessage(e.target.value)}
+                      placeholder="Вы уже прошли опрос. Спасибо за участие! ✅"
+                      rows="2"
+                      style={{ fontFamily: 'inherit' }}
+                    />
+                    <small>Отображается если пользователь уже завершил опрос и отправляет /start снова.</small>
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="questions-section">

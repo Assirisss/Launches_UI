@@ -31,6 +31,7 @@ from backend.app.routers.todos import router as todos_router
 from backend.app.routers.video_unpack import router as video_unpack_router
 from backend.app.routers.audience import router as audience_router
 from backend.app.routers.brand_voice import router as brand_voice_router
+from backend.app.routers.funnel import router as funnel_router
 
 # Try to import grammar router
 try:
@@ -58,6 +59,7 @@ from backend.app.services.usage_service import init_usage_tables
 from backend.app.services.todo_service import init_todos_table
 from backend.app.services.audience_service import init_audience_tables
 from backend.app.services.brand_voice_service import init_brand_voice_table
+from backend.app.services.funnel_service import init_funnel_table
 from backend.app.services.qdrant_service import QdrantService
 
 
@@ -104,6 +106,8 @@ async def lifespan(app: FastAPI):
     await init_audience_tables()
     # Initialize brand voice table
     await init_brand_voice_table()
+    # Initialize funnel (CRM) table
+    await init_funnel_table()
     # Initialize Qdrant collections (books_posts, books_objections, books_offers, transcriptions)
     try:
         qdrant_service = QdrantService()
@@ -225,6 +229,8 @@ app.include_router(video_unpack_router, prefix=settings.api_v1_prefix)
 app.include_router(audience_router, prefix=settings.api_v1_prefix)
 # Brand Voice router - style of voice analysis
 app.include_router(brand_voice_router, prefix=settings.api_v1_prefix)
+# Funnel (CRM) router
+app.include_router(funnel_router, prefix=settings.api_v1_prefix)
 
 
 # Favicon handler - return 204 (No Content) to prevent 404 errors
