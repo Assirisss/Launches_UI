@@ -417,38 +417,25 @@ const TelegramBot = () => {
                       style={{ display: 'none' }}
                     />
 
-                    <div style={{ display: 'flex', gap: '10px', marginBottom: '10px' }}>
+                    <div className="upload-controls">
                       <button
                         type="button"
                         onClick={() => fileInputRef.current?.click()}
                         className="btn-secondary"
                         disabled={isUploading}
-                        style={{ padding: '8px 16px', fontSize: '14px' }}
                       >
                         {isUploading ? `Загрузка... ${uploadProgress}%` : 'Загрузить файл'}
                       </button>
                       {materials.length > 0 && (
-                        <span style={{ alignSelf: 'center', fontSize: '13px', color: 'var(--apple-text-secondary)' }}>
+                        <span className="upload-hint">
                           или выберите из загруженных ({materials.length})
                         </span>
                       )}
                     </div>
 
                     {isUploading && uploadProgress > 0 && (
-                      <div style={{
-                        width: '100%',
-                        height: '4px',
-                        backgroundColor: 'rgba(255,255,255,0.1)',
-                        borderRadius: '2px',
-                        marginBottom: '10px',
-                        overflow: 'hidden'
-                      }}>
-                        <div style={{
-                          width: `${uploadProgress}%`,
-                          height: '100%',
-                          backgroundColor: 'var(--apple-blue)',
-                          transition: 'width 0.3s ease'
-                        }} />
+                      <div className="progress-bar">
+                        <div className="progress-fill" style={{ width: `${uploadProgress}%` }} />
                       </div>
                     )}
 
@@ -655,66 +642,45 @@ const TelegramBot = () => {
 
           {activeTab === 'config' && (
             <div className="config-tab">
-              <div className="messages-display" style={{ marginBottom: '30px', padding: '20px', background: 'rgba(255,255,255,0.03)', borderRadius: '12px' }}>
+              <div className="messages-display">
                 <div className="section-header">
                   <h3>📱 Настройки сообщений</h3>
                 </div>
 
-                <div className="message-item" style={{ marginBottom: '15px' }}>
-                  <div style={{ fontWeight: '600', marginBottom: '8px', color: 'var(--apple-text-secondary)', fontSize: '13px' }}>
+                <div className="message-item">
+                  <div className="message-label">
                     ПРИВЕТСТВЕННОЕ СООБЩЕНИЕ
                   </div>
-                  <div style={{
-                    padding: '12px',
-                    background: 'rgba(0,0,0,0.2)',
-                    borderRadius: '8px',
-                    whiteSpace: 'pre-wrap',
-                    fontFamily: 'monospace',
-                    fontSize: '13px'
-                  }}>
+                  <div className="message-code">
                     {bot.welcome_message || 'Добро пожаловать! 👋'}
                   </div>
                 </div>
 
-                <div className="message-item" style={{ marginBottom: '15px' }}>
-                  <div style={{ fontWeight: '600', marginBottom: '8px', color: 'var(--apple-text-secondary)', fontSize: '13px' }}>
+                <div className="message-item">
+                  <div className="message-label">
                     СООБЩЕНИЕ ПОСЛЕ ЗАВЕРШЕНИЯ
                   </div>
-                  <div style={{
-                    padding: '12px',
-                    background: 'rgba(0,0,0,0.2)',
-                    borderRadius: '8px',
-                    whiteSpace: 'pre-wrap',
-                    fontFamily: 'monospace',
-                    fontSize: '13px'
-                  }}>
+                  <div className="message-code">
                     {bot.completion_message || 'Спасибо за участие в опросе! ✅'}
                   </div>
                   {bot.completion_media_id && (
-                    <div style={{ marginTop: '8px', fontSize: '13px', color: 'var(--apple-blue)' }}>
+                    <div className="message-media-info">
                       📎 Медиафайл: {bot.completion_media_type === 'photo' ? '📷 Фото' : bot.completion_media_type === 'video' ? '🎥 Видео' : '📄 Документ'}
                     </div>
                   )}
                 </div>
 
                 <div className="message-item">
-                  <div style={{ fontWeight: '600', marginBottom: '8px', color: 'var(--apple-text-secondary)', fontSize: '13px' }}>
+                  <div className="message-label">
                     СООБЩЕНИЕ ДЛЯ ПОВТОРНОГО ЗАПУСКА
                   </div>
-                  <div style={{
-                    padding: '12px',
-                    background: 'rgba(0,0,0,0.2)',
-                    borderRadius: '8px',
-                    whiteSpace: 'pre-wrap',
-                    fontFamily: 'monospace',
-                    fontSize: '13px'
-                  }}>
+                  <div className="message-code">
                     {bot.already_completed_message || 'Вы уже прошли опрос. Спасибо за участие! ✅'}
                   </div>
                 </div>
 
                 {botStatus?.status !== 'running' && (
-                  <p className="info-text" style={{ marginTop: '15px' }}>
+                  <p className="info-text">
                     💡 Чтобы изменить сообщения, остановите бота, удалите и создайте заново с новыми настройками.
                   </p>
                 )}
@@ -785,7 +751,7 @@ const TelegramBot = () => {
                         <tr key={response.id}>
                           <td>
                             <strong>@{response.telegram_username || response.telegram_user_id}</strong>
-                            <div style={{ fontSize: '12px', color: 'var(--apple-text-secondary)' }}>
+                            <div className="response-username">
                               {response.telegram_first_name} {response.telegram_last_name}
                             </div>
                           </td>
@@ -831,7 +797,7 @@ const TelegramBot = () => {
                         <p className="chart-info">Участий: {questionData.total_responses}</p>
 
                         <ResponsiveContainer width="100%" height={180}>
-                          <BarChart data={questionData.answers} margin={{ top: 10, right: 10, left: -25, bottom: 5 }}>
+                          <BarChart data={questionData.answers} margin={{ top: 10, right: 10, left: -15, bottom: 5 }}>
                             <CartesianGrid strokeDasharray="3 3" stroke="#333" vertical={false} />
                             <XAxis
                               dataKey="answer"
@@ -885,42 +851,22 @@ const TelegramBot = () => {
 
       {/* Delete Confirmation Modal */}
       {showDeleteConfirm && (
-        <div className="modal-overlay" style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: 'rgba(0, 0, 0, 0.7)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 1000
-        }}>
-          <div className="modal-content" style={{
-            backgroundColor: 'var(--apple-card-bg)',
-            borderRadius: '16px',
-            padding: '24px',
-            maxWidth: '400px',
-            width: '90%',
-            border: '1px solid rgba(255,255,255,0.1)'
-          }}>
-            <h3 style={{ marginBottom: '16px', fontSize: '18px' }}>Удалить бота?</h3>
-            <p style={{ marginBottom: '24px', color: 'var(--apple-text-secondary)', fontSize: '14px' }}>
+        <div className="modal-overlay">
+          <div className="modal-content">
+            <h3>Удалить бота?</h3>
+            <p>
               Это удалит бота и все вопросы. Ответы пользователей сохранятся.
             </p>
-            <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
+            <div className="modal-actions">
               <button
                 onClick={() => setShowDeleteConfirm(false)}
                 className="btn-secondary"
-                style={{ padding: '10px 20px' }}
               >
                 Отмена
               </button>
               <button
                 onClick={handleDeleteBot}
                 className="btn-danger"
-                style={{ padding: '10px 20px' }}
               >
                 Удалить
               </button>
