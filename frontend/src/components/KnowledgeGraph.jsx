@@ -357,6 +357,7 @@ function KnowledgeGraph() {
   const [focusedNode, setFocusedNode] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [showLegend, setShowLegend] = useState(true);
+  const [showDocsPanel, setShowDocsPanel] = useState(false);
   const [typeColorMap, setTypeColorMap] = useState(new Map());
   const sigmaRef = useRef(null);
 
@@ -529,7 +530,7 @@ function KnowledgeGraph() {
     maxCameraRatio: 20,
     defaultNodeColor: '#4A90E2',
     defaultEdgeColor: '#888888',
-    backgroundColor: '#1a1a1a',
+    backgroundColor: 'transparent',
     edgeProgramClasses: {
       arrow: EdgeArrowProgram,
       curvedArrow: EdgeCurvedArrowProgram,
@@ -569,30 +570,35 @@ function KnowledgeGraph() {
     return (
       <div className="knowledge-graph">
         <div className="graph-header">
-          <h2>🕸️ Граф знаний</h2>
-          <div className="header-controls">
-            <button 
-              onClick={loadGraph} 
-              disabled={loading} 
-              className="refresh-button"
-              title="Обновить граф"
-            >
-              {loading ? '⏳' : '🔄'}
-            </button>
-          </div>
+          <h2>Граф знаний</h2>
         </div>
 
         <div className="graph-container empty-graph-container">
+          <div className="graph-toolbar">
+            <button className="toolbar-btn" onClick={loadGraph} title="Обновить">&#8635;</button>
+            <button className="toolbar-btn" onClick={() => setShowDocsPanel(true)} title="Документы">&#9776;</button>
+          </div>
           <div className="empty-graph-message">
-            <div className="empty-graph-icon">🕸️</div>
+            <div className="empty-graph-icon">&#128376;&#65039;</div>
             <h3>Граф знаний пуст</h3>
-            <p>Загрузите документы ниже, чтобы построить ваш персональный граф знаний</p>
+            <p>Загрузите документы, чтобы построить ваш персональный граф знаний</p>
           </div>
         </div>
 
-        <div className="documents-section">
-          <DocumentsManager />
-        </div>
+        {showDocsPanel && (
+          <>
+            <div className="kb-panel-overlay open" onClick={() => setShowDocsPanel(false)} />
+            <div className="kb-docs-panel open">
+              <div className="kb-panel-header">
+                <h2>Документы</h2>
+                <button className="kb-panel-close" onClick={() => setShowDocsPanel(false)}>&#10005;</button>
+              </div>
+              <div className="kb-panel-body">
+                <DocumentsManager />
+              </div>
+            </div>
+          </>
+        )}
       </div>
     );
   }
@@ -600,64 +606,7 @@ function KnowledgeGraph() {
   return (
     <div className="knowledge-graph">
       <div className="graph-header">
-        <h2>🕸️ Граф знаний</h2>
-        <div className="header-controls">
-          <button 
-            onClick={loadGraph} 
-            disabled={loading} 
-            className="refresh-button"
-            title="Обновить граф"
-          >
-            {loading ? '⏳' : '🔄'}
-          </button>
-          <button 
-            onClick={resetView}
-            className="reset-button"
-            title="Сбросить вид"
-          >
-            🏠
-          </button>
-          <button 
-            onClick={() => setShowLegend(!showLegend)}
-            className="legend-toggle"
-            title="Показать/скрыть легенду"
-          >
-            📋
-          </button>
-        </div>
-      </div>
-
-      <div className="graph-controls">
-        <div className="search-box">
-          <input
-            type="text"
-            placeholder="🔍 Поиск по узлам..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="search-input"
-          />
-          {searchQuery && filteredNodes.length > 0 && (
-            <div className="search-results">
-              {filteredNodes.map((node) => (
-                <div
-                  key={node.id}
-                  className="search-result-item"
-                  onClick={() => {
-                    focusOnNode(node.id);
-                    setSearchQuery('');
-                  }}
-                >
-                  <div 
-                    className="result-color"
-                    style={{ backgroundColor: typeColorMapForDisplay[node.entityType] || DEFAULT_NODE_COLOR }}
-                  />
-                  <span>{node.label}</span>
-                  <span className="result-type">{node.entityType}</span>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+        <h2>Граф знаний</h2>
       </div>
 
       <div className="graph-container">
@@ -666,14 +615,55 @@ function KnowledgeGraph() {
           className="sigma-container"
         >
           <SigmaRef sigmaRef={sigmaRef} />
-          <GraphControl 
-            onNodeClick={handleNodeClick} 
-            graph={graph} 
+          <GraphControl
+            onNodeClick={handleNodeClick}
+            graph={graph}
             selectedNode={selectedNode?.id}
             focusedNode={focusedNode}
           />
           <GraphEvents />
         </SigmaContainer>
+
+        <div className="graph-controls">
+          <div className="search-box">
+            <input
+              type="text"
+              placeholder="Поиск по узлам..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="search-input"
+            />
+            {searchQuery && filteredNodes.length > 0 && (
+              <div className="search-results">
+                {filteredNodes.map((node) => (
+                  <div
+                    key={node.id}
+                    className="search-result-item"
+                    onClick={() => {
+                      focusOnNode(node.id);
+                      setSearchQuery('');
+                    }}
+                  >
+                    <div
+                      className="result-color"
+                      style={{ backgroundColor: typeColorMapForDisplay[node.entityType] || DEFAULT_NODE_COLOR }}
+                    />
+                    <span>{node.label}</span>
+                    <span className="result-type">{node.entityType}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="graph-toolbar">
+          <button className="toolbar-btn" onClick={loadGraph} title="Обновить">&#8635;</button>
+          <button className="toolbar-btn" onClick={resetView} title="Сбросить вид">&#8962;</button>
+          <button className={`toolbar-btn ${showLegend ? 'toolbar-btn-active' : ''}`}
+            onClick={() => setShowLegend(!showLegend)} title="Легенда">&#9678;</button>
+          <button className="toolbar-btn" onClick={() => setShowDocsPanel(true)} title="Документы">&#9776;</button>
+        </div>
 
         {showLegend && nodeTypes.length > 0 && (
           <div className="graph-legend">
@@ -681,7 +671,7 @@ function KnowledgeGraph() {
             <div className="legend-items">
               {nodeTypes.map(type => (
                 <div key={type} className="legend-item">
-                  <div 
+                  <div
                     className="legend-color"
                     style={{ backgroundColor: typeColorMapForDisplay[type] || DEFAULT_NODE_COLOR }}
                   />
@@ -696,11 +686,11 @@ function KnowledgeGraph() {
           <div className="node-info">
             <div className="node-info-header">
               <h3>{selectedNode.label}</h3>
-              <button 
-                onClick={() => handleNodeClick(null)} 
+              <button
+                onClick={() => handleNodeClick(null)}
                 className="close-button"
               >
-                ✕
+                &#10005;
               </button>
             </div>
             <div className="node-info-content">
@@ -735,9 +725,20 @@ function KnowledgeGraph() {
         </div>
       </div>
 
-      <div className="documents-section">
-        <DocumentsManager />
-      </div>
+      {showDocsPanel && (
+        <>
+          <div className="kb-panel-overlay open" onClick={() => setShowDocsPanel(false)} />
+          <div className="kb-docs-panel open">
+            <div className="kb-panel-header">
+              <h2>Документы</h2>
+              <button className="kb-panel-close" onClick={() => setShowDocsPanel(false)}>&#10005;</button>
+            </div>
+            <div className="kb-panel-body">
+              <DocumentsManager />
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }
