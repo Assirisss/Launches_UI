@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from backend.app.core.dependencies import get_current_user
 from backend.app.services.telegram_parser import (
     get_telegram_client,
+    remove_telegram_client,
     TELETHON_AVAILABLE,
 )
 
@@ -64,6 +65,10 @@ async def get_auth_status(current_user: dict = Depends(get_current_user)):
             # Get user info
             try:
                 me = await client.get_me()
+                if me is None:
+                    logger.warning(f"Stale Telegram session for user {user_id}, cleaning up")
+                    await remove_telegram_client(user_id)
+                    return TelegramAuthStatusResponse(authorized=False)
                 return TelegramAuthStatusResponse(
                     authorized=True,
                     username=me.username,
@@ -115,11 +120,19 @@ async def send_auth_code(
         # Check if already authorized
         if await client.is_user_authorized():
             me = await client.get_me()
-            return {
-                "message": "Already authorized",
-                "username": me.username,
-                "first_name": me.first_name
-            }
+            if me is None:
+                # Stale session — clean up and proceed to send code
+                logger.warning(f"Stale Telegram session for user {user_id}, cleaning up")
+                await remove_telegram_client(user_id)
+                client = get_telegram_client(user_id)
+                if not client.is_connected():
+                    await client.connect()
+            else:
+                return {
+                    "message": "Already authorized",
+                    "username": me.username,
+                    "first_name": me.first_name
+                }
 
         # Send code request
         await client.send_code_request(request.phone)
@@ -188,6 +201,11 @@ async def verify_auth_code(
 
         # Get user info
         me = await client.get_me()
+        if me is None:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Authorization succeeded but could not get user info. Please try again."
+            )
 
         return {
             "message": "Successfully authorized",
@@ -232,6 +250,7 @@ async def logout_telegram(current_user: dict = Depends(get_current_user)):
         is_authorized = await client.is_user_authorized()
         if not is_authorized:
             logger.info(f"User {user_id} already logged out from Telegram")
+            await remove_telegram_client(user_id)
             return {
                 "message": "Already logged out from Telegram"
             }
@@ -240,11 +259,8 @@ async def logout_telegram(current_user: dict = Depends(get_current_user)):
         await client.log_out()
         logger.info(f"Logged out from Telegram for user {user_id}")
 
-        # Disconnect
-        try:
-            await client.disconnect()
-        except:
-            pass  # Ignore disconnect errors
+        # Clean up client cache and session file
+        await remove_telegram_client(user_id)
 
         return {
             "message": "Successfully logged out from Telegram"
@@ -252,8 +268,9 @@ async def logout_telegram(current_user: dict = Depends(get_current_user)):
 
     except Exception as e:
         # If logout fails, it might be because user is already logged out
-        # or session doesn't exist - that's fine, return success
+        # or session doesn't exist - that's fine, clean up and return success
         logger.info(f"Logout attempt for user {current_user['id']}: {e}")
+        await remove_telegram_client(current_user["id"])
         return {
             "message": "Logged out from Telegram (session may have been invalid)"
         }

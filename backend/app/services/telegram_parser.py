@@ -92,6 +92,32 @@ def get_telegram_client(user_id: str) -> TelegramClient:
     return _clients[user_id]
 
 
+async def remove_telegram_client(user_id: str):
+    """Remove Telegram client from cache and delete session file."""
+    # Remove from in-memory cache
+    client = _clients.pop(user_id, None)
+    if client:
+        try:
+            if client.is_connected():
+                await client.disconnect()
+        except Exception as e:
+            logger.warning(f"Error disconnecting client for user {user_id}: {e}")
+
+    # Delete session file from disk
+    session_dir = os.getenv("TELEGRAM_SESSIONS_DIR")
+    if not session_dir:
+        repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
+        session_dir = os.path.join(repo_root, "telegram_sessions")
+
+    session_file = os.path.join(session_dir, f"telegram_session_{user_id}.session")
+    if os.path.exists(session_file):
+        try:
+            os.remove(session_file)
+            logger.info(f"Deleted stale session file for user {user_id}")
+        except OSError as e:
+            logger.warning(f"Failed to delete session file for user {user_id}: {e}")
+
+
 def extract_channel_username(telegram_url: str) -> str:
     """
     Extract channel username from various Telegram URL formats.
