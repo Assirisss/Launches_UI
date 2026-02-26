@@ -16,94 +16,143 @@
 }
 
 .expert-selection-header h2 {
-  color: #ffffff;
+  color: rgba(255, 255, 255, 0.95);
   margin: 0;
   font-size: 28px;
   font-weight: 700;
-  letter-spacing: -0.4px;
+  letter-spacing: -0.5px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
 }
 
 .expert-add-button {
-  padding: 9px 18px;
-  background: #007aff;
-  color: white;
+  padding: 9px 22px;
+  background: linear-gradient(135deg, #007aff 0%, #0055dd 100%);
+  color: #fff;
   border: none;
-  border-radius: 8px;
+  border-radius: 9px;
   font-size: 14px;
   font-weight: 600;
+  letter-spacing: 0.1px;
   cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 2px 8px rgba(0, 122, 255, 0.25), 0 0 0 1px rgba(0, 122, 255, 0.1);
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
   white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+}
+
+.expert-add-button::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.12) 0%, transparent 60%);
+  pointer-events: none;
 }
 
 .expert-add-button:hover {
-  background: #0071e3;
-  transform: scale(1.02);
+  background: linear-gradient(135deg, #1a8aff 0%, #0066ee 100%);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(0, 122, 255, 0.35), 0 0 0 1px rgba(0, 122, 255, 0.2);
 }
 
 .expert-add-button:active {
-  transform: scale(0.98);
+  transform: translateY(0);
+  box-shadow: 0 2px 6px rgba(0, 122, 255, 0.2);
+}
+
+.expert-add-button:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.4);
 }
 
 .expert-offers-library-button {
   padding: 9px 18px;
-  background: rgba(255, 255, 255, 0.1);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  color: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 8px;
-  font-size: 14px;
-  font-weight: 600;
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 9px;
+  font-size: 13.5px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
   cursor: pointer;
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .expert-offers-library-button:hover {
-  background: rgba(255, 255, 255, 0.15);
-  border-color: rgba(255, 255, 255, 0.2);
-  transform: scale(1.02);
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.15);
+  color: rgba(255, 255, 255, 0.9);
 }
 
 .expert-offers-library-button:active {
-  transform: scale(0.98);
+  transform: scale(0.97);
+  opacity: 0.8;
 }
+
+.expert-offers-library-button:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.15), 0 0 0 4px rgba(255, 255, 255, 0.06);
+}
+
+/* ==================== Main Content Card ==================== */
 
 .expert-selection-content {
-  background: rgba(44, 44, 46, 0.4);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  background: rgba(255, 255, 255, 0.03);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   padding: 0;
   border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.06);
   min-height: 350px;
   overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
 }
 
+/* ==================== Error / Loading / Empty States ==================== */
+
 .expert-error-message {
-  background: rgba(255, 69, 58, 0.1);
-  border: 1px solid rgba(255, 69, 58, 0.2);
-  border-radius: 10px;
+  background: rgba(255, 59, 48, 0.12);
+  border: 1px solid rgba(255, 59, 48, 0.25);
+  border-radius: 12px;
   padding: 14px 18px;
   margin: 18px;
   color: #ff453a;
   font-size: 14px;
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 4px 16px rgba(255, 59, 48, 0.08);
+  animation: slideIn 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .expert-loading {
   text-align: center;
-  padding: 50px 18px;
-  color: #86868b;
+  padding: 60px 18px;
+  color: rgba(255, 255, 255, 0.4);
   font-size: 15px;
 }
 
 .expert-empty-state {
   text-align: center;
-  padding: 50px 35px;
-  color: #86868b;
+  padding: 60px 40px;
+  color: rgba(255, 255, 255, 0.4);
 }
 
 .expert-empty-state p {
@@ -113,11 +162,11 @@
 
 .expert-empty-hint {
   font-size: 14px !important;
-  color: #86868b !important;
-  font-style: italic;
+  color: rgba(255, 255, 255, 0.25) !important;
 }
 
-/* Table Styles - Notion Database Style */
+/* ==================== Table Styles ==================== */
+
 .expert-table-wrapper {
   width: 100%;
   overflow-x: auto;
@@ -131,12 +180,15 @@
 }
 
 .expert-table-header {
-  padding: 7px 10px;
+  padding: 10px 12px;
   text-align: left;
   font-weight: 600;
-  color: #ffffff;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: rgba(255, 255, 255, 0.5);
   background: rgba(255, 255, 255, 0.03);
-  border-bottom: 2px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   position: sticky;
   top: 0;
   z-index: 10;
@@ -152,7 +204,7 @@
 
 .expert-table-row {
   border-bottom: 1px solid rgba(255, 255, 255, 0.04);
-  transition: background-color 0.15s ease;
+  transition: background-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .expert-table-row-clickable {
@@ -160,11 +212,12 @@
 }
 
 .expert-table-row-clickable:hover {
-  background-color: rgba(255, 255, 255, 0.04);
+  background-color: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.04);
 }
 
 .expert-table-row-clickable:active {
-  background-color: rgba(255, 255, 255, 0.06);
+  background-color: rgba(255, 255, 255, 0.08);
 }
 
 .expert-table-row:last-child {
@@ -173,7 +226,7 @@
 
 .expert-table-cell {
   padding: 7px 10px;
-  color: #e0e0e0;
+  color: rgba(255, 255, 255, 0.8);
   vertical-align: top;
 }
 
@@ -187,25 +240,28 @@
 
 .expert-table-name {
   font-weight: 500;
-  color: #ffffff;
+  color: rgba(255, 255, 255, 0.95);
   min-width: 180px;
 }
 
 .expert-table-description {
-  color: #a0a0a0;
+  color: rgba(255, 255, 255, 0.45);
   max-width: 450px;
   word-wrap: break-word;
 }
 
 .expert-empty-text {
-  color: #666;
-  font-style: italic;
+  color: rgba(255, 255, 255, 0.2);
 }
 
+/* ==================== Priority Badges — Apple-style ==================== */
+
 .expert-priority-badge {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   padding: 3px 8px;
-  border-radius: 3px;
+  border-radius: 6px;
   font-size: 12px;
   font-weight: 600;
   text-align: center;
@@ -213,22 +269,24 @@
 }
 
 .expert-priority-badge[data-priority="low"] {
-  background: #4a2a2a;
-  color: #ff6b6b;
-  border: 1px solid #6a3a3a;
+  background: rgba(255, 69, 58, 0.12);
+  color: rgba(255, 100, 90, 0.95);
+  border: 1px solid rgba(255, 69, 58, 0.2);
 }
 
 .expert-priority-badge[data-priority="medium"] {
-  background: #4a4a2a;
-  color: #ffd700;
-  border: 1px solid #6a6a3a;
+  background: rgba(255, 159, 10, 0.12);
+  color: rgba(255, 179, 64, 0.95);
+  border: 1px solid rgba(255, 159, 10, 0.2);
 }
 
 .expert-priority-badge[data-priority="high"] {
-  background: #2a4a2a;
-  color: #4ade80;
-  border: 1px solid #3a6a3a;
+  background: rgba(48, 209, 88, 0.12);
+  color: rgba(80, 220, 110, 0.95);
+  border: 1px solid rgba(48, 209, 88, 0.2);
 }
+
+/* ==================== Action Buttons ==================== */
 
 .expert-table-actions {
   width: 120px;
@@ -241,19 +299,23 @@
 }
 
 .expert-action-button {
+  width: 30px;
+  height: 30px;
+  padding: 0;
   background: transparent;
-  border: none;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  color: rgba(255, 255, 255, 0.3);
   cursor: pointer;
   font-size: 13px;
-  padding: 4px 7px;
   margin: 0 3px;
-  border-radius: 3px;
-  transition: background-color 0.2s, transform 0.1s;
-  display: inline-block;
+  border-radius: 7px;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .expert-action-button:hover {
-  background-color: #3a3a3a;
   transform: scale(1.1);
 }
 
@@ -262,29 +324,33 @@
 }
 
 .expert-edit-button:hover {
-  background-color: #2a4a6a;
+  background: rgba(10, 132, 255, 0.12);
+  border-color: rgba(10, 132, 255, 0.25);
 }
 
 .expert-delete-button:hover {
-  background-color: #4a2a2a;
+  background: rgba(255, 69, 58, 0.1);
+  border-color: rgba(255, 69, 58, 0.3);
+  color: #ff453a;
 }
 
-/* Modal Styles */
+/* ==================== Modals ==================== */
+
 .expert-modal-overlay {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(0, 0, 0, 0.75);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(12px) saturate(150%);
+  -webkit-backdrop-filter: blur(12px) saturate(150%);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 1000;
   padding: 20px;
-  animation: fadeIn 0.2s ease-out;
+  animation: fadeIn 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 @keyframes fadeIn {
@@ -298,16 +364,18 @@
 
 .expert-modal,
 .expert-modal-content {
-  background: rgba(30, 30, 30, 0.95);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(30, 30, 34, 0.88);
+  backdrop-filter: blur(40px) saturate(180%);
+  -webkit-backdrop-filter: blur(40px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-top-color: rgba(255, 255, 255, 0.18);
+  border-bottom-color: rgba(255, 255, 255, 0.06);
   border-radius: 14px;
   padding: 28px;
   width: 100%;
   max-width: 650px;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
-  animation: scaleIn 0.2s ease-out;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.25), 0 2px 6px rgba(0, 0, 0, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  animation: scaleIn 0.3s cubic-bezier(0.2, 0, 0, 1);
   max-height: 90vh;
   overflow-y: auto;
 }
@@ -319,11 +387,11 @@
 @keyframes scaleIn {
   from {
     opacity: 0;
-    transform: scale(0.95);
+    transform: scale(0.95) translateY(8px);
   }
   to {
     opacity: 1;
-    transform: scale(1);
+    transform: scale(1) translateY(0);
   }
 }
 
@@ -339,6 +407,7 @@
   font-weight: 600;
   letter-spacing: -0.3px;
   text-align: left;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
 }
 
 .expert-modal-close {
@@ -389,12 +458,13 @@
   background: rgba(255, 255, 255, 0.04);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 10px;
   color: rgba(255, 255, 255, 0.92);
   font-size: 14px;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   box-sizing: border-box;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.15);
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
@@ -404,7 +474,7 @@
   outline: none;
   background: rgba(255, 255, 255, 0.06);
   border-color: rgba(10, 132, 255, 0.5);
-  box-shadow: 0 0 0 4px rgba(10, 132, 255, 0.08);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.15), 0 0 0 4px rgba(10, 132, 255, 0.08);
 }
 
 .expert-form-group input::placeholder,
@@ -437,20 +507,18 @@
 
 .expert-cancel-button,
 .expert-save-button {
-  padding: 10px 20px;
+  padding: 9px 18px;
   border: none;
-  border-radius: 10px;
+  border-radius: 9px;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .expert-cancel-button {
-  background: rgba(255, 255, 255, 0.08);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
   color: rgba(255, 255, 255, 0.85);
 }
 
@@ -462,17 +530,16 @@
 }
 
 .expert-save-button {
-  background: rgba(10, 132, 255, 0.85);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  color: rgba(255, 255, 255, 0.98);
-  box-shadow: 0 4px 16px rgba(10, 132, 255, 0.25);
+  background: linear-gradient(135deg, #007aff 0%, #0055dd 100%);
+  color: #fff;
+  font-weight: 600;
+  box-shadow: 0 2px 6px rgba(0, 122, 255, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.15);
 }
 
 .expert-save-button:hover {
-  background: rgba(10, 132, 255, 1);
+  background: linear-gradient(135deg, #1a8aff 0%, #0066ee 100%);
   transform: translateY(-1px);
-  box-shadow: 0 6px 20px rgba(10, 132, 255, 0.35);
+  box-shadow: 0 4px 12px rgba(0, 122, 255, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.15);
 }
 
 .expert-save-button:active,
@@ -480,83 +547,47 @@
   transform: translateY(0);
 }
 
-/* Responsive Design */
-@media (max-width: 768px) {
-  .expert-selection-container {
-    padding: 20px;
-  }
+/* ==================== Reset Sort Button ==================== */
 
-  .expert-selection-header {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .expert-add-button {
-    width: 100%;
-  }
-
-  .expert-table-wrapper {
-    overflow-x: scroll;
-  }
-
-  .expert-table {
-    min-width: 600px;
-  }
-
-  .expert-modal,
-  .expert-modal-content {
-    padding: 24px;
-    max-width: 100%;
-    margin: 10px;
-  }
-
-  .expert-modal-form {
-    grid-template-columns: 1fr;
-  }
-
-  .expert-modal-form .expert-form-group:nth-child(2),
-  .expert-modal-form .expert-form-group:has(textarea),
-  .expert-modal-form .expert-modal-actions {
-    grid-column: 1;
-  }
-}
-
-/* Reset Sort Button */
 .expert-reset-sort-button {
-  padding: 7px 14px;
-  background: rgba(255, 255, 255, 0.1);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  color: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 8px;
-  font-size: 16px;
+  height: 32px;
+  width: 32px;
+  padding: 0;
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 9px;
+  font-size: 13px;
   cursor: pointer;
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: auto;
-  height: auto;
 }
 
 .expert-reset-sort-button:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.15);
-  border-color: rgba(255, 255, 255, 0.2);
-  transform: scale(1.02) rotate(180deg);
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.8);
 }
 
 .expert-reset-sort-button:active:not(:disabled) {
-  transform: scale(0.98);
+  transform: scale(0.97);
+  opacity: 0.8;
 }
 
 .expert-reset-sort-button:disabled {
-  opacity: 0.3;
+  opacity: 0.25;
   cursor: not-allowed;
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(255, 255, 255, 0.03);
 }
 
-/* Sorting and Filtering Styles */
+.expert-reset-sort-button:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.15), 0 0 0 4px rgba(255, 255, 255, 0.06);
+}
+
+/* ==================== Sorting & Filtering ==================== */
+
 .expert-table-header-clickable {
   cursor: pointer;
   user-select: none;
@@ -567,7 +598,8 @@
   background-color: rgba(255, 255, 255, 0.06);
 }
 
-/* Niche Filter Popup */
+/* ==================== Niche Filter Popup ==================== */
+
 .expert-filter-overlay {
   position: fixed;
   top: 0;
@@ -575,17 +607,22 @@
   right: 0;
   bottom: 0;
   background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(8px) saturate(150%);
+  -webkit-backdrop-filter: blur(8px) saturate(150%);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 1000;
+  animation: fadeIn 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .expert-filter-popup {
-  background: rgba(30, 30, 30, 0.95);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(30, 30, 34, 0.88);
+  backdrop-filter: blur(40px) saturate(180%);
+  -webkit-backdrop-filter: blur(40px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-top-color: rgba(255, 255, 255, 0.18);
+  border-bottom-color: rgba(255, 255, 255, 0.06);
   border-radius: 16px;
   padding: 0;
   min-width: 280px;
@@ -593,6 +630,8 @@
   max-height: 460px;
   display: flex;
   flex-direction: column;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.25), 0 2px 6px rgba(0, 0, 0, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  animation: scaleIn 0.3s cubic-bezier(0.2, 0, 0, 1);
 }
 
 .expert-filter-header {
@@ -650,12 +689,13 @@
 
 .expert-filter-action-btn {
   flex: 1;
-  padding: 8px 12px;
+  padding: 9px 18px;
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 4px;
+  border-radius: 9px;
   color: #ffffff;
   font-size: 14px;
+  font-weight: 500;
   cursor: pointer;
   transition: all 0.2s;
 }
@@ -675,17 +715,17 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 12px;
-  background: rgba(255, 255, 255, 0.06);
+  padding: 10px 14px;
+  background: rgba(255, 255, 255, 0.04);
   border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 4px;
+  border-radius: 10px;
   cursor: pointer;
   transition: all 0.2s;
   color: #ffffff;
 }
 
 .expert-filter-checkbox-label:hover {
-  background: rgba(255, 255, 255, 0.10);
+  background: rgba(255, 255, 255, 0.08);
   border-color: rgba(255, 255, 255, 0.12);
 }
 
@@ -694,6 +734,7 @@
   width: 18px;
   height: 18px;
   margin: 0;
+  accent-color: rgba(10, 132, 255, 0.85);
 }
 
 .expert-filter-checkbox-label span {
@@ -710,40 +751,47 @@
 }
 
 .expert-folder {
-  background: rgba(255, 255, 255, 0.04);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0.02) 40%, rgba(255, 255, 255, 0.01) 100%);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-top-color: rgba(255, 255, 255, 0.12);
+  border-bottom-color: rgba(255, 255, 255, 0.04);
   border-radius: 14px;
   overflow: hidden;
   transition: all 0.3s;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15), 0 1px 3px rgba(0, 0, 0, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 
 .expert-folder-drag-over {
-  background: #2a3a4a;
-  border: 2px dashed #4A90E2 !important;
-  box-shadow: 0 0 10px rgba(74, 144, 226, 0.3);
+  background: rgba(10, 132, 255, 0.06) !important;
+  border-color: rgba(10, 132, 255, 0.3) !important;
+  box-shadow: 0 0 0 1px rgba(10, 132, 255, 0.2), 0 4px 20px rgba(10, 132, 255, 0.15) !important;
 }
 
 .expert-folder-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 11px 13px;
+  padding: 12px 14px;
   background: rgba(255, 255, 255, 0.03);
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   cursor: pointer;
   transition: background 0.2s;
-  min-height: 40px;
+  min-height: 42px;
 }
 
 .expert-folder-header:hover {
   background: rgba(255, 255, 255, 0.06);
 }
 
+.expert-folder-header:hover .expert-folder-delete-button {
+  opacity: 1;
+}
+
 .expert-folder-header[data-drag-over="true"] {
-  background: #3a4a5a;
-  border: 2px dashed #4A90E2;
+  background: rgba(10, 132, 255, 0.06);
+  border: 1px solid rgba(10, 132, 255, 0.3);
 }
 
 .expert-folder-header-left {
@@ -765,27 +813,28 @@
 }
 
 .expert-folder-count {
-  font-size: 14px;
-  color: #888;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.35);
   margin-left: 3px;
 }
 
 .expert-folder-delete-button {
   padding: 5px 8px;
   background: transparent;
-  color: #ff6b6b;
+  color: rgba(255, 69, 58, 0.6);
   border: 1px solid transparent;
-  border-radius: 3px;
+  border-radius: 6px;
   cursor: pointer;
   font-size: 16px;
   transition: all 0.2s;
-  opacity: 0.7;
+  opacity: 0;
 }
 
 .expert-folder-delete-button:hover {
   opacity: 1;
-  background: rgba(255, 107, 107, 0.1);
-  border-color: #ff6b6b;
+  background: rgba(255, 59, 48, 0.12);
+  border-color: rgba(255, 59, 48, 0.25);
+  color: rgba(255, 69, 58, 0.9);
 }
 
 .expert-folder-content {
@@ -813,38 +862,48 @@
 
 .expert-add-folder-button {
   padding: 9px 18px;
-  background: rgba(255, 255, 255, 0.1);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  color: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 8px;
-  font-size: 14px;
-  font-weight: 600;
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 9px;
+  font-size: 13.5px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
   cursor: pointer;
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .expert-add-folder-button:hover {
-  background: rgba(255, 255, 255, 0.15);
-  border-color: rgba(255, 255, 255, 0.2);
-  transform: scale(1.02);
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.15);
+  color: rgba(255, 255, 255, 0.9);
 }
 
 .expert-add-folder-button:active {
-  transform: scale(0.98);
+  transform: scale(0.97);
+  opacity: 0.8;
 }
 
-/* Drag and drop visual feedback */
+.expert-add-folder-button:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.15), 0 0 0 4px rgba(255, 255, 255, 0.06);
+}
+
+/* ==================== Drag & Drop ==================== */
+
 [draggable="true"] {
   user-select: none;
 }
 
 .expert-table-wrapper[data-drag-over="true"] {
-  background: rgba(74, 144, 226, 0.1);
-  border: 2px dashed #4A90E2;
+  background: rgba(10, 132, 255, 0.04);
+  border: 1px solid rgba(10, 132, 255, 0.2);
   border-radius: 8px;
+  box-shadow: 0 0 20px rgba(10, 132, 255, 0.1);
 }
 
 .expert-table-wrapper-outside {
@@ -865,23 +924,23 @@
 }
 
 .expert-table-wrapper-drag-over {
-  background: rgba(74, 144, 226, 0.1) !important;
-  border: 2px dashed #4A90E2 !important;
+  background: rgba(10, 132, 255, 0.04) !important;
+  border: 1px solid rgba(10, 132, 255, 0.25) !important;
   border-radius: 8px;
   padding: 20px !important;
-  box-shadow: 0 0 15px rgba(74, 144, 226, 0.3);
+  box-shadow: 0 0 0 1px rgba(10, 132, 255, 0.15), 0 0 20px rgba(10, 132, 255, 0.1) !important;
   margin-top: 0;
 }
 
 .expert-drop-hint-inline {
   text-align: center;
   padding: 12px 20px;
-  color: #4A90E2;
+  color: rgba(10, 132, 255, 0.85);
   font-size: 14px;
   font-weight: 500;
-  background: rgba(74, 144, 226, 0.1);
-  border: 2px dashed #4A90E2;
-  border-radius: 8px;
+  background: rgba(10, 132, 255, 0.06);
+  border: 1px solid rgba(10, 132, 255, 0.2);
+  border-radius: 10px;
   margin-bottom: 16px;
   animation: pulse 1.5s ease-in-out infinite;
 }
@@ -898,11 +957,11 @@
 .expert-empty-folder-state {
   text-align: center;
   padding: 40px 20px;
-  color: #888;
+  color: rgba(255, 255, 255, 0.35);
   font-size: 14px;
-  border: 2px dashed #4A90E2;
-  border-radius: 6px;
-  background: rgba(74, 144, 226, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.02);
 }
 
 .expert-empty-folder-state p {
@@ -920,7 +979,7 @@
 
 .expert-empty-drop-zone p {
   margin: 0;
-  color: #888;
+  color: rgba(255, 255, 255, 0.35);
   font-size: 14px;
 }
 
@@ -934,15 +993,376 @@
 }
 
 .expert-move-out-button {
-  color: #4A90E2;
+  color: rgba(10, 132, 255, 0.85);
 }
 
 .expert-move-out-button:hover {
-  background-color: rgba(74, 144, 226, 0.1);
+  background: rgba(10, 132, 255, 0.12);
+  border-color: rgba(10, 132, 255, 0.25);
 }
 
-/* Responsive design for folders */
+/* ==================== Confirm Delete Dialog ==================== */
+
+.expert-confirm-dialog {
+  background: rgba(30, 30, 34, 0.92);
+  backdrop-filter: blur(40px) saturate(180%);
+  -webkit-backdrop-filter: blur(40px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-top-color: rgba(255, 255, 255, 0.18);
+  border-bottom-color: rgba(255, 255, 255, 0.06);
+  border-radius: 16px;
+  padding: 32px 28px 24px;
+  width: 100%;
+  max-width: 340px;
+  text-align: center;
+  box-shadow:
+    0 24px 80px rgba(0, 0, 0, 0.45),
+    0 8px 24px rgba(0, 0, 0, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  animation: scaleIn 0.25s cubic-bezier(0.2, 0, 0, 1);
+}
+
+.expert-confirm-icon {
+  font-size: 36px;
+  margin-bottom: 14px;
+  line-height: 1;
+  filter: grayscale(0.15);
+}
+
+.expert-confirm-title {
+  margin: 0 0 8px 0;
+  color: rgba(255, 255, 255, 0.95);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
+}
+
+.expert-confirm-message {
+  margin: 0 0 24px 0;
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.expert-confirm-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.expert-confirm-cancel-btn,
+.expert-confirm-delete-btn {
+  flex: 1;
+  padding: 11px 18px;
+  border: none;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.expert-confirm-cancel-btn {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.expert-confirm-cancel-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.2);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.expert-confirm-cancel-btn:active {
+  transform: translateY(0);
+}
+
+.expert-confirm-delete-btn {
+  background: linear-gradient(135deg, #ff453a 0%, #d63030 100%);
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(255, 69, 58, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.expert-confirm-delete-btn:hover {
+  background: linear-gradient(135deg, #ff5f56 0%, #e03838 100%);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(255, 69, 58, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.expert-confirm-delete-btn:active {
+  transform: translateY(0);
+  box-shadow: 0 2px 6px rgba(255, 69, 58, 0.2);
+}
+
+/* ==================== Multi-Select Mode ==================== */
+
+/* Checkbox column */
+.expert-table-select-header {
+  width: 40px;
+  min-width: 40px;
+  max-width: 40px;
+  text-align: center;
+  padding: 10px 8px !important;
+}
+
+.expert-table-select-header .expert-checkbox-custom {
+  opacity: 1;
+}
+
+.expert-select-cell {
+  width: 40px;
+  min-width: 40px;
+  max-width: 40px;
+  text-align: center;
+  padding: 7px 8px !important;
+}
+
+/* Custom checkbox */
+.expert-checkbox-wrapper {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  position: relative;
+  width: 20px;
+  height: 20px;
+}
+
+.expert-checkbox-wrapper input[type="checkbox"] {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.expert-checkbox-custom {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  border: 1.5px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.04);
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  opacity: 0.35;
+}
+
+.expert-table-row:hover .expert-checkbox-custom {
+  opacity: 1;
+}
+
+.expert-checkbox-custom::after {
+  content: '';
+  width: 10px;
+  height: 6px;
+  border-left: 2px solid #fff;
+  border-bottom: 2px solid #fff;
+  transform: rotate(-45deg) scale(0);
+  transition: transform 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+  margin-top: -2px;
+}
+
+.expert-checkbox-wrapper input:checked + .expert-checkbox-custom {
+  background: linear-gradient(135deg, #007aff 0%, #0055dd 100%);
+  border-color: transparent;
+  box-shadow: 0 2px 6px rgba(0, 122, 255, 0.3);
+  opacity: 1;
+}
+
+.expert-checkbox-wrapper input:checked + .expert-checkbox-custom::after {
+  transform: rotate(-45deg) scale(1);
+}
+
+.expert-checkbox-wrapper:hover .expert-checkbox-custom {
+  border-color: rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.expert-checkbox-wrapper input:checked + .expert-checkbox-custom:hover {
+  background: linear-gradient(135deg, #1a8aff 0%, #0066ee 100%);
+}
+
+/* Selected row highlight */
+.expert-table-row-selected {
+  background: rgba(10, 132, 255, 0.08) !important;
+}
+
+.expert-table-row-selected:hover {
+  background: rgba(10, 132, 255, 0.12) !important;
+}
+
+/* Floating selection action bar */
+.expert-select-bar {
+  position: fixed;
+  bottom: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 20px;
+  background: rgba(30, 30, 34, 0.92);
+  backdrop-filter: blur(40px) saturate(180%);
+  -webkit-backdrop-filter: blur(40px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 14px;
+  box-shadow:
+    0 12px 40px rgba(0, 0, 0, 0.4),
+    0 4px 12px rgba(0, 0, 0, 0.25),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  z-index: 100;
+  animation: slideUp 0.3s cubic-bezier(0.2, 0, 0, 1);
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+}
+
+.expert-select-bar-count {
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.expert-select-bar-delete {
+  padding: 9px 20px;
+  background: linear-gradient(135deg, #ff453a 0%, #d63030 100%);
+  color: #fff;
+  border: none;
+  border-radius: 9px;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(255, 69, 58, 0.3);
+}
+
+.expert-select-bar-delete:hover {
+  background: linear-gradient(135deg, #ff5f56 0%, #e03838 100%);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 16px rgba(255, 69, 58, 0.35);
+}
+
+.expert-select-bar-delete:active {
+  transform: translateY(0);
+  box-shadow: 0 2px 6px rgba(255, 69, 58, 0.2);
+}
+
+/* ==================== Custom Scrollbars ==================== */
+
+.expert-modal::-webkit-scrollbar,
+.expert-modal-content::-webkit-scrollbar,
+.expert-selection-content::-webkit-scrollbar {
+  width: 8px;
+}
+
+.expert-modal::-webkit-scrollbar-track,
+.expert-modal-content::-webkit-scrollbar-track,
+.expert-selection-content::-webkit-scrollbar-track {
+  background: rgba(0, 0, 0, 0.15);
+  border-radius: 8px;
+}
+
+.expert-modal::-webkit-scrollbar-thumb,
+.expert-modal-content::-webkit-scrollbar-thumb,
+.expert-selection-content::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+}
+
+.expert-modal::-webkit-scrollbar-thumb:hover,
+.expert-modal-content::-webkit-scrollbar-thumb:hover,
+.expert-selection-content::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+/* ==================== Responsive ==================== */
+
 @media (max-width: 768px) {
+  .expert-selection-container {
+    padding: 20px 16px;
+  }
+
+  .expert-selection-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .expert-add-button,
+  .expert-offers-library-button,
+  .expert-add-folder-button {
+    padding: 7px 14px;
+    font-size: 12px;
+  }
+
+  .expert-select-bar {
+    left: 16px;
+    right: 16px;
+    transform: none;
+    bottom: 20px;
+  }
+
+  @keyframes slideUp {
+    from {
+      opacity: 0;
+      transform: translateY(16px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .expert-reset-sort-button {
+    height: 30px;
+    width: 30px;
+  }
+
+  .expert-folder {
+    backdrop-filter: blur(12px) saturate(150%);
+    -webkit-backdrop-filter: blur(12px) saturate(150%);
+  }
+
+  .expert-table-wrapper {
+    overflow-x: scroll;
+  }
+
+  .expert-table {
+    min-width: 600px;
+  }
+
+  .expert-modal,
+  .expert-modal-content {
+    padding: 22px;
+    max-width: 100%;
+    margin: 10px;
+    backdrop-filter: blur(24px) saturate(180%);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+  }
+
+  .expert-modal-form {
+    grid-template-columns: 1fr;
+  }
+
+  .expert-modal-form .expert-form-group:nth-child(2),
+  .expert-modal-form .expert-form-group:has(textarea),
+  .expert-modal-form .expert-modal-actions {
+    grid-column: 1;
+  }
+
   .expert-folder-header {
     padding: 12px 16px;
   }
@@ -956,7 +1376,7 @@
   }
 
   .expert-add-folder-button {
-    padding: 8px 16px;
-    font-size: 13px;
+    padding: 7px 14px;
+    font-size: 12px;
   }
 }
