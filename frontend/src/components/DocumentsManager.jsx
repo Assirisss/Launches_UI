@@ -451,7 +451,7 @@ function DocumentsManager() {
                         const showIndicator = status === 'processing' || status === 'pending';
                         return showIndicator ? (
                           <tr>
-                            <td colSpan="4" style={{ padding: '15px', background: '#1a1a1a' }}>
+                            <td colSpan="4" style={{ padding: '15px' }}>
                               <ProcessingIndicator document={doc} />
                             </td>
                           </tr>

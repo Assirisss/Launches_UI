@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import TelegramPreview from './TelegramPreview';
 import './OfferCollection.css';
@@ -6,6 +7,7 @@ import './OfferCollection.css';
 const API_BASE_URL = import.meta.env.VITE_API_URL || '';
 
 function OfferCollection() {
+  const navigate = useNavigate();
   const [offers, setOffers] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -136,7 +138,12 @@ function OfferCollection() {
   return (
     <div className="offer-collection-container">
       <div className="offer-collection-header">
-        <h2>💼 Коллекция офферов</h2>
+        <div className="offer-header-left">
+          <button className="offer-back-button" onClick={() => navigate('/expert-selection')}>
+            ← Назад
+          </button>
+          <h2>💼 Коллекция офферов</h2>
+        </div>
         <button
           className="offer-add-button"
           onClick={handleAddOffer}

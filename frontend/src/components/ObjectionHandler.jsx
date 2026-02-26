@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import ObjectionHandlerSettings from './ObjectionHandlerSettings';
 import TelegramPreview from './TelegramPreview';
@@ -8,6 +9,7 @@ import { getSetting } from '../api/settings';
 const API_BASE_URL = import.meta.env.VITE_API_URL || '';
 
 function ObjectionHandler() {
+  const navigate = useNavigate();
   const [objection, setObjection] = useState('');
   const [response, setResponse] = useState('');
   const [loading, setLoading] = useState(false);
@@ -135,11 +137,16 @@ function ObjectionHandler() {
     <div className="objection-handler">
       <div className="objection-header">
         <div className="header-content">
-          <div>
-            <h2>💬 Отработка возражений</h2>
-            <p className="objection-description">
-              Вставьте возражение эксперта, и AI поможет составить ответ на основе библиотеки книг
-            </p>
+          <div className="header-left">
+            <button className="objection-back-button" onClick={() => navigate('/expert-selection')}>
+              ← Назад
+            </button>
+            <div>
+              <h2>💬 Отработка возражений</h2>
+              <p className="objection-description">
+                Вставьте возражение эксперта, и AI поможет составить ответ на основе библиотеки книг
+              </p>
+            </div>
           </div>
           <button
             className="settings-btn"

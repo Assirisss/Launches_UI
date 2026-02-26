@@ -13,62 +13,111 @@
   gap: 20px;
 }
 
-.offer-collection-header h2 {
-  color: #ffffff;
-  font-size: 2em;
-  margin: 0;
+.offer-header-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
-.offer-add-button {
-  padding: 10px 20px;
-  background: #4A90E2;
-  color: #ffffff;
-  border: none;
-  border-radius: 6px;
+.offer-back-button {
+  padding: 10px 18px;
+  background: rgba(255, 255, 255, 0.04);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
-  transition: background 0.2s;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   white-space: nowrap;
 }
 
+.offer-back-button:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.15);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+}
+
+.offer-back-button:active {
+  transform: translateY(0);
+}
+
+.offer-collection-header h2 {
+  color: rgba(255, 255, 255, 0.95);
+  font-size: 2em;
+  margin: 0;
+  letter-spacing: -0.5px;
+}
+
+.offer-add-button {
+  padding: 12px 22px;
+  background: rgba(10, 132, 255, 0.85);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: rgba(255, 255, 255, 0.98);
+  border: none;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  white-space: nowrap;
+  box-shadow: 0 4px 16px rgba(10, 132, 255, 0.25);
+}
+
 .offer-add-button:hover {
-  background: #357ABD;
+  background: rgba(10, 132, 255, 1);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(10, 132, 255, 0.35);
+}
+
+.offer-add-button:active {
+  transform: translateY(0);
+  box-shadow: 0 2px 8px rgba(10, 132, 255, 0.3);
 }
 
 .offer-collection-content {
   background: rgba(255, 255, 255, 0.04);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
   padding: 0;
-  border-radius: 14px;
+  border-radius: 16px;
   border: 1px solid rgba(255, 255, 255, 0.08);
   box-shadow: 0 4px 24px rgba(0, 0, 0, 0.2);
   min-height: 400px;
   overflow: hidden;
+  animation: fadeIn 0.3s ease-out;
 }
 
 .offer-error-message {
-  background-color: #2a1a1a;
-  color: #ff6b6b;
-  padding: 12px 20px;
-  border-radius: 5px;
+  background: rgba(255, 59, 48, 0.12);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 59, 48, 0.25);
+  color: rgba(255, 100, 90, 0.95);
+  padding: 16px 20px;
+  border-radius: 12px;
   margin: 20px;
-  border-left: 4px solid #ff6b6b;
   font-size: 14px;
+  font-weight: 500;
+  box-shadow: 0 4px 16px rgba(255, 59, 48, 0.08);
+  animation: slideIn 0.3s ease-out;
 }
 
 .offer-loading {
   text-align: center;
   padding: 30px;
-  color: #a0a0a0;
+  color: rgba(255, 255, 255, 0.5);
   font-size: 16px;
 }
 
 .offer-empty-state {
   text-align: center;
   padding: 60px 40px;
-  color: #a0a0a0;
+  color: rgba(255, 255, 255, 0.5);
 }
 
 .offer-empty-state p {
@@ -78,7 +127,7 @@
 
 .offer-empty-hint {
   font-size: 14px !important;
-  color: #666 !important;
+  color: rgba(255, 255, 255, 0.3) !important;
   font-style: italic;
 }
 
@@ -96,12 +145,15 @@
 }
 
 .offer-table-header {
-  padding: 12px 16px;
+  padding: 14px 16px;
   text-align: left;
   font-weight: 600;
-  color: #ffffff;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: rgba(255, 255, 255, 0.5);
   background: rgba(255, 255, 255, 0.03);
-  border-bottom: 2px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   white-space: nowrap;
 }
 
@@ -112,32 +164,32 @@
 
 .offer-table-row {
   border-bottom: 1px solid rgba(255, 255, 255, 0.04);
-  transition: background 0.2s;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   cursor: pointer;
 }
 
 .offer-table-row:hover {
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(255, 255, 255, 0.06);
 }
 
 .offer-table-cell {
-  padding: 12px 16px;
-  color: #ffffff;
+  padding: 14px 16px;
+  color: rgba(255, 255, 255, 0.92);
   vertical-align: top;
 }
 
 .offer-table-title {
   font-weight: 500;
-  color: #4A90E2;
+  color: rgba(10, 132, 255, 0.95);
 }
 
 .offer-table-content {
-  color: #a0a0a0;
+  color: rgba(255, 255, 255, 0.5);
   max-width: 400px;
 }
 
 .offer-table-date {
-  color: #888;
+  color: rgba(255, 255, 255, 0.4);
   font-size: 13px;
   white-space: nowrap;
 }
@@ -148,26 +200,24 @@
 }
 
 .offer-action-button {
-  background: transparent;
-  border: none;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
   cursor: pointer;
   font-size: 16px;
-  padding: 4px 8px;
+  padding: 6px 10px;
   margin: 0 4px;
-  border-radius: 4px;
-  transition: background 0.2s;
+  border-radius: 8px;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .offer-action-button:hover {
-  background: #3a3a3a;
-}
-
-.offer-edit-button:hover {
-  background: #2a4a2a;
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.12);
 }
 
 .offer-delete-button:hover {
-  background: #4a2a2a;
+  background: rgba(255, 59, 48, 0.15);
+  border-color: rgba(255, 59, 48, 0.3);
 }
 
 /* Modal Styles */
@@ -177,14 +227,15 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(0, 0, 0, 0.7);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: rgba(0, 0, 0, 0.75);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 1000;
   padding: 20px;
+  animation: fadeIn 0.2s ease-out;
 }
 
 .offer-modal {
@@ -198,6 +249,18 @@
   max-height: 90vh;
   overflow-y: auto;
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+  animation: scaleIn 0.2s ease-out;
+}
+
+@keyframes scaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 .offer-modal-large {
@@ -214,16 +277,20 @@
 }
 
 .offer-modal-header h3 {
-  color: #ffffff;
+  color: rgba(255, 255, 255, 0.92);
   margin: 0;
   font-size: 1.3em;
+  font-weight: 600;
+  letter-spacing: -0.3px;
 }
 
 .offer-modal-close {
-  background: transparent;
-  border: none;
-  color: #a0a0a0;
-  font-size: 28px;
+  background: rgba(255, 255, 255, 0.04);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 20px;
   cursor: pointer;
   padding: 0;
   width: 32px;
@@ -231,13 +298,13 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 4px;
-  transition: all 0.2s;
+  border-radius: 8px;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .offer-modal-close:hover {
-  background: #3a3a3a;
-  color: #ffffff;
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.15);
 }
 
 .offer-modal-form {
@@ -250,7 +317,7 @@
 
 .offer-form-group label {
   display: block;
-  color: #a0a0a0;
+  color: rgba(255, 255, 255, 0.5);
   font-size: 13px;
   font-weight: 500;
   margin-bottom: 8px;
@@ -264,19 +331,20 @@
   padding: 12px;
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 10px;
-  color: #ffffff;
+  border-radius: 12px;
+  color: rgba(255, 255, 255, 0.92);
   font-size: 14px;
   font-family: inherit;
   box-sizing: border-box;
-  transition: border-color 0.2s;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .offer-form-group input:focus,
 .offer-form-group textarea:focus {
   outline: none;
-  border-color: #4A90E2;
-  box-shadow: 0 0 0 3px rgba(74, 144, 226, 0.1);
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(10, 132, 255, 0.5);
+  box-shadow: 0 0 0 4px rgba(10, 132, 255, 0.08);
 }
 
 .offer-form-group textarea {
@@ -301,7 +369,7 @@
 .offer-content-left label,
 .offer-content-right label {
   display: block;
-  color: #a0a0a0;
+  color: rgba(255, 255, 255, 0.5);
   font-size: 13px;
   font-weight: 500;
   text-transform: uppercase;
@@ -310,15 +378,15 @@
 
 .offer-content-left textarea {
   width: 100%;
-  padding: 12px;
+  padding: 14px 18px;
   background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 10px;
-  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  color: rgba(255, 255, 255, 0.92);
   font-size: 14px;
   font-family: 'Courier New', monospace;
   box-sizing: border-box;
-  transition: border-color 0.2s;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   resize: vertical;
   min-height: 400px;
   line-height: 1.6;
@@ -326,19 +394,20 @@
 
 .offer-content-left textarea:focus {
   outline: none;
-  border-color: #4A90E2;
-  box-shadow: 0 0 0 3px rgba(74, 144, 226, 0.1);
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(10, 132, 255, 0.5);
+  box-shadow: 0 0 0 4px rgba(10, 132, 255, 0.08);
 }
 
 .offer-content-left textarea::placeholder {
-  color: #666;
+  color: rgba(255, 255, 255, 0.3);
   font-style: italic;
   font-family: inherit;
 }
 
 .offer-form-group input::placeholder,
 .offer-form-group textarea::placeholder {
-  color: #666;
+  color: rgba(255, 255, 255, 0.3);
   font-style: italic;
 }
 
@@ -353,31 +422,64 @@
 
 .offer-cancel-button,
 .offer-submit-button {
-  padding: 10px 24px;
-  border: none;
-  border-radius: 6px;
+  padding: 12px 24px;
+  border-radius: 12px;
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .offer-cancel-button {
-  background: #3a3a3a;
-  color: #ffffff;
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 .offer-cancel-button:hover {
-  background: #4a4a4a;
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.15);
 }
 
 .offer-submit-button {
-  background: #4A90E2;
-  color: #ffffff;
+  background: rgba(10, 132, 255, 0.85);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: rgba(255, 255, 255, 0.98);
+  border: none;
+  box-shadow: 0 4px 16px rgba(10, 132, 255, 0.25);
 }
 
 .offer-submit-button:hover {
-  background: #357ABD;
+  background: rgba(10, 132, 255, 1);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(10, 132, 255, 0.35);
+}
+
+.offer-submit-button:active {
+  transform: translateY(0);
+  box-shadow: 0 2px 8px rgba(10, 132, 255, 0.3);
+}
+
+/* Animations */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 /* Responsive Design */
@@ -389,6 +491,11 @@
   .offer-collection-header {
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  .offer-header-left {
+    flex-wrap: wrap;
+    gap: 10px;
   }
 
   .offer-table-wrapper {
@@ -412,4 +519,3 @@
     min-height: 300px;
   }
 }
-

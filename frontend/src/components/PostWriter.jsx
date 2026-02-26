@@ -1,11 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
-import axios from 'axios';
+import axiosInstance from '../api/axiosInstance';
 import PostWriterSettings from './PostWriterSettings';
 import TelegramPreview from './TelegramPreview';
 import './PostWriter.css';
 import { getSetting } from '../api/settings';
-
-const API_BASE_URL = import.meta.env.VITE_API_URL || '';
 
 function PostWriter() {
   const [topic, setTopic] = useState('');
@@ -139,14 +137,11 @@ function PostWriter() {
         model: requestData.model
       });
       
-      const response = await axios.post(
-        `${API_BASE_URL}/api/v1/posts/generate`,
+      const response = await axiosInstance.post(
+        '/api/v1/posts/generate',
         requestData,
         {
           timeout: 120000, // 2 минуты
-          onDownloadProgress: (progressEvent) => {
-            // Можно добавить прогресс, если нужно
-          }
         }
       );
 
@@ -246,8 +241,8 @@ function PostWriter() {
         addLog('Используется кастомный шаблон для перегенерации из настроек', 'info');
       }
       
-      const response = await axios.post(
-        `${API_BASE_URL}/api/v1/posts/regenerate`,
+      const response = await axiosInstance.post(
+        '/api/v1/posts/regenerate',
         requestData,
         {
           timeout: 120000, // 2 минуты
@@ -349,7 +344,7 @@ function PostWriter() {
           <button
             className="generate-btn"
             onClick={generatePost}
-            disabled={loading || !topic.trim()}
+            disabled={loading || regenerating || !topic.trim()}
           >
             {loading ? '⏳ Генерация...' : '🚀 Сгенерировать пост'}
           </button>
@@ -363,7 +358,7 @@ function PostWriter() {
 
         {loading && (
           <div className="loading-indicator">
-            <div className="spinner">⟳</div>
+            <div className="spinner"></div>
             <span>Генерация поста...</span>
           </div>
         )}
@@ -424,6 +419,13 @@ function PostWriter() {
             >
               {regenerating ? '⏳ Перегенерация...' : '🔄 Перегенерировать пост'}
             </button>
+
+            {regenerating && (
+              <div className="loading-indicator">
+                <div className="spinner"></div>
+                <span>Перегенерация поста...</span>
+              </div>
+            )}
           </div>
         )}
 

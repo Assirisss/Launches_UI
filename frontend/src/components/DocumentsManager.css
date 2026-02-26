@@ -25,32 +25,40 @@
 .upload-button {
   display: inline-block;
   padding: 10px 20px;
-  background-color: #2a2a2a;
-  color: #ffffff;
-  border: 1px solid #3a3a3a;
-  border-radius: 5px;
+  background: rgba(99, 102, 241, 0.2);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #c7d2fe;
+  border: 1px solid rgba(99, 102, 241, 0.25);
+  border-radius: 12px;
   cursor: pointer;
   font-size: 14px;
-  transition: all 0.3s;
+  font-weight: 600;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .upload-button:hover:not(.uploading) {
-  background-color: #3a3a3a;
-  border-color: #4a4a4a;
+  background: rgba(99, 102, 241, 0.3);
+  border-color: rgba(99, 102, 241, 0.4);
 }
 
 .upload-button.uploading {
-  background-color: #95A5A6;
+  background: rgba(255, 255, 255, 0.04);
+  color: #8e8e93;
+  border-color: rgba(255, 255, 255, 0.05);
   cursor: not-allowed;
 }
 
 .error-message {
-  background-color: #2a1a1a;
+  background: rgba(255, 59, 48, 0.1);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   color: #ff6b6b;
-  padding: 12px;
-  border-radius: 5px;
+  padding: 14px 18px;
+  border-radius: 12px;
   margin-bottom: 20px;
-  border-left: 4px solid #ff6b6b;
+  border: 1px solid rgba(255, 59, 48, 0.2);
+  border-left: 3px solid #ff453a;
 }
 
 .loading {
@@ -64,28 +72,30 @@
   width: 100%;
   border-collapse: collapse;
   table-layout: fixed;
-  background: #1a1a1a;
-  border: 1px solid #2a2a2a;
+  background: transparent;
   border-radius: 8px;
   overflow: hidden;
 }
 
 .documents-table thead {
-  background-color: #2a2a2a;
+  background: transparent;
 }
 
 .documents-table th {
   padding: 12px;
   text-align: left;
+  font-size: 12px;
   font-weight: 600;
-  color: #ffffff;
-  border-bottom: 2px solid #3a3a3a;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: #86868b;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
 }
 
 .documents-table td {
   padding: 12px;
-  border-bottom: 1px solid #2a2a2a;
-  color: #a0a0a0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  color: #e5e5ea;
 }
 
 .documents-table td:first-child {
@@ -93,10 +103,12 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  color: #ffffff;
+  font-weight: 500;
 }
 
 .documents-table tbody tr:hover {
-  background-color: #2a2a2a;
+  background: rgba(255, 255, 255, 0.03);
 }
 
 .empty-state {
@@ -115,47 +127,51 @@
 }
 
 .status-pending {
-  background-color: #2a2a1a;
-  color: #ffd700;
+  background: rgba(255, 214, 10, 0.12);
+  color: #ffd60a;
 }
 
 .status-processing {
-  background-color: #D1ECF1;
-  color: #0C5460;
+  background: rgba(99, 102, 241, 0.15);
+  color: #a5b4fc;
 }
 
 .status-completed {
-  background-color: #D4EDDA;
-  color: #155724;
+  background: rgba(48, 209, 88, 0.15);
+  color: #30d158;
 }
 
 .status-failed {
-  background-color: #F8D7DA;
-  color: #721C24;
+  background: rgba(255, 69, 58, 0.15);
+  color: #ff453a;
 }
 
 .status-unknown {
-  background-color: #E2E3E5;
-  color: #383D41;
+  background: rgba(142, 142, 147, 0.15);
+  color: #8e8e93;
 }
 
 .delete-button {
-  background: none;
-  border: none;
+  background: rgba(255, 69, 58, 0.08);
+  border: 1px solid transparent;
+  border-radius: 8px;
   cursor: pointer;
   font-size: 16px;
   padding: 5px 10px;
-  transition: transform 0.2s;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   opacity: 1;
 }
 
 .delete-button:hover:not(:disabled) {
-  transform: scale(1.2);
+  background: rgba(255, 69, 58, 0.18);
+  border-color: rgba(255, 69, 58, 0.25);
+  transform: scale(1.05);
 }
 
 .delete-button:disabled {
-  opacity: 0.4;
+  opacity: 0.3;
   cursor: not-allowed;
+  background: transparent;
 }
 
 .pagination {
@@ -169,21 +185,24 @@
 
 .pagination-button {
   padding: 8px 16px;
-  background-color: #2a2a2a;
+  background: rgba(255, 255, 255, 0.06);
   color: #ffffff;
-  border: 1px solid #3a3a3a;
-  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
   cursor: pointer;
-  transition: all 0.3s;
+  font-weight: 500;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .pagination-button:hover:not(:disabled) {
-  background-color: #3a3a3a;
-  border-color: #4a4a4a;
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.15);
 }
 
 .pagination-button:disabled {
-  background-color: #BDC3C7;
+  background: rgba(255, 255, 255, 0.03);
+  color: #636366;
+  border-color: rgba(255, 255, 255, 0.04);
   cursor: not-allowed;
 }
 
@@ -218,7 +237,7 @@
 }
 
 .processing-progress {
-  color: #007aff;
+  color: #818cf8;
   font-weight: 600;
   font-size: 17px;
   letter-spacing: -0.3px;
@@ -250,10 +269,10 @@
 }
 
 .processing-stage.active {
-  background: rgba(0, 122, 255, 0.15);
-  border-color: rgba(0, 122, 255, 0.3);
-  color: #007aff;
-  box-shadow: 0 0 0 4px rgba(0, 122, 255, 0.08);
+  background: rgba(99, 102, 241, 0.15);
+  border-color: rgba(99, 102, 241, 0.3);
+  color: #818cf8;
+  box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.08);
 }
 
 .processing-stage.completed {
@@ -294,7 +313,7 @@
 
 .processing-progress-fill {
   height: 100%;
-  background: #007aff;
+  background: linear-gradient(90deg, #6366f1, #818cf8);
   border-radius: 8px;
   transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
@@ -330,7 +349,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  color: #007aff;
+  color: #818cf8;
   font-weight: 600;
   font-size: 17px;
   letter-spacing: -0.3px;
@@ -351,7 +370,7 @@
 
 .upload-progress-fill {
   height: 100%;
-  background: #007aff;
+  background: linear-gradient(90deg, #6366f1, #818cf8);
   border-radius: 8px;
   transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
