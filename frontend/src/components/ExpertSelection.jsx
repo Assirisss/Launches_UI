@@ -20,6 +20,9 @@ function ExpertSelection() {
   const [draggedExpert, setDraggedExpert] = useState(null);
   const [dragOverFolder, setDragOverFolder] = useState(null);
   const [dragOverOutside, setDragOverOutside] = useState(false);
+  const [confirmDialog, setConfirmDialog] = useState(null);
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedExperts, setSelectedExperts] = useState(new Set());
   const [formData, setFormData] = useState({
     name: '',
     description: '',
@@ -89,18 +92,24 @@ function ExpertSelection() {
     }
   };
 
-  const handleDeleteFolder = async (folderId) => {
-    if (!window.confirm('Удалить папку? Эксперты останутся без папки.')) {
-      return;
-    }
-
-    try {
-      await foldersAPI.deleteFolder(folderId);
-      await Promise.all([loadFolders(), loadExperts()]);
-    } catch (err) {
-      console.error('Error deleting folder:', err);
-      setError('Ошибка удаления папки');
-    }
+  const handleDeleteFolder = (folderId) => {
+    const folder = folders.find(f => f.id === folderId);
+    setConfirmDialog({
+      title: 'Удалить папку',
+      message: `Удалить папку «${folder?.name || ''}»? Эксперты останутся без папки.`,
+      confirmText: 'Удалить',
+      cancelText: 'Отмена',
+      onConfirm: async () => {
+        setConfirmDialog(null);
+        try {
+          await foldersAPI.deleteFolder(folderId);
+          await Promise.all([loadFolders(), loadExperts()]);
+        } catch (err) {
+          console.error('Error deleting folder:', err);
+          setError('Ошибка удаления папки');
+        }
+      }
+    });
   };
 
   const toggleFolder = (folderId) => {
@@ -216,20 +225,25 @@ function ExpertSelection() {
     setShowAddModal(true);
   };
 
-  const handleDeleteExpert = async (expertId) => {
-    if (!window.confirm('Вы уверены, что хотите удалить этого эксперта?')) {
-      return;
-    }
-
-    try {
-      await axios.delete(`${API_BASE_URL}/api/v1/experts/${expertId}`);
-      // Reload experts after deletion
-      await loadExperts();
-    } catch (err) {
-      console.error('Error deleting expert:', err);
-      const errorMsg = err.response?.data?.detail || err.message || 'Ошибка удаления эксперта';
-      setError(errorMsg);
-    }
+  const handleDeleteExpert = (expertId) => {
+    const expert = experts.find(e => e.id === expertId);
+    setConfirmDialog({
+      title: 'Удалить эксперта',
+      message: `Вы уверены, что хотите удалить эксперта «${expert?.name || ''}»?`,
+      confirmText: 'Удалить',
+      cancelText: 'Отмена',
+      onConfirm: async () => {
+        setConfirmDialog(null);
+        try {
+          await axios.delete(`${API_BASE_URL}/api/v1/experts/${expertId}`);
+          await loadExperts();
+        } catch (err) {
+          console.error('Error deleting expert:', err);
+          const errorMsg = err.response?.data?.detail || err.message || 'Ошибка удаления эксперта';
+          setError(errorMsg);
+        }
+      }
+    });
   };
 
   const handleSubmit = async (e) => {
@@ -291,8 +305,8 @@ function ExpertSelection() {
   };
 
   const handleRowClick = (expertId, e) => {
-    // Don't navigate if clicking on action buttons
-    if (e.target.closest('.expert-action-button') || e.target.closest('.expert-table-actions-cell')) {
+    // Don't navigate if clicking on action buttons or checkboxes
+    if (e.target.closest('.expert-action-button') || e.target.closest('.expert-table-actions-cell') || e.target.closest('.expert-select-cell')) {
       return;
     }
     navigate(`/expert-selection/${expertId}`);
@@ -374,11 +388,67 @@ function ExpertSelection() {
 
   const displayedExperts = getFilteredAndSortedExperts();
 
+  // Multi-select handlers
+  const toggleExpertSelection = (expertId) => {
+    setSelectedExperts(prev => {
+      const next = new Set(prev);
+      if (next.has(expertId)) {
+        next.delete(expertId);
+      } else {
+        next.add(expertId);
+      }
+      if (next.size > 0) {
+        setSelectMode(true);
+      } else {
+        setSelectMode(false);
+      }
+      return next;
+    });
+  };
+
+  const toggleSelectAll = () => {
+    if (selectedExperts.size === displayedExperts.length) {
+      setSelectedExperts(new Set());
+      setSelectMode(false);
+    } else {
+      setSelectedExperts(new Set(displayedExperts.map(e => e.id)));
+      setSelectMode(true);
+    }
+  };
+
+  const handleDeleteSelected = () => {
+    if (selectedExperts.size === 0) return;
+    const count = selectedExperts.size;
+    const word = count === 1 ? 'эксперта' : count < 5 ? 'экспертов' : 'экспертов';
+    setConfirmDialog({
+      title: 'Удалить выбранных',
+      message: `Удалить ${count} ${word}? Это действие нельзя отменить.`,
+      confirmText: `Удалить (${count})`,
+      cancelText: 'Отмена',
+      onConfirm: async () => {
+        setConfirmDialog(null);
+        try {
+          await Promise.all(
+            [...selectedExperts].map(id =>
+              axios.delete(`${API_BASE_URL}/api/v1/experts/${id}`)
+            )
+          );
+          setSelectedExperts(new Set());
+          setSelectMode(false);
+          await loadExperts();
+        } catch (err) {
+          console.error('Error deleting experts:', err);
+          setError('Ошибка удаления экспертов');
+        }
+      }
+    });
+  };
+
   return (
     <div className="expert-selection-container">
       <div className="expert-selection-header">
-        <h2>👤 Подбор Эксперта</h2>
-        <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+        <h2>Подбор Эксперта</h2>
+        <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginLeft: 'auto' }}>
           <button
             className="expert-reset-sort-button"
             onClick={handleResetSort}
@@ -392,27 +462,27 @@ function ExpertSelection() {
             onClick={() => navigate('/offers')}
             title="Коллекция офферов"
           >
-            💼 Коллекция офферов
+            Офферы
           </button>
           <button
             className="expert-offers-library-button"
             onClick={() => navigate('/objections')}
             title="Отработка возражений"
           >
-            💬 Отработка возражений
+            Возражения
           </button>
           <button
             className="expert-add-folder-button"
             onClick={() => setShowAddFolderModal(true)}
             title="Создать папку для экспертов"
           >
-            📁 Создать папку
+            Новая папка
           </button>
           <button
             className="expert-add-button"
             onClick={handleAddExpert}
           >
-            + Добавить эксперта
+            Добавить эксперта
           </button>
         </div>
       </div>
@@ -473,6 +543,7 @@ function ExpertSelection() {
                       <table className="expert-table expert-table-in-folder">
                         <thead>
                           <tr>
+                            <th className="expert-table-header expert-table-select-header"></th>
                             <th className="expert-table-header">Имя</th>
                             <th className="expert-table-header">Ниша</th>
                             <th className="expert-table-header">Приоритет</th>
@@ -484,12 +555,22 @@ function ExpertSelection() {
                           {folderExperts.map((expert) => (
                             <tr
                               key={expert.id}
-                              className="expert-table-row expert-table-row-clickable"
+                              className={`expert-table-row expert-table-row-clickable ${selectedExperts.has(expert.id) ? 'expert-table-row-selected' : ''}`}
                               draggable
                               onDragStart={() => handleDragStart(expert)}
                               onDragEnd={handleDragEnd}
                               onClick={(e) => handleRowClick(expert.id, e)}
                             >
+                              <td className="expert-table-cell expert-select-cell" onClick={(e) => e.stopPropagation()}>
+                                <label className="expert-checkbox-wrapper">
+                                  <input
+                                    type="checkbox"
+                                    checked={selectedExperts.has(expert.id)}
+                                    onChange={() => toggleExpertSelection(expert.id)}
+                                  />
+                                  <span className="expert-checkbox-custom"></span>
+                                </label>
+                              </td>
                               <td className="expert-table-cell expert-table-name">
                                 {expert.name}
                               </td>
@@ -569,6 +650,16 @@ function ExpertSelection() {
                     <table className="expert-table">
                     <thead>
                       <tr>
+                        <th className="expert-table-header expert-table-select-header">
+                          <label className="expert-checkbox-wrapper">
+                            <input
+                              type="checkbox"
+                              checked={displayedExperts.length > 0 && selectedExperts.size === displayedExperts.length}
+                              onChange={toggleSelectAll}
+                            />
+                            <span className="expert-checkbox-custom"></span>
+                          </label>
+                        </th>
                         <th className="expert-table-header">Имя</th>
                         <th
                           className="expert-table-header expert-table-header-clickable"
@@ -593,12 +684,22 @@ function ExpertSelection() {
                       {expertsWithoutFolder.map((expert) => (
                         <tr
                           key={expert.id}
-                          className="expert-table-row expert-table-row-clickable"
+                          className={`expert-table-row expert-table-row-clickable ${selectedExperts.has(expert.id) ? 'expert-table-row-selected' : ''}`}
                           draggable
                           onDragStart={() => handleDragStart(expert)}
                           onDragEnd={handleDragEnd}
                           onClick={(e) => handleRowClick(expert.id, e)}
                         >
+                          <td className="expert-table-cell expert-select-cell" onClick={(e) => e.stopPropagation()}>
+                            <label className="expert-checkbox-wrapper">
+                              <input
+                                type="checkbox"
+                                checked={selectedExperts.has(expert.id)}
+                                onChange={() => toggleExpertSelection(expert.id)}
+                              />
+                              <span className="expert-checkbox-custom"></span>
+                            </label>
+                          </td>
                           <td className="expert-table-cell expert-table-name">
                             {expert.name}
                           </td>
@@ -786,6 +887,46 @@ function ExpertSelection() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Floating Selection Bar */}
+      {selectedExperts.size > 0 && (
+        <div className="expert-select-bar">
+          <span className="expert-select-bar-count">
+            Выбрано: {selectedExperts.size}
+          </span>
+          <button
+            className="expert-select-bar-delete"
+            onClick={handleDeleteSelected}
+          >
+            Удалить выбранных
+          </button>
+        </div>
+      )}
+
+      {/* Confirm Delete Dialog */}
+      {confirmDialog && (
+        <div className="expert-modal-overlay" onClick={() => setConfirmDialog(null)}>
+          <div className="expert-confirm-dialog" onClick={(e) => e.stopPropagation()}>
+            <div className="expert-confirm-icon">🗑️</div>
+            <h3 className="expert-confirm-title">{confirmDialog.title}</h3>
+            <p className="expert-confirm-message">{confirmDialog.message}</p>
+            <div className="expert-confirm-actions">
+              <button
+                className="expert-confirm-cancel-btn"
+                onClick={() => setConfirmDialog(null)}
+              >
+                {confirmDialog.cancelText}
+              </button>
+              <button
+                className="expert-confirm-delete-btn"
+                onClick={confirmDialog.onConfirm}
+              >
+                {confirmDialog.confirmText}
+              </button>
+            </div>
           </div>
         </div>
       )}
