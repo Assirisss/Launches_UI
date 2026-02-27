@@ -30,7 +30,10 @@ class Database:
             Decrypted token
         """
         if not self.cipher:
-            return encrypted_token
+            raise ValueError(
+                "BOT_TOKEN_ENCRYPTION_KEY is not configured. "
+                "Cannot decrypt bot tokens without encryption key."
+            )
         return self.cipher.decrypt(encrypted_token.encode()).decode()
 
     async def get_running_bots(self) -> List[Dict[str, Any]]:

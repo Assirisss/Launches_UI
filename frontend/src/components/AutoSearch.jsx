@@ -41,7 +41,7 @@ function AutoSearch() {
   // Search parameters
   const [searchParams, setSearchParams] = useState(() => {
     const saved = localStorage.getItem('autoSearchParams');
-    return saved ? JSON.parse(saved) : { limit: 20, minSubscribers: 1000 };
+    return saved ? JSON.parse(saved) : { limit: 20, minSubscribers: 1000, maxSubscribers: 0 };
   });
   const [showParamsModal, setShowParamsModal] = useState(false);
   const [tempParams, setTempParams] = useState(searchParams);
@@ -313,6 +313,7 @@ function AutoSearch() {
       const response = await autoSearchAPI.startScan({
         limit: searchParams.limit,
         min_subscribers: searchParams.minSubscribers,
+        max_subscribers: searchParams.maxSubscribers,
         folder_id: selectedFolderId
       });
 
@@ -440,7 +441,7 @@ function AutoSearch() {
     setError(null);
 
     try {
-      const data = await autoSearchAPI.scan(searchParams.limit, searchParams.minSubscribers);
+      const data = await autoSearchAPI.scan(searchParams.limit, searchParams.minSubscribers, searchParams.maxSubscribers);
       setChannels(data.channels || []);
 
       if (data.channels_exhausted) {
@@ -969,7 +970,19 @@ function AutoSearch() {
                   onChange={(e) => setTempParams({ ...tempParams, minSubscribers: parseInt(e.target.value) || 0 })}
                   min="0"
                 />
-                <span className="params-hint">Фильтр по количеству подписчиков (0 = без фильтра)</span>
+                <span className="params-hint">Фильтр по минимальному количеству подписчиков (0 = без фильтра)</span>
+              </div>
+              <div className="params-field">
+                <label htmlFor="maxsubscribers-input">Максимум подписчиков:</label>
+                <input
+                  id="maxsubscribers-input"
+                  type="number"
+                  className="modal-input"
+                  value={tempParams.maxSubscribers}
+                  onChange={(e) => setTempParams({ ...tempParams, maxSubscribers: parseInt(e.target.value) || 0 })}
+                  min="0"
+                />
+                <span className="params-hint">Фильтр по максимальному количеству подписчиков (0 = без фильтра)</span>
               </div>
             </div>
             <div className="modal-footer">

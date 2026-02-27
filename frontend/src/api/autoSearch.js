@@ -97,10 +97,13 @@ const autoSearchAPI = {
    * @param {number} [minSubscribers=null] - Minimum number of subscribers filter
    * @returns {Promise<{channels: Array, total_scanned: number, message: string}>}
    */
-  async scan(limit = 20, minSubscribers = null) {
+  async scan(limit = 20, minSubscribers = null, maxSubscribers = null) {
     const payload = { limit };
     if (minSubscribers !== null && minSubscribers !== undefined) {
       payload.min_subscribers = minSubscribers;
+    }
+    if (maxSubscribers !== null && maxSubscribers !== undefined && maxSubscribers > 0) {
+      payload.max_subscribers = maxSubscribers;
     }
     const response = await axiosInstance.post(`${API_PREFIX}/scan`, payload);
     return response.data;
@@ -114,11 +117,15 @@ const autoSearchAPI = {
    * @param {string|null} [options.folder_id=null] - Scan only channels in this folder
    * @returns {Promise<{task_id: string, websocket_url: string, channels_to_scan: number}>}
    */
-  async startScan({ limit = 20, min_subscribers = null, folder_id = null }) {
+  async startScan({ limit = 20, min_subscribers = null, max_subscribers = null, folder_id = null }) {
     const payload = { limit };
 
     if (min_subscribers !== null && min_subscribers !== undefined) {
       payload.min_subscribers = min_subscribers;
+    }
+
+    if (max_subscribers !== null && max_subscribers !== undefined && max_subscribers > 0) {
+      payload.max_subscribers = max_subscribers;
     }
 
     if (folder_id) {

@@ -114,6 +114,7 @@ class StartScanRequest(BaseModel):
     """Request to start a scan."""
     limit: int = Field(default=20, ge=1, le=50)
     min_subscribers: Optional[int] = None
+    max_subscribers: Optional[int] = None
     folder_id: Optional[str] = None
 
 

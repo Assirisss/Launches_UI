@@ -7,7 +7,10 @@ import httpx
 import logging
 from datetime import datetime
 from typing import Optional, Dict, List
+from dotenv import load_dotenv
 from cryptography.fernet import Fernet
+
+load_dotenv()
 
 from backend.app.services.expert_service import get_pool
 
@@ -16,8 +19,10 @@ logger = logging.getLogger(__name__)
 # Encryption key for bot tokens (must be in .env: BOT_TOKEN_ENCRYPTION_KEY)
 ENCRYPTION_KEY = os.getenv("BOT_TOKEN_ENCRYPTION_KEY")
 if not ENCRYPTION_KEY:
-    logger.warning("BOT_TOKEN_ENCRYPTION_KEY not found in environment, generating temporary key")
-    ENCRYPTION_KEY = Fernet.generate_key().decode()
+    raise ValueError(
+        "BOT_TOKEN_ENCRYPTION_KEY environment variable is required. "
+        "Generate one with: python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())'"
+    )
 
 cipher = Fernet(ENCRYPTION_KEY.encode())
 
