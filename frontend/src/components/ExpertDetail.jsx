@@ -293,8 +293,6 @@ function ExpertDetail() {
   const [error, setError] = useState(null);
   const [parsing, setParsing] = useState(false);
   const [parseMessage, setParseMessage] = useState(null);
-  const [viewingPosts, setViewingPosts] = useState(false);
-  const [analyzing, setAnalyzing] = useState(false);
   const [analysisResult, setAnalysisResult] = useState(null);
   const [analyzingExpert, setAnalyzingExpert] = useState(false);
   const [expertAnalysis, setExpertAnalysis] = useState(null);
@@ -309,8 +307,6 @@ function ExpertDetail() {
   const [offerDate, setOfferDate] = useState(null);
   const [telegramAuthStatus, setTelegramAuthStatus] = useState(null);
   const [checkingTelegramAuth, setCheckingTelegramAuth] = useState(false);
-  const [postsModalOpen, setPostsModalOpen] = useState(false);
-  const [postsData, setPostsData] = useState(null);
 
   useEffect(() => {
     loadExpert();
@@ -480,97 +476,6 @@ function ExpertDetail() {
     }
   };
 
-  const handleViewPosts = async () => {
-    setViewingPosts(true);
-    try {
-      const response = await axios.get(`${API_BASE_URL}/api/v1/experts/${expertId}/telegram-posts`);
-      const { posts, posts_count } = response.data;
-      
-      if (posts_count === 0 || !posts || posts.length === 0) {
-        alert('Посты еще не спарсены. Нажмите "Парсить посты за месяц" сначала.');
-        return;
-      }
-      
-      // Сохраняем данные постов и открываем модальное окно
-      setPostsData({ posts, posts_count });
-      setPostsModalOpen(true);
-    } catch (err) {
-      console.error('Error loading posts:', err);
-      const errorMsg = err.response?.data?.detail || err.message || 'Ошибка загрузки постов';
-      alert(`Ошибка: ${errorMsg}`);
-    } finally {
-      setViewingPosts(false);
-    }
-  };
-
-  const handleAnalyzePosts = async () => {
-    setAnalyzing(true);
-    setAnalysisResult(null);
-    
-    try {
-      const response = await axios.get(`${API_BASE_URL}/api/v1/experts/${expertId}/telegram-posts`);
-      const { posts, posts_count } = response.data;
-      
-      if (posts_count === 0 || !posts || posts.length === 0) {
-        alert('Посты еще не спарсены. Нажмите "Парсить посты за месяц" сначала.');
-        return;
-      }
-      
-      // Вычисляем время 48 часов назад
-      const now = new Date();
-      const hours48Ago = new Date(now.getTime() - 48 * 60 * 60 * 1000);
-      
-      // Парсим даты постов и фильтруем
-      const postsWithDates = posts.map(post => ({
-        ...post,
-        dateObj: new Date(post.date)
-      }));
-      
-      // Находим посты за последние 48 часов
-      const postsIn48Hours = postsWithDates.filter(post => post.dateObj >= hours48Ago);
-      
-      let selectedPost;
-      
-      if (postsIn48Hours.length > 0) {
-        // Если есть посты в последние 48 часов - берем самый старый из них
-        selectedPost = postsIn48Hours.reduce((oldest, current) => 
-          current.dateObj < oldest.dateObj ? current : oldest
-        );
-      } else {
-        // Если нет постов в последние 48 часов - берем самый последний пост
-        selectedPost = postsWithDates.reduce((latest, current) => 
-          current.dateObj > latest.dateObj ? current : latest
-        );
-      }
-      
-      // Считаем суммарное количество реакций
-      const totalReactions = selectedPost.reactions 
-        ? selectedPost.reactions.reduce((sum, reaction) => sum + (reaction.count || 0), 0)
-        : 0;
-      
-      // Считаем отношение реакций к просмотрам в процентах
-      const views = selectedPost.views || 0;
-      const reactionPercentage = views > 0 
-        ? ((totalReactions / views) * 100).toFixed(2)
-        : '0.00';
-      
-      setAnalysisResult({
-        post: selectedPost,
-        totalReactions,
-        views,
-        reactionPercentage,
-        isIn48Hours: postsIn48Hours.length > 0
-      });
-      
-    } catch (err) {
-      console.error('Error analyzing posts:', err);
-      const errorMsg = err.response?.data?.detail || err.message || 'Ошибка анализа постов';
-      alert(`Ошибка: ${errorMsg}`);
-    } finally {
-      setAnalyzing(false);
-    }
-  };
-
   const handleAnalyzeExpert = async () => {
     // If analysis exists but is hidden, just show it
     if (expertAnalysis && !expertAnalysisVisible) {
@@ -579,19 +484,59 @@ function ExpertDetail() {
     }
 
     setAnalyzingExpert(true);
+    setAnalysisResult(null);
 
     try {
       // Check if posts exist
       const postsResponse = await axios.get(`${API_BASE_URL}/api/v1/experts/${expertId}/telegram-posts`);
-      const { posts_count } = postsResponse.data;
+      const { posts, posts_count } = postsResponse.data;
 
-      if (posts_count === 0 || !postsResponse.data.posts || postsResponse.data.posts.length === 0) {
+      if (posts_count === 0 || !posts || posts.length === 0) {
         alert('Сначала спарсите посты. Нажмите "Парсить посты за месяц" сначала.');
         setAnalyzingExpert(false);
         return;
       }
 
-      // Call analyze endpoint
+      // Рассчитываем метрики вовлечённости
+      const now = new Date();
+      const hours48Ago = new Date(now.getTime() - 48 * 60 * 60 * 1000);
+
+      const postsWithDates = posts.map(post => ({
+        ...post,
+        dateObj: new Date(post.date)
+      }));
+
+      const postsIn48Hours = postsWithDates.filter(post => post.dateObj >= hours48Ago);
+
+      let selectedPost;
+      if (postsIn48Hours.length > 0) {
+        selectedPost = postsIn48Hours.reduce((oldest, current) =>
+          current.dateObj < oldest.dateObj ? current : oldest
+        );
+      } else {
+        selectedPost = postsWithDates.reduce((latest, current) =>
+          current.dateObj > latest.dateObj ? current : latest
+        );
+      }
+
+      const totalReactions = selectedPost.reactions
+        ? selectedPost.reactions.reduce((sum, reaction) => sum + (reaction.count || 0), 0)
+        : 0;
+
+      const views = selectedPost.views || 0;
+      const reactionPercentage = views > 0
+        ? ((totalReactions / views) * 100).toFixed(2)
+        : '0.00';
+
+      setAnalysisResult({
+        post: selectedPost,
+        totalReactions,
+        views,
+        reactionPercentage,
+        isIn48Hours: postsIn48Hours.length > 0
+      });
+
+      // Call analyze endpoint (LLM)
       const response = await axios.post(`${API_BASE_URL}/api/v1/experts/${expertId}/analyze`);
       setExpertAnalysis(response.data);
       setExpertAnalysisVisible(true);
@@ -845,23 +790,7 @@ function ExpertDetail() {
                       : "Парсить посты из Telegram канала за последние 6 месяцев"
                   }
                 >
-                  {parsing ? '⏳ Парсинг...' : '📥 Парсить посты за 6 месяцев'}
-                </button>
-                <button
-                  className="expert-detail-view-posts-button"
-                  onClick={handleViewPosts}
-                  disabled={viewingPosts}
-                  title="Просмотреть спарсенные посты в JSON формате"
-                >
-                  {viewingPosts ? '⏳ Загрузка...' : '👁️ Просмотреть посты'}
-                </button>
-                <button
-                  className="expert-detail-analyze-button"
-                  onClick={handleAnalyzePosts}
-                  disabled={analyzing}
-                  title="Анализ постов: проверка просмотров за 48 часов"
-                >
-                  {analyzing ? '⏳ Анализ...' : '📊 Анализ постов'}
+                  {parsing ? '⏳ Парсинг...' : '📥 Парсинг постов'}
                 </button>
                 <button
                   className="expert-detail-analyze-expert-button"
@@ -1128,38 +1057,6 @@ function ExpertDetail() {
         }}
       />
 
-      {/* Posts Modal */}
-      {postsModalOpen && postsData && (
-        <div className="posts-modal-overlay" onClick={() => setPostsModalOpen(false)}>
-          <div className="posts-modal-content" onClick={(e) => e.stopPropagation()}>
-            <div className="posts-modal-header">
-              <h2 className="posts-modal-title">📱 Telegram Posts</h2>
-              <button 
-                className="posts-modal-close-btn"
-                onClick={() => setPostsModalOpen(false)}
-                title="Закрыть"
-              >
-                ×
-              </button>
-            </div>
-            <div className="posts-modal-info">
-              <div className="posts-modal-info-item">
-                <span className="posts-modal-info-label">Эксперт:</span>
-                <span className="posts-modal-info-value">{expert?.name || 'Unknown'}</span>
-              </div>
-              <div className="posts-modal-info-item">
-                <span className="posts-modal-info-label">Всего постов:</span>
-                <span className="posts-modal-info-value">{postsData.posts_count}</span>
-              </div>
-            </div>
-            <div className="posts-modal-body">
-              <pre className="posts-modal-json">
-                {JSON.stringify(postsData.posts, null, 2)}
-              </pre>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
