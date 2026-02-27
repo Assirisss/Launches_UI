@@ -1,5 +1,4 @@
 """Main FastAPI application."""
-import asyncio
 import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -24,7 +23,6 @@ from backend.app.routers.folders import router as folders_router
 from backend.app.routers.telegram_bot import router as telegram_bot_router
 from backend.app.routers.extract import router as extract_router
 from backend.app.routers.auto_search import router as auto_search_router
-from backend.app.routers.trends import router as trends_router
 from backend.app.routers.groups import router as groups_router
 from backend.app.routers.usage import router as usage_router
 from backend.app.routers.todos import router as todos_router
@@ -53,7 +51,6 @@ from backend.app.services.rate_limit_service import init_login_attempts_table
 from backend.app.services.email_verification_service import init_email_verification_table
 from backend.app.services.password_reset_service import init_password_reset_table
 from backend.app.services.auto_search_service import init_auto_search_table, init_auto_search_folders_table
-from backend.app.services.trends_service import init_trends_tables
 from backend.app.services.group_service import init_groups_table
 from backend.app.services.usage_service import init_usage_tables
 from backend.app.services.todo_service import init_todos_table
@@ -94,8 +91,6 @@ async def lifespan(app: FastAPI):
     await init_auto_search_table()
     # Initialize auto-search folders table (must be after channels table)
     await init_auto_search_folders_table()
-    # Initialize trends tables
-    await init_trends_tables()
     # Initialize groups table and migrations
     await init_groups_table()
     # Initialize usage tracking tables
@@ -116,13 +111,6 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.error(f"Failed to initialize Qdrant collections: {e}", exc_info=True)
         # Don't fail startup if Qdrant is unavailable, but log the error
-    # Start trends background monitor
-    try:
-        from backend.app.services.trends_monitor import trends_monitor_background
-        asyncio.create_task(trends_monitor_background())
-        logger.info("Trends monitor background task started")
-    except Exception as e:
-        logger.error(f"Failed to start trends monitor: {e}")
     yield
     # Shutdown
     print("Shutting down Launches UI API...")
@@ -215,8 +203,6 @@ app.include_router(folders_router, prefix=settings.api_v1_prefix)
 app.include_router(telegram_bot_router, prefix=settings.api_v1_prefix)
 # Auto-search router - for scanning Telegram channels (admin only)
 app.include_router(auto_search_router, prefix=settings.api_v1_prefix)
-# Trends router - for monitoring Telegram channel posts (admin only)
-app.include_router(trends_router, prefix=settings.api_v1_prefix)
 # Groups router - group management
 app.include_router(groups_router, prefix=settings.api_v1_prefix)
 # Usage tracking router - rate limiting and stats

@@ -1,59 +1,21 @@
 import React, { useState, useEffect } from 'react';
 import './PostWriter.css';
 import { getSetting, saveSetting, deleteSetting } from '../api/settings';
-import { getSystemPrompt } from '../api/admin';
-
-const DEFAULT_SYSTEM_PROMPT = `Ты копирайтер для Telegram. Пиши посты до 1024 символов.
-
-ФОРМАТ:
-- *жирный* для ключевых слов (2-3 на пост)
-- Эмодзи: 🎯 💡 ✨ ⚡ (2-3 на пост)
-- 3 абзаца: заголовок, основная мысль, вывод
-
-ПРИМЕР:
-🎯 *Заголовок поста*
-
-Первый абзац с **ключевым словом** и контекстом.
-
-💡 Вывод с призывом к действию.`;
-
-const DEFAULT_PROMPT_TEMPLATE = `Тема: {topic}{meaning_part}
-
-Информация:
-{context}
-
-Напиши пост для Telegram (до 1024 символов) с эмодзи и *жирным* выделением.`;
-
-const DEFAULT_REGENERATE_PROMPT = `Ты эксперт по написанию постов для Telegram. 
-Твоя задача - переписать пост с учетом пожеланий пользователя, сохраняя суть и улучшая его.
-
-Важные требования:
-- Используй Telegram форматирование: *жирный*, _курсив_, \`код\`, [ссылка](url)
-- Сохраняй структуру и основную идею поста
-- Учитывай все пожелания пользователя
-- Пост должен быть интересным и цепляющим
-- Длина поста должна быть оптимальной для Telegram`;
-
-const DEFAULT_REGENERATE_TEMPLATE = `Перепиши следующий пост с учетом пожеланий пользователя:
-
-ТЕКУЩИЙ ПОСТ:
-{post}
-
-ПОЖЕЛАНИЯ ПОЛЬЗОВАТЕЛЯ:
-{feedback}
-
-Перепиши пост, учитывая все пожелания, но сохраняя основную суть и структуру. Используй Telegram форматирование.`;
-
-const STORAGE_KEY = 'postWriterSettings';
+import { brandVoiceAPI } from '../api/brandVoice';
 
 function PostWriterSettings({ isOpen, onClose, onSave }) {
-  const [systemPrompt, setSystemPrompt] = useState(DEFAULT_SYSTEM_PROMPT);
-  const [promptTemplate, setPromptTemplate] = useState(DEFAULT_PROMPT_TEMPLATE);
-  const [regeneratePrompt, setRegeneratePrompt] = useState(DEFAULT_REGENERATE_PROMPT);
-  const [regenerateTemplate, setRegenerateTemplate] = useState(DEFAULT_REGENERATE_TEMPLATE);
+  const [useCustomPrompts, setUseCustomPrompts] = useState(false);
+  const [systemPrompt, setSystemPrompt] = useState('');
+  const [promptTemplate, setPromptTemplate] = useState('');
+  const [regeneratePrompt, setRegeneratePrompt] = useState('');
+  const [regenerateTemplate, setRegenerateTemplate] = useState('');
   const [showLogs, setShowLogs] = useState(true);
   const [useBooksLibrary, setUseBooksLibrary] = useState(true);
   const [useKnowledgeGraph, setUseKnowledgeGraph] = useState(true);
+  const [useBrandVoice, setUseBrandVoice] = useState(false);
+  const [selectedBrandVoiceId, setSelectedBrandVoiceId] = useState('');
+  const [brandVoices, setBrandVoices] = useState([]);
+  const [brandVoicesLoading, setBrandVoicesLoading] = useState(false);
   const [errors, setErrors] = useState({});
   const [expandedSections, setExpandedSections] = useState({
     systemPrompt: false,
@@ -72,59 +34,63 @@ function PostWriterSettings({ isOpen, onClose, onSave }) {
   // Загрузка настроек из API (вынесена из useEffect для использования в handleReset)
   const loadSettings = async () => {
     try {
-      // 1. Сначала пытаемся загрузить user settings (персональные настройки пользователя)
       const userSettings = await getSetting('post_writer');
 
-      if (userSettings && userSettings.systemPrompt) {
-        // Если у пользователя есть свои настройки - используем их
-        if (userSettings.systemPrompt) setSystemPrompt(userSettings.systemPrompt);
-        if (userSettings.promptTemplate) setPromptTemplate(userSettings.promptTemplate);
-        if (userSettings.regeneratePrompt) setRegeneratePrompt(userSettings.regeneratePrompt);
-        if (userSettings.regenerateTemplate) setRegenerateTemplate(userSettings.regenerateTemplate);
+      if (userSettings) {
+        // Migration: if has systemPrompt but no useCustomPrompts flag, assume custom
+        if (userSettings.systemPrompt && userSettings.useCustomPrompts === undefined) {
+          setUseCustomPrompts(true);
+        } else {
+          setUseCustomPrompts(userSettings.useCustomPrompts || false);
+        }
+        setSystemPrompt(userSettings.systemPrompt || '');
+        setPromptTemplate(userSettings.promptTemplate || '');
+        setRegeneratePrompt(userSettings.regeneratePrompt || '');
+        setRegenerateTemplate(userSettings.regenerateTemplate || '');
         if (userSettings.showLogs !== undefined) setShowLogs(userSettings.showLogs);
         if (userSettings.useBooksLibrary !== undefined) setUseBooksLibrary(userSettings.useBooksLibrary);
         if (userSettings.useKnowledgeGraph !== undefined) setUseKnowledgeGraph(userSettings.useKnowledgeGraph);
-        return;
+        if (userSettings.useBrandVoice !== undefined) setUseBrandVoice(userSettings.useBrandVoice);
+        if (userSettings.selectedBrandVoiceId) setSelectedBrandVoiceId(userSettings.selectedBrandVoiceId);
+      } else {
+        // No settings saved yet - defaults
+        setUseCustomPrompts(false);
+        setSystemPrompt('');
+        setPromptTemplate('');
+        setRegeneratePrompt('');
+        setRegenerateTemplate('');
+        setShowLogs(true);
+        setUseBooksLibrary(true);
+        setUseKnowledgeGraph(true);
+        setUseBrandVoice(false);
+        setSelectedBrandVoiceId('');
       }
-
-      // 2. Если нет user settings, пытаемся загрузить system prompts (из админки)
-      try {
-        const systemPrompts = await getSystemPrompt('post_writer');
-        if (systemPrompts && systemPrompts.systemPrompt) {
-          if (systemPrompts.systemPrompt) setSystemPrompt(systemPrompts.systemPrompt);
-          if (systemPrompts.promptTemplate) setPromptTemplate(systemPrompts.promptTemplate);
-          if (systemPrompts.regeneratePrompt) setRegeneratePrompt(systemPrompts.regeneratePrompt);
-          if (systemPrompts.regenerateTemplate) setRegenerateTemplate(systemPrompts.regenerateTemplate);
-          if (systemPrompts.showLogs !== undefined) setShowLogs(systemPrompts.showLogs);
-          if (systemPrompts.useBooksLibrary !== undefined) setUseBooksLibrary(systemPrompts.useBooksLibrary);
-          if (systemPrompts.useKnowledgeGraph !== undefined) setUseKnowledgeGraph(systemPrompts.useKnowledgeGraph);
-          return;
-        }
-      } catch (e) {
-        // Если админских настроек нет (404) или нет доступа (403) - это нормально
-        // Просто используем hardcoded defaults
-        console.log('System prompts not found, using defaults');
-      }
-
-      // 3. Если нет ни user settings, ни system prompts - используем hardcoded defaults
-      setSystemPrompt(DEFAULT_SYSTEM_PROMPT);
-      setPromptTemplate(DEFAULT_PROMPT_TEMPLATE);
-      setRegeneratePrompt(DEFAULT_REGENERATE_PROMPT);
-      setRegenerateTemplate(DEFAULT_REGENERATE_TEMPLATE);
-      setShowLogs(true);
-      setUseBooksLibrary(true);
-      setUseKnowledgeGraph(true);
-
     } catch (e) {
       console.error('Error loading post writer settings:', e);
-      // В случае ошибки используем defaults
-      setSystemPrompt(DEFAULT_SYSTEM_PROMPT);
-      setPromptTemplate(DEFAULT_PROMPT_TEMPLATE);
-      setRegeneratePrompt(DEFAULT_REGENERATE_PROMPT);
-      setRegenerateTemplate(DEFAULT_REGENERATE_TEMPLATE);
+      setUseCustomPrompts(false);
+      setSystemPrompt('');
+      setPromptTemplate('');
+      setRegeneratePrompt('');
+      setRegenerateTemplate('');
       setShowLogs(true);
       setUseBooksLibrary(true);
       setUseKnowledgeGraph(true);
+      setUseBrandVoice(false);
+      setSelectedBrandVoiceId('');
+    }
+  };
+
+  // Загрузка списка Brand Voice профилей
+  const loadBrandVoices = async () => {
+    setBrandVoicesLoading(true);
+    try {
+      const data = await brandVoiceAPI.getAll();
+      setBrandVoices(data || []);
+    } catch (e) {
+      console.error('Error loading brand voices:', e);
+      setBrandVoices([]);
+    } finally {
+      setBrandVoicesLoading(false);
     }
   };
 
@@ -132,29 +98,29 @@ function PostWriterSettings({ isOpen, onClose, onSave }) {
   useEffect(() => {
     if (isOpen) {
       loadSettings();
+      loadBrandVoices();
     }
   }, [isOpen]);
 
   const validate = () => {
     const newErrors = {};
-    
-    // Проверка обязательных плейсхолдеров в шаблоне
-    if (!promptTemplate.includes('{topic}')) {
-      newErrors.promptTemplate = 'Шаблон должен содержать плейсхолдер {topic}';
-    }
-    if (!promptTemplate.includes('{context}')) {
-      if (newErrors.promptTemplate) {
-        newErrors.promptTemplate += ' и {context}';
-      } else {
-        newErrors.promptTemplate = 'Шаблон должен содержать плейсхолдер {context}';
+
+    if (useCustomPrompts) {
+      if (!systemPrompt || !systemPrompt.trim()) {
+        newErrors.systemPrompt = 'Системный промпт не может быть пустым';
+      }
+      if (promptTemplate && !promptTemplate.includes('{topic}')) {
+        newErrors.promptTemplate = 'Шаблон должен содержать плейсхолдер {topic}';
+      }
+      if (promptTemplate && !promptTemplate.includes('{context}')) {
+        if (newErrors.promptTemplate) {
+          newErrors.promptTemplate += ' и {context}';
+        } else {
+          newErrors.promptTemplate = 'Шаблон должен содержать плейсхолдер {context}';
+        }
       }
     }
-    
-    // Проверка системного промпта
-    if (!systemPrompt || !systemPrompt.trim()) {
-      newErrors.systemPrompt = 'Системный промпт не может быть пустым';
-    }
-    
+
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -165,6 +131,7 @@ function PostWriterSettings({ isOpen, onClose, onSave }) {
     }
 
     const settings = {
+      useCustomPrompts,
       systemPrompt,
       promptTemplate,
       regeneratePrompt,
@@ -172,6 +139,8 @@ function PostWriterSettings({ isOpen, onClose, onSave }) {
       showLogs,
       useBooksLibrary,
       useKnowledgeGraph,
+      useBrandVoice,
+      selectedBrandVoiceId: useBrandVoice ? selectedBrandVoiceId : '',
     };
 
     try {
@@ -186,24 +155,30 @@ function PostWriterSettings({ isOpen, onClose, onSave }) {
 
   const handleReset = async () => {
     try {
-      // Удаляем user settings из API
       await deleteSetting('post_writer');
-      console.log('User post_writer settings deleted, reloading defaults');
-
-      // Перезагружаем настройки (будут загружены system prompts или defaults)
-      await loadSettings();
-    } catch (e) {
-      console.error('Error deleting post_writer settings:', e);
-      // Даже если удаление не удалось, просто устанавливаем defaults локально
-      setSystemPrompt(DEFAULT_SYSTEM_PROMPT);
-      setPromptTemplate(DEFAULT_PROMPT_TEMPLATE);
-      setRegeneratePrompt(DEFAULT_REGENERATE_PROMPT);
-      setRegenerateTemplate(DEFAULT_REGENERATE_TEMPLATE);
+      setUseCustomPrompts(false);
+      setSystemPrompt('');
+      setPromptTemplate('');
+      setRegeneratePrompt('');
+      setRegenerateTemplate('');
       setShowLogs(true);
       setUseBooksLibrary(true);
       setUseKnowledgeGraph(true);
+      setUseBrandVoice(false);
+      setSelectedBrandVoiceId('');
+    } catch (e) {
+      console.error('Error deleting post_writer settings:', e);
+      setUseCustomPrompts(false);
+      setSystemPrompt('');
+      setPromptTemplate('');
+      setRegeneratePrompt('');
+      setRegenerateTemplate('');
+      setShowLogs(true);
+      setUseBooksLibrary(true);
+      setUseKnowledgeGraph(true);
+      setUseBrandVoice(false);
+      setSelectedBrandVoiceId('');
     }
-
     setErrors({});
   };
 
@@ -256,157 +231,177 @@ function PostWriterSettings({ isOpen, onClose, onSave }) {
         </div>
 
         <div className="settings-modal-content">
-          {/* System Prompt */}
-          <div className="settings-section">
-            <button
-              type="button"
-              className="settings-section-toggle"
-              onClick={() => toggleSection('systemPrompt')}
-            >
-              <span className="toggle-icon">{expandedSections.systemPrompt ? '🔽' : '▶️'}</span>
-              <span className="toggle-text">Системный промпт</span>
-            </button>
-            {expandedSections.systemPrompt && (
-              <div className="settings-section-content">
-                <label htmlFor="system-prompt">
-                  Системный промпт:
-                </label>
-                <textarea
-                  id="system-prompt"
-                  className="settings-textarea"
-                  value={systemPrompt}
-                  onChange={(e) => {
-                    setSystemPrompt(e.target.value);
-                    if (errors.systemPrompt) {
-                      setErrors({ ...errors, systemPrompt: '' });
-                    }
-                  }}
-                  rows={25}
-                  placeholder="Введите системный промпт для LLM"
+          {/* Prompt Mode Toggle */}
+          <div className="prompt-mode-section">
+            <div className="prompt-mode-toggle">
+              <span className={`prompt-mode-label ${!useCustomPrompts ? 'active' : ''}`}>Программные промпты</span>
+              <label className="toggle-switch">
+                <input
+                  type="checkbox"
+                  checked={useCustomPrompts}
+                  onChange={(e) => setUseCustomPrompts(e.target.checked)}
                 />
-                {errors.systemPrompt && (
-                  <div className="settings-error">{errors.systemPrompt}</div>
-                )}
-                <small className="settings-hint">
-                  Этот промпт задает роль и стиль для модели при генерации поста
-                </small>
-              </div>
-            )}
+                <span className="toggle-slider"></span>
+              </label>
+              <span className={`prompt-mode-label ${useCustomPrompts ? 'active' : ''}`}>Собственные промпты</span>
+            </div>
           </div>
 
-          {/* Prompt Template */}
-          <div className="settings-section">
-            <button
-              type="button"
-              className="settings-section-toggle"
-              onClick={() => toggleSection('promptTemplate')}
-            >
-              <span className="toggle-icon">{expandedSections.promptTemplate ? '🔽' : '▶️'}</span>
-              <span className="toggle-text">Шаблон промпта</span>
-            </button>
-            {expandedSections.promptTemplate && (
-              <div className="settings-section-content">
-                <label htmlFor="prompt-template">
-                  Шаблон промпта:
-                </label>
-                <textarea
-                  id="prompt-template"
-                  className="settings-textarea"
-                  value={promptTemplate}
-                  onChange={(e) => {
-                    setPromptTemplate(e.target.value);
-                    if (errors.promptTemplate) {
-                      setErrors({ ...errors, promptTemplate: '' });
-                    }
-                  }}
-                  rows={8}
-                  placeholder="Шаблон с плейсхолдерами: {topic}, {meaning}, {context}"
-                />
-                {errors.promptTemplate && (
-                  <div className="settings-error">{errors.promptTemplate}</div>
+          {useCustomPrompts && (
+            <>
+              {/* System Prompt */}
+              <div className="settings-section">
+                <button
+                  type="button"
+                  className="settings-section-toggle"
+                  onClick={() => toggleSection('systemPrompt')}
+                >
+                  <span className="toggle-icon">{expandedSections.systemPrompt ? '🔽' : '▶️'}</span>
+                  <span className="toggle-text">Системный промпт</span>
+                </button>
+                {expandedSections.systemPrompt && (
+                  <div className="settings-section-content">
+                    <label htmlFor="system-prompt">
+                      Системный промпт:
+                    </label>
+                    <textarea
+                      id="system-prompt"
+                      className="settings-textarea"
+                      value={systemPrompt}
+                      onChange={(e) => {
+                        setSystemPrompt(e.target.value);
+                        if (errors.systemPrompt) {
+                          setErrors({ ...errors, systemPrompt: '' });
+                        }
+                      }}
+                      rows={25}
+                      placeholder="Введите системный промпт для LLM"
+                    />
+                    {errors.systemPrompt && (
+                      <div className="settings-error">{errors.systemPrompt}</div>
+                    )}
+                    <small className="settings-hint">
+                      Этот промпт задает роль и стиль для модели при генерации поста
+                    </small>
+                  </div>
                 )}
-                <small className="settings-hint">
-                  Используйте плейсхолдеры: {'{topic}'} - тема поста, {'{meaning}'} - смысл (если указан), {'{context}'} - информация из LightRAG
-                </small>
               </div>
-            )}
-          </div>
 
-          {/* Regenerate Prompt */}
-          <div className="settings-section">
-            <button
-              type="button"
-              className="settings-section-toggle"
-              onClick={() => toggleSection('regeneratePrompt')}
-            >
-              <span className="toggle-icon">{expandedSections.regeneratePrompt ? '🔽' : '▶️'}</span>
-              <span className="toggle-text">Системный промпт для перегенерации</span>
-            </button>
-            {expandedSections.regeneratePrompt && (
-              <div className="settings-section-content">
-                <label htmlFor="regenerate-prompt">
-                  Системный промпт для перегенерации:
-                </label>
-                <textarea
-                  id="regenerate-prompt"
-                  className="settings-textarea"
-                  value={regeneratePrompt}
-                  onChange={(e) => {
-                    setRegeneratePrompt(e.target.value);
-                    if (errors.regeneratePrompt) {
-                      setErrors({ ...errors, regeneratePrompt: '' });
-                    }
-                  }}
-                  rows={15}
-                  placeholder="Введите системный промпт для перегенерации поста"
-                />
-                {errors.regeneratePrompt && (
-                  <div className="settings-error">{errors.regeneratePrompt}</div>
+              {/* Prompt Template */}
+              <div className="settings-section">
+                <button
+                  type="button"
+                  className="settings-section-toggle"
+                  onClick={() => toggleSection('promptTemplate')}
+                >
+                  <span className="toggle-icon">{expandedSections.promptTemplate ? '🔽' : '▶️'}</span>
+                  <span className="toggle-text">Шаблон промпта</span>
+                </button>
+                {expandedSections.promptTemplate && (
+                  <div className="settings-section-content">
+                    <label htmlFor="prompt-template">
+                      Шаблон промпта:
+                    </label>
+                    <textarea
+                      id="prompt-template"
+                      className="settings-textarea"
+                      value={promptTemplate}
+                      onChange={(e) => {
+                        setPromptTemplate(e.target.value);
+                        if (errors.promptTemplate) {
+                          setErrors({ ...errors, promptTemplate: '' });
+                        }
+                      }}
+                      rows={8}
+                      placeholder="Шаблон с плейсхолдерами: {topic}, {meaning}, {context}"
+                    />
+                    {errors.promptTemplate && (
+                      <div className="settings-error">{errors.promptTemplate}</div>
+                    )}
+                    <small className="settings-hint">
+                      Используйте плейсхолдеры: {'{topic}'} - тема поста, {'{meaning}'} - смысл (если указан), {'{context}'} - информация из LightRAG
+                    </small>
+                  </div>
                 )}
-                <small className="settings-hint">
-                  Этот промпт используется при перегенерации поста с учетом пожеланий пользователя
-                </small>
               </div>
-            )}
-          </div>
 
-          {/* Regenerate Template */}
-          <div className="settings-section">
-            <button
-              type="button"
-              className="settings-section-toggle"
-              onClick={() => toggleSection('regenerateTemplate')}
-            >
-              <span className="toggle-icon">{expandedSections.regenerateTemplate ? '🔽' : '▶️'}</span>
-              <span className="toggle-text">Шаблон промпта для перегенерации</span>
-            </button>
-            {expandedSections.regenerateTemplate && (
-              <div className="settings-section-content">
-                <label htmlFor="regenerate-template">
-                  Шаблон промпта для перегенерации:
-                </label>
-                <textarea
-                  id="regenerate-template"
-                  className="settings-textarea"
-                  value={regenerateTemplate}
-                  onChange={(e) => {
-                    setRegenerateTemplate(e.target.value);
-                    if (errors.regenerateTemplate) {
-                      setErrors({ ...errors, regenerateTemplate: '' });
-                    }
-                  }}
-                  rows={10}
-                  placeholder="Шаблон с плейсхолдерами: {post}, {feedback}"
-                />
-                {errors.regenerateTemplate && (
-                  <div className="settings-error">{errors.regenerateTemplate}</div>
+              {/* Regenerate Prompt */}
+              <div className="settings-section">
+                <button
+                  type="button"
+                  className="settings-section-toggle"
+                  onClick={() => toggleSection('regeneratePrompt')}
+                >
+                  <span className="toggle-icon">{expandedSections.regeneratePrompt ? '🔽' : '▶️'}</span>
+                  <span className="toggle-text">Системный промпт для перегенерации</span>
+                </button>
+                {expandedSections.regeneratePrompt && (
+                  <div className="settings-section-content">
+                    <label htmlFor="regenerate-prompt">
+                      Системный промпт для перегенерации:
+                    </label>
+                    <textarea
+                      id="regenerate-prompt"
+                      className="settings-textarea"
+                      value={regeneratePrompt}
+                      onChange={(e) => {
+                        setRegeneratePrompt(e.target.value);
+                        if (errors.regeneratePrompt) {
+                          setErrors({ ...errors, regeneratePrompt: '' });
+                        }
+                      }}
+                      rows={15}
+                      placeholder="Введите системный промпт для перегенерации поста"
+                    />
+                    {errors.regeneratePrompt && (
+                      <div className="settings-error">{errors.regeneratePrompt}</div>
+                    )}
+                    <small className="settings-hint">
+                      Этот промпт используется при перегенерации поста с учетом пожеланий пользователя
+                    </small>
+                  </div>
                 )}
-                <small className="settings-hint">
-                  Используйте плейсхолдеры: {'{post}'} - текущий пост, {'{feedback}'} - пожелания пользователя. Этот шаблон определяет, как передать пост и пожелания модели.
-                </small>
               </div>
-            )}
-          </div>
+
+              {/* Regenerate Template */}
+              <div className="settings-section">
+                <button
+                  type="button"
+                  className="settings-section-toggle"
+                  onClick={() => toggleSection('regenerateTemplate')}
+                >
+                  <span className="toggle-icon">{expandedSections.regenerateTemplate ? '🔽' : '▶️'}</span>
+                  <span className="toggle-text">Шаблон промпта для перегенерации</span>
+                </button>
+                {expandedSections.regenerateTemplate && (
+                  <div className="settings-section-content">
+                    <label htmlFor="regenerate-template">
+                      Шаблон промпта для перегенерации:
+                    </label>
+                    <textarea
+                      id="regenerate-template"
+                      className="settings-textarea"
+                      value={regenerateTemplate}
+                      onChange={(e) => {
+                        setRegenerateTemplate(e.target.value);
+                        if (errors.regenerateTemplate) {
+                          setErrors({ ...errors, regenerateTemplate: '' });
+                        }
+                      }}
+                      rows={10}
+                      placeholder="Шаблон с плейсхолдерами: {post}, {feedback}"
+                    />
+                    {errors.regenerateTemplate && (
+                      <div className="settings-error">{errors.regenerateTemplate}</div>
+                    )}
+                    <small className="settings-hint">
+                      Используйте плейсхолдеры: {'{post}'} - текущий пост, {'{feedback}'} - пожелания пользователя. Этот шаблон определяет, как передать пост и пожелания модели.
+                    </small>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
 
           {/* Show Logs Toggle */}
           <div className="settings-section">
@@ -445,6 +440,50 @@ function PostWriterSettings({ isOpen, onClose, onSave }) {
               />
               <span>🕸️ Использовать граф знаний</span>
             </label>
+          </div>
+
+          {/* Brand Voice Toggle */}
+          <div className="settings-section">
+            <label htmlFor="use-brand-voice" className="checkbox-label" style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
+              <input
+                id="use-brand-voice"
+                type="checkbox"
+                checked={useBrandVoice}
+                onChange={(e) => {
+                  setUseBrandVoice(e.target.checked);
+                  if (!e.target.checked) setSelectedBrandVoiceId('');
+                }}
+              />
+              <span>🎨 Использовать Style of Voice</span>
+            </label>
+            {useBrandVoice && (
+              <div style={{ marginTop: '8px', marginLeft: '28px' }}>
+                {brandVoicesLoading ? (
+                  <span style={{ color: '#888', fontSize: '14px' }}>Загрузка профилей...</span>
+                ) : brandVoices.length === 0 ? (
+                  <span style={{ color: '#888', fontSize: '14px' }}>Нет сохранённых профилей. Создайте профиль в разделе «Style of Voice».</span>
+                ) : (
+                  <select
+                    value={selectedBrandVoiceId}
+                    onChange={(e) => setSelectedBrandVoiceId(e.target.value)}
+                    style={{
+                      width: '100%',
+                      padding: '8px 12px',
+                      borderRadius: '8px',
+                      border: '1px solid rgba(255,255,255,0.15)',
+                      background: 'rgba(255,255,255,0.05)',
+                      color: '#fff',
+                      fontSize: '14px',
+                    }}
+                  >
+                    <option value="">— Выберите профиль —</option>
+                    {brandVoices.map(bv => (
+                      <option key={bv.id} value={bv.id}>{bv.name}</option>
+                    ))}
+                  </select>
+                )}
+              </div>
+            )}
           </div>
         </div>
 

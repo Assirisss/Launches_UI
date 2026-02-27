@@ -5,6 +5,7 @@ Adding/removing bots triggers a restart of the polling loop with the updated bot
 """
 import asyncio
 import logging
+from datetime import datetime
 from typing import Dict, List, Any, Optional
 from aiogram import Bot, Dispatcher, Router
 from aiogram.client.default import DefaultBotProperties
@@ -14,6 +15,8 @@ import asyncpg
 from database import Database
 
 logger = logging.getLogger(__name__)
+
+RECOVERY_INTERVAL = 300  # 5 minutes between recovery attempts
 
 
 class BotManager:
@@ -42,6 +45,13 @@ class BotManager:
         # Single polling task for all bots (aiogram expects one loop)
         self._polling_task: Optional[asyncio.Task] = None
         self._is_polling = False
+
+        # Recovery state
+        self._polling_failed_at: Optional[datetime] = None
+        self._recovery_task: Optional[asyncio.Task] = None
+
+        # Version counter to prevent race conditions during restarts
+        self._polling_version = 0
 
     async def add_bot(
         self,
@@ -261,12 +271,23 @@ class BotManager:
 
     async def _delayed_start_polling(self) -> None:
         """Start polling after a short delay (to release lock)."""
+        self._polling_version += 1
+        my_version = self._polling_version
         await asyncio.sleep(0.1)
+        if self._polling_version != my_version:
+            logger.info(f"Skipping delayed start (version {my_version} superseded by {self._polling_version})")
+            return
         await self.start_polling()
 
     async def _restart_polling(self) -> None:
         """Restart polling to reflect bot list changes."""
+        self._polling_version += 1
+        my_version = self._polling_version
         await asyncio.sleep(0.1)  # Release lock first
+
+        if self._polling_version != my_version:
+            logger.info(f"Skipping restart (version {my_version} superseded by {self._polling_version})")
+            return
 
         logger.info("Restarting polling...")
 
@@ -283,6 +304,10 @@ class BotManager:
         # Small delay to ensure clean shutdown
         await asyncio.sleep(0.5)
 
+        if self._polling_version != my_version:
+            logger.info(f"Skipping restart after shutdown (version {my_version} superseded)")
+            return
+
         # Start polling with updated bot list (or do nothing if no bots)
         await self.start_polling()
 
@@ -298,6 +323,7 @@ class BotManager:
 
         logger.info(f"Starting polling for {len(self.bots)} bot(s)")
         self._is_polling = True
+        self._polling_failed_at = None  # Clear failure state
 
         # Single polling loop for ALL bots - aiogram 3 design
         self._polling_task = asyncio.create_task(self._polling_loop())
@@ -312,6 +338,8 @@ class BotManager:
         while self._is_polling and retry_count < max_retries:
             try:
                 logger.info(f"Starting polling loop (attempt {retry_count + 1}/{max_retries})")
+                # Clear recovery state on successful start
+                self._polling_failed_at = None
                 await self.dispatcher.start_polling(
                     *self.bots.values(),
                     allowed_updates=["message", "callback_query"],
@@ -334,17 +362,46 @@ class BotManager:
                 else:
                     logger.critical(
                         f"Polling failed after {max_retries} attempts. "
-                        "Manual restart required."
+                        "Starting recovery loop..."
                     )
                     self._is_polling = False
+                    self._polling_failed_at = datetime.utcnow()
+                    # Launch recovery loop instead of giving up forever
+                    self._recovery_task = asyncio.create_task(self._recovery_loop())
+
+    async def _recovery_loop(self) -> None:
+        """Periodically attempt to restart polling after total failure."""
+        logger.info(f"Recovery loop started, will retry every {RECOVERY_INTERVAL}s")
+        while self._polling_failed_at is not None:
+            await asyncio.sleep(RECOVERY_INTERVAL)
+            if self._polling_failed_at is None:
+                # Already recovered (e.g. manual restart via API)
+                break
+            logger.info("Recovery: attempting to restart polling...")
+            try:
+                await self.start_polling()
+                if self._is_polling:
+                    logger.info("Recovery: polling restarted successfully!")
+                    self._polling_failed_at = None
+                    break
+            except Exception as e:
+                logger.error(f"Recovery: restart failed: {e}", exc_info=True)
+        logger.info("Recovery loop ended")
 
     async def stop_polling(self) -> None:
         """Stop polling."""
-        if not self._is_polling:
-            return
-
         logger.info("Stopping polling")
         self._is_polling = False
+        self._polling_failed_at = None
+
+        # Cancel recovery loop if running
+        if self._recovery_task and not self._recovery_task.done():
+            self._recovery_task.cancel()
+            try:
+                await self._recovery_task
+            except asyncio.CancelledError:
+                pass
+            self._recovery_task = None
 
         if self._polling_task:
             self._polling_task.cancel()
@@ -366,6 +423,16 @@ class BotManager:
     def is_polling(self) -> bool:
         """Check if polling is active."""
         return self._is_polling
+
+    @property
+    def polling_healthy(self) -> bool:
+        """Check if polling is healthy (active and not in recovery)."""
+        return self._is_polling and self._polling_failed_at is None
+
+    @property
+    def polling_failed_at(self) -> Optional[datetime]:
+        """Get timestamp when polling failed (None if healthy)."""
+        return self._polling_failed_at
 
     @property
     def active_bots_count(self) -> int:

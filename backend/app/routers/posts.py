@@ -15,6 +15,8 @@ import httpx
 
 from backend.app.services import LLMService, EmbeddingService, QdrantService
 from backend.app.core.dependencies import get_current_user, make_quota_dependency
+from backend.app.services.brand_voice_service import get_brand_voice_by_id, format_brand_dna_for_prompt
+from backend.app.services.system_prompts_service import get_system_prompt
 
 router = APIRouter(prefix="/posts", tags=["Posts"])
 logger = logging.getLogger(__name__)
@@ -66,6 +68,7 @@ class PostGenerateRequest(BaseModel):
     prompt_template: Optional[str] = Field(None, description="Custom prompt template with placeholders")
     use_books_library: Optional[bool] = Field(True, description="Whether to use books library for writing techniques")
     use_knowledge_graph: Optional[bool] = Field(True, description="Whether to use knowledge graph in LightRAG query")
+    brand_voice_id: Optional[str] = Field(None, description="Brand Voice profile ID to apply style")
 
 
 class PostGenerateResponse(BaseModel):
@@ -83,6 +86,7 @@ class PostRegenerateRequest(BaseModel):
     system_prompt: Optional[str] = Field(None, description="Custom system prompt (fallback)")
     regenerate_prompt: Optional[str] = Field(None, description="Custom system prompt for regeneration")
     regenerate_template: Optional[str] = Field(None, description="Custom user prompt template for regeneration")
+    brand_voice_id: Optional[str] = Field(None, description="Brand Voice profile ID to apply style")
 
 
 # Endpoints
@@ -314,11 +318,12 @@ async def generate_post(request: PostGenerateRequest, current_user: dict = Depen
         # Always use DeepSeek model
         llm_model = "deepseek-chat"
 
-        # Use custom system prompt if provided, otherwise use default
+        # 3-level prompt resolution: custom → system_prompts DB → hardcoded default
         if request.system_prompt and request.system_prompt.strip():
             system_prompt = request.system_prompt
         else:
-            system_prompt = """Ты — автор сильных, цепляющих постов для Telegram-канала. Ты пишешь живым, понятным языком, без воды и канцелярита. Твой стиль — разговорный, но умный: ты раскрываешь мысль через примеры, мини-истории и понятные выводы.
+            # Try to get from system_prompts DB (admin-configured)
+            default_system_prompt = """Ты — автор сильных, цепляющих постов для Telegram-канала. Ты пишешь живым, понятным языком, без воды и канцелярита. Твой стиль — разговорный, но умный: ты раскрываешь мысль через примеры, мини-истории и понятные выводы.
 
 Твоя задача:
 1. На основе темы поста, основной идеи и дополнительного контекста написать цельный, логичный пост.
@@ -338,6 +343,29 @@ async def generate_post(request: PostGenerateRequest, current_user: dict = Depen
 - Не добавляй призывы подписаться, лайкать, репостить, если это не заложено в смысле.
 - Текст должен быть самодостаточным: чтобы читатель понял мысль без дополнительных пояснений.
 """
+            try:
+                group_id = current_user.get("group_id")
+                db_prompts = await get_system_prompt('post_writer', group_id=group_id)
+                if db_prompts and db_prompts.get("systemPrompt"):
+                    system_prompt = db_prompts["systemPrompt"]
+                else:
+                    system_prompt = default_system_prompt
+            except Exception as e:
+                logger.warning(f"Failed to load system_prompts for post_writer: {e}")
+                system_prompt = default_system_prompt
+
+        # Apply Brand Voice style to system prompt if requested
+        if request.brand_voice_id:
+            try:
+                bv = await get_brand_voice_by_id(request.brand_voice_id, current_user["id"])
+                if bv and bv.get("brand_dna"):
+                    style_block = format_brand_dna_for_prompt(bv["brand_dna"])
+                    system_prompt += style_block
+                    add_log(f"Brand Voice: применён стиль '{bv.get('name', 'без имени')}'", "success")
+                else:
+                    add_log("Brand Voice: профиль не найден или пуст", "warning")
+            except Exception as e:
+                add_log(f"Brand Voice: ошибка загрузки - {str(e)}", "error")
 
         # Build user prompt using template or default
         # Убеждаемся, что context определен
@@ -372,12 +400,38 @@ async def generate_post(request: PostGenerateRequest, current_user: dict = Depen
             # Заменяем контекст
             user_prompt = user_prompt.replace("{context}", context_limited)
         else:
-            # Use default template
-            meaning_part = ""
-            if request.meaning and request.meaning.strip():
-                meaning_part = f"\n\nВажно: В посте обязательно нужно раскрыть следующий смысл: \"{request.meaning}\". Убедись, что этот смысл четко отражен в тексте."
+            # Try DB template, then default
+            db_template = None
+            try:
+                group_id = current_user.get("group_id")
+                db_prompts = await get_system_prompt('post_writer', group_id=group_id)
+                if db_prompts and db_prompts.get("promptTemplate"):
+                    db_template = db_prompts["promptTemplate"]
+            except Exception:
+                pass
 
-            user_prompt = f"""Тема поста:
+            if db_template:
+                user_prompt = db_template
+                user_prompt = user_prompt.replace("{topic}", request.topic)
+                if "{meaning}" in user_prompt:
+                    if request.meaning and request.meaning.strip():
+                        user_prompt = user_prompt.replace("{meaning}", request.meaning)
+                    else:
+                        user_prompt = user_prompt.replace("{meaning}", "")
+                if "{meaning_part}" in user_prompt:
+                    if request.meaning and request.meaning.strip():
+                        meaning_part = f"\n\nВажно: В посте обязательно нужно раскрыть следующий смысл: \"{request.meaning}\". Убедись, что этот смысл четко отражен в тексте."
+                        user_prompt = user_prompt.replace("{meaning_part}", meaning_part)
+                    else:
+                        user_prompt = user_prompt.replace("{meaning_part}", "")
+                user_prompt = user_prompt.replace("{context}", context_limited)
+            else:
+                # Default template
+                meaning_part = ""
+                if request.meaning and request.meaning.strip():
+                    meaning_part = f"\n\nВажно: В посте обязательно нужно раскрыть следующий смысл: \"{request.meaning}\". Убедись, что этот смысл четко отражен в тексте."
+
+                user_prompt = f"""Тема поста:
 {request.topic}
 
 Смысл/идея поста, которую нужно донести:
@@ -523,7 +577,21 @@ async def regenerate_post(request: PostRegenerateRequest, current_user: dict = D
             system_prompt = request.system_prompt
             add_log("Используется кастомный системный промпт из настроек (fallback)", "info")
         else:
-            system_prompt = """Ты — редактор и автор постов для Telegram. Твоя задача — не просто переписать текст, а аккуратно перегенерировать его с учётом запроса пользователя, сохранив основной смысл.
+            # Try DB prompts
+            db_regen_prompt = None
+            try:
+                group_id = current_user.get("group_id")
+                db_prompts = await get_system_prompt('post_writer', group_id=group_id)
+                if db_prompts and db_prompts.get("regeneratePrompt"):
+                    db_regen_prompt = db_prompts["regeneratePrompt"]
+            except Exception:
+                pass
+
+            if db_regen_prompt:
+                system_prompt = db_regen_prompt
+                add_log("Используется системный промпт для перегенерации из БД", "info")
+            else:
+                system_prompt = """Ты — редактор и автор постов для Telegram. Твоя задача — не просто переписать текст, а аккуратно перегенерировать его с учётом запроса пользователя, сохранив основной смысл.
 
 Правила работы:
 1. На вход ты получаешь исходный пост и запрос пользователя, что именно нужно изменить.
@@ -544,7 +612,20 @@ async def regenerate_post(request: PostRegenerateRequest, current_user: dict = D
 7. Можно использовать абзацы и списки, если это улучшает читабельность.
 8. Не добавляй никаких комментариев, объяснений, технических пометок — отвечай только текстом обновлённого поста.
 """
-            add_log("Используется стандартный системный промпт для перегенерации", "info")
+                add_log("Используется стандартный системный промпт для перегенерации", "info")
+
+        # Apply Brand Voice style to system prompt if requested
+        if request.brand_voice_id:
+            try:
+                bv = await get_brand_voice_by_id(request.brand_voice_id, current_user["id"])
+                if bv and bv.get("brand_dna"):
+                    style_block = format_brand_dna_for_prompt(bv["brand_dna"])
+                    system_prompt += style_block
+                    add_log(f"Brand Voice: применён стиль '{bv.get('name', 'без имени')}'", "success")
+                else:
+                    add_log("Brand Voice: профиль не найден или пуст", "warning")
+            except Exception as e:
+                add_log(f"Brand Voice: ошибка загрузки - {str(e)}", "error")
 
         # Prepare user prompt - use custom template if provided
         if request.regenerate_template:
@@ -552,8 +633,22 @@ async def regenerate_post(request: PostRegenerateRequest, current_user: dict = D
             user_prompt = request.regenerate_template.replace('{post}', request.post).replace('{feedback}', request.feedback)
             add_log("Используется кастомный шаблон для перегенерации из настроек", "info")
         else:
-            # Default template
-            user_prompt = f"""Исходный пост:
+            # Try DB template
+            db_regen_template = None
+            try:
+                group_id = current_user.get("group_id")
+                db_prompts = await get_system_prompt('post_writer', group_id=group_id)
+                if db_prompts and db_prompts.get("regenerateTemplate"):
+                    db_regen_template = db_prompts["regenerateTemplate"]
+            except Exception:
+                pass
+
+            if db_regen_template:
+                user_prompt = db_regen_template.replace('{post}', request.post).replace('{feedback}', request.feedback)
+                add_log("Используется шаблон для перегенерации из БД", "info")
+            else:
+                # Default template
+                user_prompt = f"""Исходный пост:
 {request.post}
 
 Запрос на перегенерацию:
@@ -563,7 +658,7 @@ async def regenerate_post(request: PostRegenerateRequest, current_user: dict = D
 Перегенерируй этот пост с учётом запроса на изменение. Сохрани основной смысл, но измени текст так, чтобы он соответствовал запросу.
 Выведи только новый вариант поста, без пояснений и служебных комментариев.
 """
-            add_log("Используется стандартный шаблон для перегенерации", "info")
+                add_log("Используется стандартный шаблон для перегенерации", "info")
 
         add_log("Отправка запроса к LLM для перегенерации...", "info")
 

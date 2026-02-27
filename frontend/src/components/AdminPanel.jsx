@@ -245,9 +245,13 @@ const DEFAULT_PROMPTS = {
 };
 
 function AdminPanel() {
-  const [activeTab, setActiveTab] = useState('offer');
+  // Get current user early to determine initial tab
+  const user = authAPI.getUser();
+  const isSuperAdmin = user?.role === 'super_admin';
+
+  const [activeTab, setActiveTab] = useState(isSuperAdmin ? 'offer' : 'group');
   const [prompts, setPrompts] = useState(DEFAULT_PROMPTS);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(isSuperAdmin);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(null);
@@ -268,12 +272,11 @@ function AdminPanel() {
   const [editingLimits, setEditingLimits] = useState(null); // { userId, usageType, daily, monthly }
   const [savingLimits, setSavingLimits] = useState(false);
 
-  // Get current user
-  const user = authAPI.getUser();
-
-  // Load system prompts on mount
+  // Load system prompts on mount (only for super_admin)
   useEffect(() => {
-    loadSystemPrompts();
+    if (isSuperAdmin) {
+      loadSystemPrompts();
+    }
   }, []);
 
   const loadSystemPrompts = async () => {
@@ -526,31 +529,35 @@ function AdminPanel() {
 
       {/* Tabs */}
       <div className="admin-panel-tabs">
-        <button
-          className={`admin-panel-tab ${activeTab === 'offer' ? 'active' : ''}`}
-          onClick={() => setActiveTab('offer')}
-        >
-          💼 Оффера
-        </button>
-        <button
-          className={`admin-panel-tab ${activeTab === 'post_writer' ? 'active' : ''}`}
-          onClick={() => setActiveTab('post_writer')}
-        >
-          ✍️ Написание постов
-        </button>
-        <button
-          className={`admin-panel-tab ${activeTab === 'objection_handler' ? 'active' : ''}`}
-          onClick={() => setActiveTab('objection_handler')}
-        >
-          💬 Отработка возражений
-        </button>
+        {isSuperAdmin && (
+          <>
+            <button
+              className={`admin-panel-tab ${activeTab === 'offer' ? 'active' : ''}`}
+              onClick={() => setActiveTab('offer')}
+            >
+              💼 Оффера
+            </button>
+            <button
+              className={`admin-panel-tab ${activeTab === 'post_writer' ? 'active' : ''}`}
+              onClick={() => setActiveTab('post_writer')}
+            >
+              ✍️ Написание постов
+            </button>
+            <button
+              className={`admin-panel-tab ${activeTab === 'objection_handler' ? 'active' : ''}`}
+              onClick={() => setActiveTab('objection_handler')}
+            >
+              💬 Отработка возражений
+            </button>
+          </>
+        )}
         <button
           className={`admin-panel-tab ${activeTab === 'group' ? 'active' : ''}`}
           onClick={() => setActiveTab('group')}
         >
           👥 Группа
         </button>
-        {user?.role === 'super_admin' && (
+        {isSuperAdmin && (
           <>
             <button
               className={`admin-panel-tab ${activeTab === 'limits' ? 'active' : ''}`}

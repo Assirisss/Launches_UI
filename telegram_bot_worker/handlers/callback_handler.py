@@ -1,4 +1,5 @@
 """Callback query handler for question answers."""
+import asyncio
 import logging
 from typing import List, Dict, Any, Optional
 from aiogram.types import CallbackQuery
@@ -48,13 +49,29 @@ async def handle_answer(
         f"in bot {bot_id}: {answer_text}"
     )
 
-    # Save answer to database
-    await database.save_answer(
-        bot_id=bot_id,
-        telegram_user_id=user_id,
-        question_key=question_key,
-        answer_text=answer_text,
-    )
+    # Save answer to database (retry once on failure)
+    save_ok = False
+    for attempt in range(2):
+        try:
+            await database.save_answer(
+                bot_id=bot_id,
+                telegram_user_id=user_id,
+                question_key=question_key,
+                answer_text=answer_text,
+            )
+            save_ok = True
+            break
+        except Exception as e:
+            logger.error(f"Failed to save answer (attempt {attempt + 1}/2): {e}", exc_info=True)
+            if attempt == 0:
+                await asyncio.sleep(1)
+
+    if not save_ok:
+        await callback.answer(
+            "Не удалось сохранить ответ. Попробуйте ещё раз.",
+            show_alert=True,
+        )
+        return
 
     # Check if there are more questions
     next_index = question_index + 1
@@ -77,8 +94,26 @@ async def handle_answer(
                 reply_markup=keyboard,
             )
     else:
-        # All questions answered - complete session
-        await database.complete_session(bot_id, user_id)
+        # All questions answered - complete session (retry once on failure)
+        session_completed = False
+        for attempt in range(2):
+            try:
+                await database.complete_session(bot_id, user_id)
+                session_completed = True
+                break
+            except Exception as e:
+                logger.error(
+                    f"Failed to complete session (attempt {attempt + 1}/2): {e}",
+                    exc_info=True,
+                )
+                if attempt == 0:
+                    await asyncio.sleep(1)
+
+        if not session_completed:
+            logger.critical(
+                f"CRITICAL: Failed to complete session for user {user_id} in bot {bot_id} "
+                "after 2 attempts. Session will remain open."
+            )
 
         logger.info(f"User {user_id} completed survey in bot {bot_id}")
 

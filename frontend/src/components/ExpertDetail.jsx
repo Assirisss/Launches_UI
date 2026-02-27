@@ -630,14 +630,14 @@ function ExpertDetail() {
         topic: offerTopic.trim()
       };
       
-      // Добавляем кастомный промпт из настроек, если есть
-      if (offerSettings && offerSettings.systemPrompt) {
-        requestData.system_prompt = offerSettings.systemPrompt;
-      }
-
-      // Добавляем пользовательский промпт из настроек, если есть
-      if (offerSettings && offerSettings.userPrompt) {
-        requestData.user_prompt = offerSettings.userPrompt;
+      // Добавляем промпты ТОЛЬКО если включён режим "Собственные промпты"
+      if (offerSettings?.useCustomPrompts) {
+        if (offerSettings.systemPrompt) {
+          requestData.system_prompt = offerSettings.systemPrompt;
+        }
+        if (offerSettings.userPrompt) {
+          requestData.user_prompt = offerSettings.userPrompt;
+        }
       }
       
       // Добавляем данные анализа эксперта, если они есть

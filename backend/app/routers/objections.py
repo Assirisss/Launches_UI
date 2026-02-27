@@ -13,6 +13,7 @@ from pydantic import BaseModel
 import httpx
 
 from backend.app.core.dependencies import get_current_user, make_quota_dependency
+from backend.app.services.system_prompts_service import get_system_prompt
 
 router = APIRouter(prefix="/objections", tags=["Objections"])
 
@@ -389,8 +390,32 @@ async def process_objection(request: ObjectionRequest, current_user: dict = Depe
 """
 
         # Build prompts with context and objection
-        system_prompt_template = request.system_prompt if request.system_prompt else default_system_prompt
-        user_prompt_template = request.user_prompt if request.user_prompt else default_user_prompt
+        # 3-level: custom → system_prompts DB → hardcoded default
+        if request.system_prompt:
+            system_prompt_template = request.system_prompt
+        else:
+            db_sys_prompt = None
+            try:
+                group_id = current_user.get("group_id")
+                db_prompts = await get_system_prompt('objection_handler', group_id=group_id)
+                if db_prompts and db_prompts.get("systemPrompt"):
+                    db_sys_prompt = db_prompts["systemPrompt"]
+            except Exception:
+                pass
+            system_prompt_template = db_sys_prompt if db_sys_prompt else default_system_prompt
+
+        if request.user_prompt:
+            user_prompt_template = request.user_prompt
+        else:
+            db_user_prompt = None
+            try:
+                group_id = current_user.get("group_id")
+                db_prompts = await get_system_prompt('objection_handler', group_id=group_id)
+                if db_prompts and db_prompts.get("userPrompt"):
+                    db_user_prompt = db_prompts["userPrompt"]
+            except Exception:
+                pass
+            user_prompt_template = db_user_prompt if db_user_prompt else default_user_prompt
 
         # Replace placeholders in both prompts
         # System prompt: only replace {objection} if present (context should not be in system prompt)

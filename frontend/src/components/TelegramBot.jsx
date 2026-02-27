@@ -1,10 +1,13 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, Cell } from 'recharts';
 import telegramBotAPI from '../api/telegramBot';
 import { getMaterials, uploadMaterial } from '../api/materials';
 import './TelegramBot.css';
 import './ExpertWorkspace.css';
+
+const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50 MB (Telegram API limit)
+const STATUS_POLL_INTERVAL = 30000; // 30 seconds
 
 const TelegramBot = () => {
   const navigate = useNavigate();
@@ -22,6 +25,9 @@ const TelegramBot = () => {
   const [botName, setBotName] = useState('');
   const [botToken, setBotToken] = useState('');
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+
+  // Double-click protection
+  const [submitting, setSubmitting] = useState(false);
 
   // Message customization states
   const [welcomeMessage, setWelcomeMessage] = useState('Добро пожаловать! 👋');
@@ -43,6 +49,24 @@ const TelegramBot = () => {
   useEffect(() => {
     loadBotData();
   }, []);
+
+  // Auto-refresh status when bot is running
+  useEffect(() => {
+    if (botStatus?.status !== 'running') return;
+
+    const interval = setInterval(async () => {
+      try {
+        const status = await telegramBotAPI.getBotStatus();
+        setBotStatus(status);
+        const statsData = await telegramBotAPI.getResponseStats();
+        setStats(statsData);
+      } catch (err) {
+        // Silently ignore polling errors
+      }
+    }, STATUS_POLL_INTERVAL);
+
+    return () => clearInterval(interval);
+  }, [botStatus?.status]);
 
   const loadBotData = async () => {
     try {
@@ -79,7 +103,7 @@ const TelegramBot = () => {
         const materialsData = await getMaterials();
         setMaterials(Array.isArray(materialsData) ? materialsData : []);
       } catch (err) {
-        // Silently ignore materials loading errors
+        console.warn('Failed to load materials:', err);
       }
 
       // Load bot status
@@ -87,7 +111,7 @@ const TelegramBot = () => {
         const status = await telegramBotAPI.getBotStatus();
         setBotStatus(status);
       } catch (err) {
-        // Silently ignore status loading errors
+        console.warn('Failed to load bot status:', err);
       }
 
       // Load responses if bot exists
@@ -99,7 +123,7 @@ const TelegramBot = () => {
           const statsData = await telegramBotAPI.getResponseStats();
           setStats(statsData);
         } catch (err) {
-          // Silently ignore responses loading errors
+          console.warn('Failed to load responses:', err);
         }
       }
 
@@ -114,6 +138,13 @@ const TelegramBot = () => {
     const file = event.target.files[0];
 
     if (!file) {
+      return;
+    }
+
+    // Validate file size (Telegram API limit: 50 MB)
+    if (file.size > MAX_FILE_SIZE) {
+      setError(`Файл слишком большой (${(file.size / 1024 / 1024).toFixed(1)} МБ). Максимальный размер: 50 МБ.`);
+      if (fileInputRef.current) fileInputRef.current.value = '';
       return;
     }
 
@@ -158,7 +189,9 @@ const TelegramBot = () => {
 
   const handleCreateBot = async (e) => {
     e.preventDefault();
+    if (submitting) return;
     try {
+      setSubmitting(true);
       setLoading(true);
       setError(null);
 
@@ -194,11 +227,14 @@ const TelegramBot = () => {
       setError(err.response?.data?.detail || 'Ошибка создания бота');
     } finally {
       setLoading(false);
+      setSubmitting(false);
     }
   };
 
   const handleStartBot = async () => {
+    if (submitting) return;
     try {
+      setSubmitting(true);
       setLoading(true);
       setError(null);
       await telegramBotAPI.startBot();
@@ -209,11 +245,14 @@ const TelegramBot = () => {
       setError(err.response?.data?.detail || 'Ошибка запуска бота');
     } finally {
       setLoading(false);
+      setSubmitting(false);
     }
   };
 
   const handleStopBot = async () => {
+    if (submitting) return;
     try {
+      setSubmitting(true);
       setLoading(true);
       setError(null);
       await telegramBotAPI.stopBot();
@@ -224,13 +263,16 @@ const TelegramBot = () => {
       setError(err.response?.data?.detail || 'Ошибка остановки бота');
     } finally {
       setLoading(false);
+      setSubmitting(false);
     }
   };
 
   const handleDeleteBot = async () => {
+    if (submitting) return;
     setShowDeleteConfirm(false);
 
     try {
+      setSubmitting(true);
       setLoading(true);
       setError(null);
       await telegramBotAPI.deleteBot();
@@ -244,6 +286,7 @@ const TelegramBot = () => {
       setError(err.response?.data?.detail || 'Ошибка удаления бота');
     } finally {
       setLoading(false);
+      setSubmitting(false);
     }
   };
 
@@ -330,7 +373,10 @@ const TelegramBot = () => {
       {error && (
         <div className="error-message">
           <span>{error}</span>
-          <button onClick={() => setError(null)} className="error-close">×</button>
+          <div style={{ display: 'flex', gap: '8px', marginLeft: 'auto' }}>
+            <button onClick={() => { setError(null); loadBotData(); }} className="error-close" title="Повторить загрузку">↻</button>
+            <button onClick={() => setError(null)} className="error-close">×</button>
+          </div>
         </div>
       )}
 
@@ -395,6 +441,7 @@ const TelegramBot = () => {
                       onChange={(e) => setWelcomeMessage(e.target.value)}
                       placeholder="Добро пожаловать! 👋"
                       rows="3"
+                      maxLength={4096}
                       style={{ fontFamily: 'inherit' }}
                     />
                     <small>Отображается перед первым вопросом. Поддерживает HTML: &lt;b&gt;жирный&lt;/b&gt;, &lt;i&gt;курсив&lt;/i&gt;, &lt;a href="url"&gt;ссылка&lt;/a&gt;</small>
@@ -484,6 +531,7 @@ const TelegramBot = () => {
                       onChange={(e) => setCompletionMessage(e.target.value)}
                       placeholder="Спасибо за участие в опросе! ✅"
                       rows="3"
+                      maxLength={4096}
                       style={{ fontFamily: 'inherit' }}
                     />
                     <small>Отображается после ответа на последний вопрос.</small>
@@ -496,6 +544,7 @@ const TelegramBot = () => {
                       onChange={(e) => setAlreadyCompletedMessage(e.target.value)}
                       placeholder="Вы уже прошли опрос. Спасибо за участие! ✅"
                       rows="2"
+                      maxLength={4096}
                       style={{ fontFamily: 'inherit' }}
                     />
                     <small>Отображается если пользователь уже завершил опрос и отправляет /start снова.</small>
@@ -575,7 +624,7 @@ const TelegramBot = () => {
               )}
             </div>
 
-            <button type="submit" className="btn-primary btn-large" disabled={loading}>
+            <button type="submit" className="btn-primary btn-large" disabled={loading || submitting}>
               {loading ? 'Создание...' : 'Создать бота'}
             </button>
           </form>
@@ -595,17 +644,17 @@ const TelegramBot = () => {
               </div>
               <div className="status-actions">
                 {botStatus?.status !== 'running' && (
-                  <button onClick={handleStartBot} className="btn-success" disabled={loading}>
+                  <button onClick={handleStartBot} className="btn-success" disabled={loading || submitting}>
                     ▶ Запустить
                   </button>
                 )}
                 {botStatus?.status === 'running' && (
-                  <button onClick={handleStopBot} className="btn-warning" disabled={loading}>
+                  <button onClick={handleStopBot} className="btn-warning" disabled={loading || submitting}>
                     ⏸ Остановить
                   </button>
                 )}
                 {botStatus?.status !== 'running' && (
-                  <button onClick={() => setShowDeleteConfirm(true)} className="btn-danger" disabled={loading}>
+                  <button onClick={() => setShowDeleteConfirm(true)} className="btn-danger" disabled={loading || submitting}>
                     🗑 Удалить
                   </button>
                 )}

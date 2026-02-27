@@ -58,10 +58,12 @@ class BotStatusResponse(BaseModel):
 
 class WorkerHealthResponse(BaseModel):
     """Worker health check response."""
-    status: str  # "healthy" or "unhealthy"
+    status: str  # "healthy", "degraded", or "unhealthy"
     active_bots: int
     polling_bots: int
     polling: bool  # True if any bot is polling
+    polling_healthy: bool = True  # Polling is active and not in recovery
+    polling_failed_at: Optional[str] = None  # ISO timestamp of polling failure
     db_connected: bool = True  # Database connection status
     error: Optional[str] = None  # Error message if unhealthy
 

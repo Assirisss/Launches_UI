@@ -76,20 +76,17 @@ function ObjectionHandler() {
         objection: objection.trim()
       };
 
-      // Добавляем кастомные промпты из настроек, если они есть
-      if (settings) {
+      // Добавляем кастомные промпты ТОЛЬКО если включён режим "Собственные промпты"
+      if (settings?.useCustomPrompts) {
         if (settings.systemPrompt) {
           requestData.system_prompt = settings.systemPrompt;
         }
         if (settings.userPrompt) {
           requestData.user_prompt = settings.userPrompt;
         }
-        // Добавляем флаг использования библиотеки (по умолчанию true)
-        requestData.use_books_library = settings.useBooksLibrary !== undefined ? settings.useBooksLibrary : true;
-      } else {
-        // Если настроек нет, используем библиотеку по умолчанию
-        requestData.use_books_library = true;
       }
+      // Флаг библиотеки всегда передаём
+      requestData.use_books_library = settings?.useBooksLibrary !== undefined ? settings.useBooksLibrary : true;
 
       // Call the backend to process the objection with RAG
       const result = await axios.post(

@@ -1,9 +1,10 @@
 """Worker Control API endpoints."""
 import logging
 from typing import Dict, Any
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, HTTPException, Depends, Header
 
 from bot_manager import BotManager
+from config import settings
 from database_sync import DatabaseSyncService
 from models import (
     AddBotRequest,
@@ -30,10 +31,28 @@ def get_sync_service() -> DatabaseSyncService:
     return sync_service
 
 
+def verify_worker_secret(x_worker_secret: str = Header(default="")) -> str:
+    """Verify the worker authentication secret.
+
+    Raises:
+        HTTPException: If secret is missing or invalid
+    """
+    if not settings.worker_auth_secret:
+        # If no secret configured, skip auth (backwards-compatible for dev)
+        return ""
+    if x_worker_secret != settings.worker_auth_secret:
+        raise HTTPException(
+            status_code=403,
+            detail="Invalid or missing worker authentication secret",
+        )
+    return x_worker_secret
+
+
 @router.post("/bots/{bot_id}")
 async def add_or_update_bot(
     bot_id: str,
     request: AddBotRequest,
+    _secret: str = Depends(verify_worker_secret),
     bot_manager: BotManager = Depends(get_bot_manager),
 ) -> Dict[str, str]:
     """Add or update a bot in the worker.
@@ -81,6 +100,7 @@ async def add_or_update_bot(
 @router.delete("/bots/{bot_id}")
 async def remove_bot(
     bot_id: str,
+    _secret: str = Depends(verify_worker_secret),
     bot_manager: BotManager = Depends(get_bot_manager),
 ) -> Dict[str, str]:
     """Remove a bot from the worker.
@@ -111,6 +131,7 @@ async def remove_bot(
 
 @router.get("/bots", response_model=WorkerBotsResponse)
 async def list_bots(
+    _secret: str = Depends(verify_worker_secret),
     bot_manager: BotManager = Depends(get_bot_manager),
 ) -> WorkerBotsResponse:
     """List all active bots in the worker.
@@ -139,6 +160,7 @@ async def list_bots(
 
 @router.post("/bots/reload")
 async def force_reload(
+    _secret: str = Depends(verify_worker_secret),
     sync_service: DatabaseSyncService = Depends(get_sync_service),
 ) -> Dict[str, Any]:
     """Force reload bots from database.
@@ -173,6 +195,8 @@ async def health_check(
 ) -> WorkerHealthResponse:
     """Health check endpoint with database connectivity check.
 
+    No authentication required — used by Docker healthcheck.
+
     Args:
         bot_manager: BotManager instance
 
@@ -184,7 +208,7 @@ async def health_check(
 
     # Check database connection
     try:
-        async with bot_manager.database.pool.acquire() as conn:
+        async with bot_manager.database.pool.acquire(timeout=5) as conn:
             await conn.fetchval("SELECT 1")
     except Exception as e:
         db_connected = False
@@ -192,13 +216,25 @@ async def health_check(
         logger.warning(f"Health check: {error_msg}")
 
     # Determine overall health status
-    status = "healthy" if db_connected else "unhealthy"
+    polling_healthy = bot_manager.polling_healthy
+    polling_failed_at = bot_manager.polling_failed_at
+
+    if not db_connected:
+        status = "unhealthy"
+    elif not polling_healthy and bot_manager.active_bots_count > 0:
+        status = "degraded"
+        if not error_msg:
+            error_msg = "Polling failed, recovery in progress"
+    else:
+        status = "healthy"
 
     return WorkerHealthResponse(
         status=status,
         active_bots=bot_manager.active_bots_count,
         polling_bots=bot_manager.polling_bots_count,
         polling=bot_manager.is_polling,
+        polling_healthy=polling_healthy,
+        polling_failed_at=polling_failed_at.isoformat() if polling_failed_at else None,
         db_connected=db_connected,
         error=error_msg,
     )

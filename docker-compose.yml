@@ -44,6 +44,7 @@ services:
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-launches_password}
       - POSTGRES_DB=${POSTGRES_DB:-launches_db}
       - BOT_TOKEN_ENCRYPTION_KEY=${BOT_TOKEN_ENCRYPTION_KEY:-}
+      - WORKER_AUTH_SECRET=${WORKER_AUTH_SECRET:-}
       - DATABASE_SYNC_INTERVAL=10
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8001/worker/health"]
@@ -89,6 +90,7 @@ services:
       - TELEGRAM_API_ID=${TELEGRAM_API_ID:-}
       - TELEGRAM_API_HASH=${TELEGRAM_API_HASH:-}
       - BOT_TOKEN_ENCRYPTION_KEY=${BOT_TOKEN_ENCRYPTION_KEY:-}
+      - WORKER_AUTH_SECRET=${WORKER_AUTH_SECRET:-}
       - RUNPOD_ENDPOINT_ID=${RUNPOD_ENDPOINT_ID:-}
       - RUNPOD_API_KEY=${RUNPOD_API_KEY:-}
     healthcheck:

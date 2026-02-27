@@ -5,6 +5,11 @@
   flex-direction: column;
 }
 
+.expert-workspace-wrapper.cp2-fullscreen {
+  height: 100vh;
+  overflow: hidden;
+}
+
 /* ── Back button ── */
 .workspace-back-btn {
   display: inline-flex;

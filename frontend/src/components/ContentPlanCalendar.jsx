@@ -21,7 +21,7 @@ function ContentPlanCalendar({ posts, onEdit, onDelete, onUpdatePost, onCreatePo
   }, [posts]);
 
   // Generate calendar days for the current month
-  const calendarDays = useMemo(() => {
+  const { calendarDays, totalRows } = useMemo(() => {
     const firstDay = new Date(currentYear, currentMonth, 1);
 
     // Get the day of week for the first day (0 = Sunday, 6 = Saturday)
@@ -33,7 +33,10 @@ function ContentPlanCalendar({ posts, onEdit, onDelete, onUpdatePost, onCreatePo
     const calendarStart = new Date(firstDay);
     calendarStart.setDate(firstDay.getDate() - firstDayOfWeek);
 
-    const totalDays = 42; // 6 weeks max
+    // Calculate how many rows are needed (5 or 6)
+    const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+    const rows = Math.ceil((firstDayOfWeek + daysInMonth) / 7);
+    const totalDays = rows * 7;
 
     const days = [];
     const currentDate = new Date(calendarStart);
@@ -51,7 +54,7 @@ function ContentPlanCalendar({ posts, onEdit, onDelete, onUpdatePost, onCreatePo
       currentDate.setDate(currentDate.getDate() + 1);
     }
 
-    return days;
+    return { calendarDays: days, totalRows: rows };
   }, [postsByDate, currentMonth, currentYear]);
 
   const goToToday = () => {
@@ -148,7 +151,7 @@ function ContentPlanCalendar({ posts, onEdit, onDelete, onUpdatePost, onCreatePo
         </button>
       </div>
 
-      <div className="calendar-grid">
+      <div className="calendar-grid" style={{ gridTemplateRows: `auto repeat(${totalRows}, 1fr)` }}>
         {/* Week day headers */}
         {weekDays.map(day => (
           <div key={day} className="calendar-weekday">

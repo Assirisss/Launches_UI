@@ -20,6 +20,7 @@ class Settings(BaseSettings):
 
     # Security
     bot_token_encryption_key: str = os.getenv("BOT_TOKEN_ENCRYPTION_KEY", "")
+    worker_auth_secret: str = os.getenv("WORKER_AUTH_SECRET", "")
 
     @property
     def database_url(self) -> str:

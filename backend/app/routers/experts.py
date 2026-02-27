@@ -22,6 +22,7 @@ try:
         update_expert_offer,
     )
     from backend.app.core.dependencies import get_current_user, make_quota_dependency
+    from backend.app.services.system_prompts_service import get_system_prompt
 except ImportError:
     # Fallback for direct file import
     backend_path = Path(__file__).parent.parent.parent
@@ -39,6 +40,7 @@ except ImportError:
         update_expert_offer,
     )
     from app.core.dependencies import get_current_user, make_quota_dependency
+    from app.services.system_prompts_service import get_system_prompt
 
 router = APIRouter(tags=["Experts"])
 
@@ -242,7 +244,7 @@ async def parse_expert_telegram(expert_id: str, current_user: dict = Depends(get
         # Check if user has authorized Telegram session
         try:
             from backend.app.services.telegram_parser import get_telegram_client
-            client = get_telegram_client(current_user["id"])
+            client = await get_telegram_client(current_user["id"])
 
             # Connect and check authorization
             if not client.is_connected():
@@ -899,7 +901,19 @@ async def generate_offer(expert_id: str, request_data: dict, current_user: dict 
 
 Длина оффера: 1500-2500 символов (включая пробелы)."""
         
-        system_prompt = custom_system_prompt if custom_system_prompt else default_system_prompt
+        # 3-level prompt resolution: custom → system_prompts DB → hardcoded default
+        if custom_system_prompt:
+            system_prompt = custom_system_prompt
+        else:
+            db_sys_prompt = None
+            try:
+                group_id = current_user.get("group_id")
+                db_prompts = await get_system_prompt('offer', group_id=group_id)
+                if db_prompts and db_prompts.get("systemPrompt"):
+                    db_sys_prompt = db_prompts["systemPrompt"]
+            except Exception:
+                pass
+            system_prompt = db_sys_prompt if db_sys_prompt else default_system_prompt
         
         # Build context about expert
         expert_info = f"Эксперт: {expert_name}"
@@ -938,7 +952,7 @@ async def generate_offer(expert_id: str, request_data: dict, current_user: dict 
         if posts_context:
             posts_context_section = f"\n\nПримеры постов эксперта (для понимания его стиля и подхода):\n{posts_context}"
         
-        # Используем кастомный пользовательский промпт, если есть, иначе стандартный
+        # 3-level user prompt resolution: custom → system_prompts DB → hardcoded default
         if custom_user_prompt:
             # Подставляем переменные в кастомный промпт
             user_prompt = custom_user_prompt.replace("{topic}", topic)
@@ -946,8 +960,24 @@ async def generate_offer(expert_id: str, request_data: dict, current_user: dict 
             user_prompt = user_prompt.replace("{analysis_section}", analysis_section)
             user_prompt = user_prompt.replace("{posts_context}", posts_context_section)
         else:
-            # Стандартный промпт
-            user_prompt = f"""Создай персонализированный оффер для эксперта о запуске совместного образовательного продукта.
+            # Try DB user prompt
+            db_user_prompt = None
+            try:
+                group_id = current_user.get("group_id")
+                db_prompts = await get_system_prompt('offer', group_id=group_id)
+                if db_prompts and db_prompts.get("userPrompt"):
+                    db_user_prompt = db_prompts["userPrompt"]
+            except Exception:
+                pass
+
+            if db_user_prompt:
+                user_prompt = db_user_prompt.replace("{topic}", topic)
+                user_prompt = user_prompt.replace("{expert_info}", expert_info)
+                user_prompt = user_prompt.replace("{analysis_section}", analysis_section)
+                user_prompt = user_prompt.replace("{posts_context}", posts_context_section)
+            else:
+                # Стандартный промпт
+                user_prompt = f"""Создай персонализированный оффер для эксперта о запуске совместного образовательного продукта.
 
 Тема предложения:
 {topic}

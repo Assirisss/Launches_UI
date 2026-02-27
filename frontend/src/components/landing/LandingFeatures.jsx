@@ -41,22 +41,14 @@ const block2 = [
   },
 ]
 
-const blockSearch = [
-  {
-    tag: 'Поиск',
-    title: 'Поиск эксперта',
-    text: 'Автоматический поиск экспертов по нише: BFS-обход Telegram-каналов, анализ аудитории и вовлечённости. Находите идеальных экспертов за минуты вместо дней ручного поиска.',
-    video: 'Демо поиска эксперта',
-    videoSrc: '/videos/expert-search.mp4',
-    poster: '/videos/posters/expert-search.jpg',
-  },
-  {
-    tag: 'Тренды',
-    title: 'Поиск трендов',
-    text: 'Мониторинг актуальных тем в Telegram-каналах вашей ниши. Отслеживайте, о чём говорят лидеры мнений, и используйте тренды для контента и запусков.',
-    video: 'Демо поиска трендов',
-  },
-]
+const blockSearch = {
+  tag: 'Поиск',
+  title: 'Поиск эксперта',
+  text: 'Автоматический поиск экспертов по нише: BFS-обход Telegram-каналов, анализ аудитории и вовлечённости. Находите идеальных экспертов за минуты вместо дней ручного поиска.',
+  video: 'Демо поиска эксперта',
+  videoSrc: '/videos/expert-search.mp4',
+  poster: '/videos/posters/expert-search.jpg',
+}
 
 const tools = [
   { icon: '🎙️', title: 'Транскрибация', text: 'Аудио и видео → текст в реальном времени. WebSocket-прогресс, автоматическая нарезка и склейка.' },
@@ -103,28 +95,6 @@ function FeatureCards({ items }) {
   )
 }
 
-function CenteredShowcase({ main, secondary }) {
-  return (
-    <div className="landing-showcase">
-      <div className="landing-showcase__main">
-        <span className="landing-feature-row__tag">{main.tag}</span>
-        <h3>{main.title}</h3>
-        <p>{main.text}</p>
-        <div className="landing-showcase__media">
-          <DemoVideo src={main.videoSrc} title={main.video} poster={main.poster} />
-        </div>
-      </div>
-      <div className="landing-showcase__banner">
-        <span className="landing-feature-row__tag">{secondary.tag}</span>
-        <div className="landing-showcase__banner-text">
-          <h4>{secondary.title}</h4>
-          <p>{secondary.text}</p>
-        </div>
-      </div>
-    </div>
-  )
-}
-
 function CardGrid({ items, columns = 2 }) {
   return (
     <div className={`landing-card-grid landing-card-grid--${columns}`}>
@@ -162,12 +132,12 @@ export default function LandingFeatures() {
         </div>
       </section>
 
-      {/* Block 3 — Search & Trends (Centered Showcase) */}
+      {/* Block 3 — Search */}
       <section className="landing-section" data-reveal>
         <div className="landing-container">
-          <h2 className="landing-section__heading">Поиск и аналитика</h2>
-          <p className="landing-section__sub">Находите экспертов и отслеживайте тренды на автопилоте</p>
-          <CenteredShowcase main={blockSearch[0]} secondary={blockSearch[1]} />
+          <h2 className="landing-section__heading">Поиск экспертов</h2>
+          <p className="landing-section__sub">Находите идеальных экспертов на автопилоте</p>
+          <AlternatingRow items={[blockSearch]} />
         </div>
       </section>
 

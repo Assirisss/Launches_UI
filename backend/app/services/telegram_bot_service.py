@@ -1,4 +1,5 @@
 """Telegram bot management service."""
+import asyncio
 import os
 import uuid
 import json
@@ -23,6 +24,19 @@ cipher = Fernet(ENCRYPTION_KEY.encode())
 # Telegram Worker URL
 WORKER_URL = os.getenv("TELEGRAM_WORKER_URL", "http://telegram-worker:8001")
 logger.info(f"Telegram Worker URL: {WORKER_URL}")
+
+# Worker API authentication secret
+WORKER_AUTH_SECRET = os.getenv("WORKER_AUTH_SECRET", "")
+
+def _worker_headers() -> dict:
+    """Get headers for Worker API requests."""
+    headers = {}
+    if WORKER_AUTH_SECRET:
+        headers["X-Worker-Secret"] = WORKER_AUTH_SECRET
+    return headers
+
+# Telegram API file size limit (50 MB)
+MAX_MEDIA_SIZE = 50 * 1024 * 1024
 
 
 async def init_telegram_bot_tables():
@@ -476,135 +490,144 @@ async def start_bot_container(admin_user_id: str) -> dict:
     if not questions_config:
         raise ValueError("Cannot start bot without questions. Add questions first.")
 
-    # Load completion media file (if exists)
+    # Pre-flight: check Worker availability
+    try:
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            health_resp = await client.get(f"{WORKER_URL}/worker/health")
+            health_resp.raise_for_status()
+    except Exception as e:
+        raise ValueError(
+            f"Telegram Worker недоступен. Убедитесь, что сервис запущен. ({e})"
+        )
+
+    # Load completion media file (if configured)
     completion_media_data = None
     if bot.get("completion_media_id") and bot.get("completion_media_type"):
-        try:
-            import base64
-            from backend.app.services.material_service import get_material, get_material_file_path
+        import base64
+        from backend.app.services.material_service import get_material, get_material_file_path
 
-            # Get material from DB
-            material = await get_material(bot["completion_media_id"], admin_user_id)
+        # Get material from DB
+        material = await get_material(bot["completion_media_id"], admin_user_id)
 
-            # Check if material exists
-            if not material:
-                logger.warning(
-                    f"Completion media {bot['completion_media_id']} not found in DB for bot {bot['id']}"
-                )
-            else:
-                # Read file from disk
-                file_path = get_material_file_path(
-                    bot["completion_media_id"],
-                    material["filename"],
-                    admin_user_id
-                )
+        if not material:
+            raise ValueError(
+                f"Медиафайл (id={bot['completion_media_id']}) не найден. "
+                "Загрузите файл заново или уберите медиа из настроек бота."
+            )
 
-                logger.info(f"Looking for completion media file at: {file_path}")
+        # Read file from disk
+        file_path = get_material_file_path(
+            bot["completion_media_id"],
+            material["filename"],
+            admin_user_id
+        )
 
-                if not file_path.exists():
-                    logger.error(f"Completion media file NOT FOUND at: {file_path}")
-                else:
-                    with open(file_path, "rb") as f:
-                        file_bytes = f.read()
+        logger.info(f"Looking for completion media file at: {file_path}")
 
-                    # Encode in base64 for JSON transfer
-                    completion_media_data = {
-                        "filename": material["filename"],
-                        "content_base64": base64.b64encode(file_bytes).decode(),
-                        "mime_type": material.get("mime_type", "application/octet-stream"),
-                        "media_type": bot["completion_media_type"]  # 'photo', 'video', 'document'
-                    }
+        if not file_path.exists():
+            raise ValueError(
+                f"Файл медиа '{material['filename']}' не найден на диске. "
+                "Загрузите файл заново."
+            )
 
-                    logger.info(
-                        f"Loaded completion media for bot {bot['id']}: {material['filename']} "
-                        f"({len(file_bytes)} bytes)"
-                    )
+        # Check file size (Telegram API limit: 50 MB)
+        file_size = file_path.stat().st_size
+        if file_size > MAX_MEDIA_SIZE:
+            raise ValueError(
+                f"Файл '{material['filename']}' слишком большой "
+                f"({file_size / 1024 / 1024:.1f} МБ). "
+                f"Максимальный размер для Telegram: 50 МБ."
+            )
 
-        except Exception as e:
-            logger.error(f"Failed to load completion media: {e}", exc_info=True)
-            completion_media_data = None
+        with open(file_path, "rb") as f:
+            file_bytes = f.read()
+
+        completion_media_data = {
+            "filename": material["filename"],
+            "content_base64": base64.b64encode(file_bytes).decode(),
+            "mime_type": material.get("mime_type", "application/octet-stream"),
+            "media_type": bot["completion_media_type"]
+        }
+
+        logger.info(
+            f"Loaded completion media for bot {bot['id']}: {material['filename']} "
+            f"({len(file_bytes)} bytes)"
+        )
 
     logger.info(f"Starting bot {bot['id']} via Worker API")
 
-    # Call Worker API to add/start bot
-    try:
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            response = await client.post(
-                f"{WORKER_URL}/worker/bots/{bot['id']}",
-                json={
-                    "bot_id": bot["id"],
-                    "token": bot["bot_token"],
-                    "questions": questions_config,
-                    "admin_user_id": admin_user_id,
-                    "welcome_message": bot.get("welcome_message", "Добро пожаловать! 👋"),
-                    "completion_message": bot.get("completion_message", "Спасибо за участие в опросе! ✅\n\nВаши ответы сохранены."),
-                    "completion_media": completion_media_data,
-                    "already_completed_message": bot.get("already_completed_message", "Вы уже прошли опрос. Спасибо за участие! ✅")
-                },
-            )
-            response.raise_for_status()
+    # Call Worker API with retry (3 attempts, exponential backoff)
+    request_payload = {
+        "bot_id": bot["id"],
+        "token": bot["bot_token"],
+        "questions": questions_config,
+        "admin_user_id": admin_user_id,
+        "welcome_message": bot.get("welcome_message", "Добро пожаловать! 👋"),
+        "completion_message": bot.get("completion_message", "Спасибо за участие в опросе! ✅\n\nВаши ответы сохранены."),
+        "completion_media": completion_media_data,
+        "already_completed_message": bot.get("already_completed_message", "Вы уже прошли опрос. Спасибо за участие! ✅")
+    }
 
-        # Update status in DB
-        now = datetime.utcnow()
-        pool = await get_pool()
-        async with pool.acquire() as conn:
-            await conn.execute(
-                """
-                UPDATE telegram_bots
-                SET status = $1, started_at = $2, updated_at = $3, error_message = NULL
-                WHERE id = $4
-                """,
-                "running", now, now, bot["id"]
-            )
+    max_attempts = 3
+    last_error = None
 
-        logger.info(f"Bot started successfully: {bot['id']}")
+    for attempt in range(1, max_attempts + 1):
+        try:
+            async with httpx.AsyncClient(timeout=15.0) as client:
+                response = await client.post(
+                    f"{WORKER_URL}/worker/bots/{bot['id']}",
+                    json=request_payload,
+                    headers=_worker_headers(),
+                )
+                response.raise_for_status()
 
-        return {
-            "status": "running",
-            "started_at": now.isoformat()
-        }
+            # Success — update status in DB
+            now = datetime.utcnow()
+            pool = await get_pool()
+            async with pool.acquire() as conn:
+                await conn.execute(
+                    """
+                    UPDATE telegram_bots
+                    SET status = $1, started_at = $2, updated_at = $3, error_message = NULL
+                    WHERE id = $4
+                    """,
+                    "running", now, now, bot["id"]
+                )
 
-    except httpx.HTTPStatusError as e:
-        error_msg = f"Worker API error: {e.response.status_code} - {e.response.text}"
-        logger.error(error_msg)
+            logger.info(f"Bot started successfully: {bot['id']}")
 
-        # Update error in DB
-        pool = await get_pool()
-        async with pool.acquire() as conn:
-            await conn.execute(
-                "UPDATE telegram_bots SET status = $1, error_message = $2, updated_at = $3 WHERE id = $4",
-                "error", error_msg, datetime.utcnow(), bot["id"]
-            )
+            return {
+                "status": "running",
+                "started_at": now.isoformat()
+            }
 
-        raise ValueError(error_msg)
+        except httpx.HTTPStatusError as e:
+            last_error = f"Worker API error: {e.response.status_code} - {e.response.text}"
+            logger.error(f"Attempt {attempt}/{max_attempts}: {last_error}")
+            # HTTP errors (4xx/5xx) - no point retrying 4xx
+            if e.response.status_code < 500:
+                break
 
-    except httpx.RequestError as e:
-        error_msg = f"Failed to connect to Worker: {str(e)}"
-        logger.error(error_msg)
+        except (httpx.RequestError, Exception) as e:
+            last_error = f"Failed to connect to Worker: {str(e)}"
+            logger.error(f"Attempt {attempt}/{max_attempts}: {last_error}", exc_info=True)
 
-        # Update error in DB
-        pool = await get_pool()
-        async with pool.acquire() as conn:
-            await conn.execute(
-                "UPDATE telegram_bots SET status = $1, error_message = $2, updated_at = $3 WHERE id = $4",
-                "error", error_msg, datetime.utcnow(), bot["id"]
-            )
+        # Wait before retry (exponential backoff: 2s, 4s, 8s)
+        if attempt < max_attempts:
+            delay = 2 ** attempt
+            logger.info(f"Retrying in {delay}s...")
+            await asyncio.sleep(delay)
 
-        raise ValueError(error_msg)
+    # All attempts failed — update error in DB
+    error_msg = last_error or "Unknown error starting bot"
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        await conn.execute(
+            "UPDATE telegram_bots SET status = $1, error_message = $2, updated_at = $3 WHERE id = $4",
+            "error", error_msg, datetime.utcnow(), bot["id"]
+        )
 
-    except Exception as e:
-        error_msg = f"Failed to start bot: {str(e)}"
-        logger.error(error_msg, exc_info=True)
-
-        # Update error in DB
-        pool = await get_pool()
-        async with pool.acquire() as conn:
-            await conn.execute(
-                "UPDATE telegram_bots SET status = $1, error_message = $2, updated_at = $3 WHERE id = $4",
-                "error", error_msg, datetime.utcnow(), bot["id"]
-            )
-
-        raise
+    raise ValueError(error_msg)
 
 
 async def stop_bot_container(admin_user_id: str) -> dict:
@@ -633,7 +656,8 @@ async def stop_bot_container(admin_user_id: str) -> dict:
     try:
         async with httpx.AsyncClient(timeout=10.0) as client:
             response = await client.delete(
-                f"{WORKER_URL}/worker/bots/{bot['id']}"
+                f"{WORKER_URL}/worker/bots/{bot['id']}",
+                headers=_worker_headers(),
             )
             response.raise_for_status()
 
@@ -669,6 +693,7 @@ async def stop_bot_container(admin_user_id: str) -> dict:
 async def get_bot_status(admin_user_id: str) -> dict:
     """
     Get current bot status for specific admin user.
+    Auto-corrects status when DB and Worker disagree.
 
     Args:
         admin_user_id: Admin user ID
@@ -682,20 +707,62 @@ async def get_bot_status(admin_user_id: str) -> dict:
 
     # Check if bot is active in Worker
     worker_active = False
+    worker_reachable = False
     try:
         async with httpx.AsyncClient(timeout=5.0) as client:
-            response = await client.get(f"{WORKER_URL}/worker/bots")
+            response = await client.get(
+                f"{WORKER_URL}/worker/bots",
+                headers=_worker_headers(),
+            )
             if response.status_code == 200:
+                worker_reachable = True
                 worker_data = response.json()
                 worker_bots = worker_data.get("bots", [])
                 worker_active = any(b["bot_id"] == bot["id"] for b in worker_bots)
     except Exception as e:
         logger.warning(f"Failed to check Worker status: {e}")
 
+    # Reconcile status when DB and Worker disagree
+    db_status = bot["status"]
+    reconciled = False
+
+    if worker_reachable:
+        if worker_active and db_status in ("stopped", "error"):
+            # Worker is running but DB says stopped/error → fix DB
+            logger.warning(
+                f"Status reconciliation: bot {bot['id']} active in Worker "
+                f"but DB status is '{db_status}'. Updating to 'running'."
+            )
+            pool = await get_pool()
+            async with pool.acquire() as conn:
+                await conn.execute(
+                    "UPDATE telegram_bots SET status = 'running', error_message = NULL, updated_at = $1 WHERE id = $2",
+                    datetime.utcnow(), bot["id"]
+                )
+            db_status = "running"
+            reconciled = True
+
+        elif not worker_active and db_status == "running":
+            # Worker doesn't have this bot but DB says running → mark error
+            logger.warning(
+                f"Status reconciliation: bot {bot['id']} not found in Worker "
+                f"but DB status is 'running'. Updating to 'error'."
+            )
+            pool = await get_pool()
+            async with pool.acquire() as conn:
+                await conn.execute(
+                    "UPDATE telegram_bots SET status = 'error', error_message = $1, updated_at = $2 WHERE id = $3",
+                    "Бот не найден в Worker. Попробуйте перезапустить.",
+                    datetime.utcnow(), bot["id"]
+                )
+            db_status = "error"
+            bot["error_message"] = "Бот не найден в Worker. Попробуйте перезапустить."
+            reconciled = True
+
     result = {
         "id": bot["id"],
         "name": bot["name"],
-        "status": bot["status"],
+        "status": db_status,
         "worker_active": worker_active,
         "created_at": bot["created_at"].isoformat() if bot["created_at"] else None,
         "started_at": bot["started_at"].isoformat() if bot["started_at"] else None,

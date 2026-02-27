@@ -246,6 +246,15 @@ class DatabaseSyncService:
                 logger.warning(f"Completion media file not found: {file_path}")
                 return None
 
+            # Check file size (Telegram API limit: 50 MB)
+            file_size = file_path.stat().st_size
+            if file_size > 50 * 1024 * 1024:
+                logger.warning(
+                    f"Completion media file too large ({file_size / 1024 / 1024:.1f} MB): {file_path}. "
+                    "Telegram API limit is 50 MB. Skipping."
+                )
+                return None
+
             # Read and encode file
             with open(file_path, "rb") as f:
                 file_bytes = f.read()

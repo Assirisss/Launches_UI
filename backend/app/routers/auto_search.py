@@ -94,6 +94,7 @@ class ScanRequest(BaseModel):
     """Request model for scanning channels."""
     limit: int = 20
     min_subscribers: Optional[int] = None
+    max_subscribers: Optional[int] = None
 
 
 class ScanResponse(BaseModel):
@@ -501,8 +502,8 @@ async def scan_channels(
     
     # Get Telegram client
     try:
-        client = get_telegram_client(user_id)
-        
+        client = await get_telegram_client(user_id)
+
         # Connect if not connected
         if not client.is_connected():
             await client.connect()
@@ -553,6 +554,13 @@ async def scan_channels(
                 subscribers = info.get("subscribers")
                 if subscribers is None or subscribers < request.min_subscribers:
                     logger.info(f"Skipping {channel_username}: {subscribers} subscribers < {request.min_subscribers} min")
+                    continue
+
+            # Filter by max_subscribers if specified
+            if request.max_subscribers is not None and request.max_subscribers > 0:
+                subscribers = info.get("subscribers")
+                if subscribers is not None and subscribers > request.max_subscribers:
+                    logger.info(f"Skipping {channel_username}: {subscribers} subscribers > {request.max_subscribers} max")
                     continue
 
             # Get channel entity for engagement calculation
@@ -731,7 +739,7 @@ async def start_scan(
 
     # Check Telegram authorization
     try:
-        client = get_telegram_client(user_id)
+        client = await get_telegram_client(user_id)
 
         if not client.is_connected():
             await client.connect()
@@ -775,6 +783,7 @@ async def start_scan(
             channels_to_scan=channels_to_scan,
             limit=effective_limit,
             min_subscribers=request.min_subscribers,
+            max_subscribers=request.max_subscribers,
             folder_id=scan_folder_id
         )
     )
@@ -792,6 +801,7 @@ async def process_scan_task(
     channels_to_scan: List[dict],
     limit: int,
     min_subscribers: Optional[int],
+    max_subscribers: Optional[int] = None,
     folder_id: Optional[str] = None
 ):
     """
@@ -810,7 +820,7 @@ async def process_scan_task(
     await asyncio.sleep(0.5)  # Allow time for WebSocket connection
 
     try:
-        client = get_telegram_client(user_id)
+        client = await get_telegram_client(user_id)
         if not client.is_connected():
             await client.connect()
 
@@ -925,6 +935,13 @@ async def process_scan_task(
                     # Count as processed even if filtered out
                     processed_similar_count += 1
                     continue
+
+                # Filter by max_subscribers
+                if max_subscribers and max_subscribers > 0:
+                    subs = info.get("subscribers")
+                    if subs is not None and subs > max_subscribers:
+                        processed_similar_count += 1
+                        continue
 
                 # Calculate engagement
                 try:

@@ -103,7 +103,6 @@ backend/app/
 │   ├── telegram_bot.py          # Survey bot management
 │   ├── todos.py                 # Workspace todos
 │   ├── transcription.py         # WebSocket audio/video transcription
-│   ├── trends.py                # Trend topics & channels
 │   ├── usage.py                 # API usage tracking & quotas
 │   └── video_unpack.py          # Video unpacking
 ├── services/                    # Business logic layer (30+ services)
@@ -186,12 +185,9 @@ Tables (all have `user_id` for multi-tenancy):
 - `bot_question_options` - Answer options for questions
 - `bot_responses` - User responses to surveys
 
-**Auto-Search & Trends:**
+**Auto-Search:**
 - `auto_search_channels` - Monitored Telegram channels
 - `auto_search_folders` - Auto-search folder organization
-- `trend_topics` - Trend topic tracking
-- `trend_channels` - Channels for trend monitoring
-- `trend_posts` - Collected trend posts
 
 **Usage & Funnel:**
 - `api_usage` - API call tracking

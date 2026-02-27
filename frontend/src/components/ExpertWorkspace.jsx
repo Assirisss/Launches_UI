@@ -96,8 +96,8 @@ export default function ExpertWorkspace() {
 
   if (activeView === 'contentPlan') {
     return (
-      <div className="expert-workspace-wrapper">
-        <div style={{ padding: '20px 20px 0' }}>
+      <div className="expert-workspace-wrapper cp2-fullscreen">
+        <div style={{ padding: '10px 24px 0' }}>
           <button
             className="workspace-back-btn"
             onClick={() => setActiveView(null)}

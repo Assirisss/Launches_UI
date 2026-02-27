@@ -74,6 +74,64 @@ async def get_all_brand_voices(user_id: str) -> List[Dict[str, Any]]:
         return results
 
 
+async def get_brand_voice_by_id(brand_voice_id: str, user_id: str) -> Optional[Dict[str, Any]]:
+    """Get a single Brand Voice profile by ID (with multi-tenancy filter)."""
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        row = await conn.fetchrow(
+            '''SELECT id, user_id, name, source_posts, brand_dna,
+                      created_at, updated_at
+               FROM brand_voice
+               WHERE id = $1 AND user_id = $2''',
+            brand_voice_id, user_id
+        )
+        if not row:
+            return None
+        result = dict(row)
+        if isinstance(result.get('brand_dna'), str):
+            result['brand_dna'] = json.loads(result['brand_dna'])
+        if result.get('created_at'):
+            result['created_at'] = result['created_at'].isoformat()
+        if result.get('updated_at'):
+            result['updated_at'] = result['updated_at'].isoformat()
+        return result
+
+
+def format_brand_dna_for_prompt(brand_dna: Dict[str, Any]) -> str:
+    """Format brand_dna dict into a text block for the system prompt."""
+    lines = ["\n\n=== СТИЛЬ НАПИСАНИЯ (Brand Voice) ==="]
+
+    field_labels = {
+        "tone": "Тон",
+        "formality": "Формальность",
+        "emotionality": "Эмоциональность",
+        "sentence_style": "Стиль предложений",
+        "cta_style": "Стиль призывов к действию",
+        "audience": "Целевая аудитория",
+        "summary": "Общее описание стиля",
+    }
+
+    list_field_labels = {
+        "vocabulary": "Характерные слова и выражения",
+        "hooks": "Приёмы захвата внимания",
+        "topics": "Ключевые темы",
+        "unique_traits": "Уникальные стилистические черты",
+    }
+
+    for key, label in field_labels.items():
+        value = brand_dna.get(key)
+        if value:
+            lines.append(f"- {label}: {value}")
+
+    for key, label in list_field_labels.items():
+        value = brand_dna.get(key)
+        if value and isinstance(value, list):
+            lines.append(f"- {label}: {', '.join(str(v) for v in value)}")
+
+    lines.append("\nВАЖНО: Пиши пост СТРОГО в описанном выше стиле.")
+    return "\n".join(lines)
+
+
 async def save_brand_voice(
     user_id: str,
     name: str,

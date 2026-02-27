@@ -110,23 +110,24 @@ function PostWriter() {
         use_knowledge_graph: useKnowledgeGraph
       };
       
-      // Добавляем кастомные промпты из настроек, если они есть
-      if (settings) {
+      // Добавляем Brand Voice, если включён
+      if (settings?.useBrandVoice && settings?.selectedBrandVoiceId) {
+        requestData.brand_voice_id = settings.selectedBrandVoiceId;
+        addLog('Brand Voice: стиль будет применён к генерации', 'info');
+      }
+
+      // Добавляем кастомные промпты ТОЛЬКО если включён режим "Собственные промпты"
+      if (settings?.useCustomPrompts) {
         if (settings.systemPrompt) {
           requestData.system_prompt = settings.systemPrompt;
-          addLog('Используется кастомный системный промпт из настроек', 'info');
-          addLog(`Длина системного промпта: ${settings.systemPrompt.length} символов`, 'info');
-          addLog(`Первые 100 символов: ${settings.systemPrompt.substring(0, 100)}...`, 'info');
-        } else {
-          addLog('ВНИМАНИЕ: settings.systemPrompt отсутствует!', 'error');
+          addLog('Используется собственный системный промпт', 'info');
         }
         if (settings.promptTemplate) {
           requestData.prompt_template = settings.promptTemplate;
-          addLog('Используется кастомный шаблон промпта из настроек', 'info');
+          addLog('Используется собственный шаблон промпта', 'info');
         }
-      } else {
-        addLog('Настройки не загружены, используются значения по умолчанию', 'info');
       }
+      // Если useCustomPrompts === false, ничего не отправляем → бэкенд возьмёт из system_prompts/defaults
       
       // Логируем финальный requestData для отладки
       console.log('Request data перед отправкой:', {
@@ -225,20 +226,25 @@ function PostWriter() {
         api_model: 'deepseek/deepseek-chat-v3.1'
       };
       
-      // Добавляем кастомный системный промпт для перегенерации из настроек, если есть
-      if (settings && settings.regeneratePrompt) {
-        requestData.regenerate_prompt = settings.regeneratePrompt;
-        addLog('Используется кастомный промпт для перегенерации из настроек', 'info');
-      } else if (settings && settings.systemPrompt) {
-        // Fallback на обычный системный промпт, если промпт перегенерации не задан
-        requestData.system_prompt = settings.systemPrompt;
-        addLog('Используется системный промпт из настроек', 'info');
+      // Добавляем Brand Voice, если включён
+      if (settings?.useBrandVoice && settings?.selectedBrandVoiceId) {
+        requestData.brand_voice_id = settings.selectedBrandVoiceId;
+        addLog('Brand Voice: стиль будет применён к перегенерации', 'info');
       }
-      
-      // Добавляем кастомный шаблон для перегенерации из настроек, если есть
-      if (settings && settings.regenerateTemplate) {
-        requestData.regenerate_template = settings.regenerateTemplate;
-        addLog('Используется кастомный шаблон для перегенерации из настроек', 'info');
+
+      // Добавляем промпты для перегенерации ТОЛЬКО если включён режим "Собственные промпты"
+      if (settings?.useCustomPrompts) {
+        if (settings.regeneratePrompt) {
+          requestData.regenerate_prompt = settings.regeneratePrompt;
+          addLog('Используется собственный промпт для перегенерации', 'info');
+        } else if (settings.systemPrompt) {
+          requestData.system_prompt = settings.systemPrompt;
+          addLog('Используется собственный системный промпт (fallback)', 'info');
+        }
+        if (settings.regenerateTemplate) {
+          requestData.regenerate_template = settings.regenerateTemplate;
+          addLog('Используется собственный шаблон для перегенерации', 'info');
+        }
       }
       
       const response = await axiosInstance.post(

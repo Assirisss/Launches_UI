@@ -58,18 +58,18 @@ class PromptData(BaseModel):
 
 @router.get("/prompts")
 async def get_all_prompts(
-    current_user: dict = Depends(get_current_user),
+    super_admin_user: dict = Depends(require_super_admin),
     group_id: str = None
 ):
     """
     Get all system prompt configurations.
 
-    Available to all authenticated users (read-only for non-admins).
+    Super admin only.
     Returns group-specific prompts merged with global fallbacks.
     """
     try:
         # Super admin can override group_id via query param
-        effective_group_id = group_id if current_user.get("role") == "super_admin" and group_id else current_user.get("group_id")
+        effective_group_id = group_id if super_admin_user.get("role") == "super_admin" and group_id else super_admin_user.get("group_id")
         prompts = await get_all_system_prompts(group_id=effective_group_id)
         return {"prompts": prompts}
     except Exception as e:
@@ -83,15 +83,16 @@ async def get_all_prompts(
 @router.get("/prompts/{block_name}")
 async def get_prompt(
     block_name: str,
-    current_user: dict = Depends(get_current_user),
+    super_admin_user: dict = Depends(require_super_admin),
     group_id: str = None
 ):
     """
     Get system prompt configuration for a specific block.
+    Super admin only.
     Returns group-specific prompt with fallback to global.
     """
     try:
-        effective_group_id = group_id if current_user.get("role") == "super_admin" and group_id else current_user.get("group_id")
+        effective_group_id = group_id if super_admin_user.get("role") == "super_admin" and group_id else super_admin_user.get("group_id")
         prompt = await get_system_prompt(block_name, group_id=effective_group_id)
 
         if prompt is None:
@@ -118,12 +119,12 @@ async def get_prompt(
 async def save_prompt(
     block_name: str,
     prompt_data: PromptData,
-    admin_user: dict = Depends(require_admin)
+    super_admin_user: dict = Depends(require_super_admin)
 ):
     """
     Save or update system prompt configuration for a block.
 
-    Admin only.
+    Super admin only.
 
     Args:
         block_name: Block name ('offer', 'post_writer', 'objection_handler')
@@ -141,7 +142,7 @@ async def save_prompt(
                 detail=f"Invalid block_name. Must be one of: {', '.join(valid_blocks)}"
             )
 
-        admin_group_id = admin_user.get("group_id")
+        admin_group_id = super_admin_user.get("group_id")
         success = await save_system_prompt(block_name, prompt_data.data, group_id=admin_group_id)
 
         if not success:
@@ -167,12 +168,12 @@ async def save_prompt(
 @router.delete("/prompts/{block_name}")
 async def delete_prompt(
     block_name: str,
-    admin_user: dict = Depends(require_admin)
+    super_admin_user: dict = Depends(require_super_admin)
 ):
     """
     Delete system prompt configuration for a block.
 
-    Admin only.
+    Super admin only.
 
     Args:
         block_name: Block name to delete
@@ -181,7 +182,7 @@ async def delete_prompt(
         Success message
     """
     try:
-        admin_group_id = admin_user.get("group_id")
+        admin_group_id = super_admin_user.get("group_id")
         success = await delete_system_prompt(block_name, group_id=admin_group_id)
 
         if not success:

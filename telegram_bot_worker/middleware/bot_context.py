@@ -1,8 +1,9 @@
 """Bot context middleware for multi-tenancy isolation."""
 import logging
+import traceback
 from typing import Callable, Dict, Any, Awaitable
 from aiogram import BaseMiddleware
-from aiogram.types import TelegramObject, Update
+from aiogram.types import TelegramObject, Update, CallbackQuery, Message
 
 from bot_manager import BotManager
 
@@ -74,5 +75,23 @@ class BotContextMiddleware(BaseMiddleware):
             f"{len(bot_config['questions'])} questions"
         )
 
-        # Call handler with updated data
-        return await handler(event, data)
+        # Call handler with updated data, catch unhandled exceptions
+        try:
+            return await handler(event, data)
+        except Exception as e:
+            logger.error(
+                f"Unhandled error in handler for bot {bot_id}: {e}\n"
+                f"{traceback.format_exc()}"
+            )
+            # Notify the user so the bot doesn't appear frozen
+            try:
+                if isinstance(event, CallbackQuery):
+                    await event.answer(
+                        "Произошла ошибка. Попробуйте ещё раз.",
+                        show_alert=True,
+                    )
+                elif isinstance(event, Message):
+                    await event.answer("Произошла ошибка. Попробуйте позже.")
+            except Exception as notify_err:
+                logger.error(f"Failed to send error notification: {notify_err}")
+            return None

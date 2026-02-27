@@ -13,7 +13,6 @@ import Settings from './components/Settings'
 import AdminPanel from './components/AdminPanel'
 import TelegramBot from './components/TelegramBot'
 import AutoSearch from './components/AutoSearch'
-import TrendSearch from './components/TrendSearch'
 import ExpertWorkspace from './components/ExpertWorkspace'
 import KnowledgeBase from './components/KnowledgeBase'
 import AudienceAnalysis from './components/AudienceAnalysis'
@@ -85,22 +84,13 @@ function Sidebar() {
           <span className="nav-text">Настройки</span>
         </Link>
         {(user?.role === 'admin' || user?.role === 'super_admin') && (
-          <>
-            <Link
-              to="/trends"
-              className={`nav-item ${location.pathname === '/trends' ? 'active' : ''}`}
-            >
-              <span className="nav-icon">📊</span>
-              <span className="nav-text">Поиск трендов</span>
-            </Link>
-            <Link
-              to="/admin"
-              className={`nav-item ${location.pathname === '/admin' ? 'active' : ''}`}
-            >
-              <span className="nav-icon">👑</span>
-              <span className="nav-text">Admin Panel</span>
-            </Link>
-          </>
+          <Link
+            to="/admin"
+            className={`nav-item ${location.pathname === '/admin' ? 'active' : ''}`}
+          >
+            <span className="nav-icon">👑</span>
+            <span className="nav-text">Admin Panel</span>
+          </Link>
         )}
       </nav>
 
@@ -175,7 +165,6 @@ function App() {
                     <Route path="/telegram-bot" element={<TelegramBot />} />
                     <Route path="/audience" element={<AudienceAnalysis />} />
                     <Route path="/auto-search" element={<AutoSearch />} />
-                    <Route path="/trends" element={<TrendSearch />} />
                     {/* Старые маршруты для обратной совместимости */}
                     <Route path="/lightrag" element={<LightRAGWebUI />} />
                     <Route path="/graph" element={<KnowledgeGraph />} />

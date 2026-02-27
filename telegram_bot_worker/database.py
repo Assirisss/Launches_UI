@@ -39,7 +39,7 @@ class Database:
         Returns:
             List of bot configurations
         """
-        async with self.pool.acquire() as conn:
+        async with self.pool.acquire(timeout=10) as conn:
             rows = await conn.fetch(
                 """
                 SELECT id, bot_token_encrypted, name, admin_user_id, updated_at,
@@ -143,7 +143,7 @@ class Database:
         Returns:
             Session data
         """
-        async with self.pool.acquire() as conn:
+        async with self.pool.acquire(timeout=10) as conn:
             row = await conn.fetchrow(
                 """
                 SELECT id, responses, completed_at, started_at
@@ -208,7 +208,7 @@ class Database:
             question_key: Question key (e.g., "question_0")
             answer_text: Answer text
         """
-        async with self.pool.acquire() as conn:
+        async with self.pool.acquire(timeout=10) as conn:
             # Get current responses
             row = await conn.fetchrow(
                 """
@@ -245,7 +245,7 @@ class Database:
             bot_id: Bot ID
             telegram_user_id: Telegram user ID
         """
-        async with self.pool.acquire() as conn:
+        async with self.pool.acquire(timeout=10) as conn:
             await conn.execute(
                 """
                 UPDATE bot_responses
@@ -271,4 +271,5 @@ async def create_db_pool() -> asyncpg.Pool:
         database=settings.postgres_db,
         min_size=2,
         max_size=10,
+        command_timeout=30,
     )
