@@ -298,6 +298,7 @@ const createSigmaGraph = (rawData, typeColorMap = new Map()) => {
 
 // ========== Brand DNA labels ==========
 const BRAND_DNA_LABELS = {
+  summary: 'Резюме',
   tone: 'Тон',
   formality: 'Формальность',
   emotionality: 'Эмоциональность',
@@ -308,8 +309,11 @@ const BRAND_DNA_LABELS = {
   topics: 'Ключевые темы',
   audience: 'Целевая аудитория',
   unique_traits: 'Уникальные черты',
-  summary: 'Резюме',
+  example_fragments: 'Примеры стиля',
 };
+
+const STRING_FIELDS = new Set(['tone', 'formality', 'emotionality', 'sentence_style', 'cta_style', 'audience', 'summary']);
+const LIST_FIELDS = new Set(['vocabulary', 'hooks', 'topics', 'unique_traits', 'example_fragments']);
 
 // ========== Style of Voice Panel (Accordion) ==========
 function StyleOfVoicePanel() {
@@ -321,6 +325,12 @@ function StyleOfVoicePanel() {
   const [error, setError] = useState(null);
   const [expandedId, setExpandedId] = useState(null);
   const [showForm, setShowForm] = useState(false);
+
+  // Edit mode state
+  const [editingId, setEditingId] = useState(null);
+  const [editName, setEditName] = useState('');
+  const [editDna, setEditDna] = useState({});
+  const [saving, setSaving] = useState(false);
 
   // Load all brand voices on mount
   useEffect(() => {
@@ -362,13 +372,86 @@ function StyleOfVoicePanel() {
       await brandVoiceAPI.delete(id);
       setBrandVoices(prev => prev.filter(bv => bv.id !== id));
       if (expandedId === id) setExpandedId(null);
+      if (editingId === id) setEditingId(null);
     } catch (err) {
       console.error('Failed to delete brand voice:', err);
     }
   };
 
+  // --- Edit mode handlers ---
+  const startEdit = (bv) => {
+    setEditingId(bv.id);
+    setEditName(bv.name || '');
+    setEditDna(JSON.parse(JSON.stringify(bv.brand_dna || {})));
+  };
+
+  const cancelEdit = () => {
+    setEditingId(null);
+    setEditName('');
+    setEditDna({});
+  };
+
+  const handleEditStringField = (key, value) => {
+    setEditDna(prev => ({ ...prev, [key]: value }));
+  };
+
+  const handleEditListItem = (key, index, value) => {
+    setEditDna(prev => {
+      const arr = [...(prev[key] || [])];
+      arr[index] = value;
+      return { ...prev, [key]: arr };
+    });
+  };
+
+  const handleRemoveListItem = (key, index) => {
+    setEditDna(prev => {
+      const arr = [...(prev[key] || [])];
+      arr.splice(index, 1);
+      return { ...prev, [key]: arr };
+    });
+  };
+
+  const handleAddListItem = (key) => {
+    setEditDna(prev => {
+      const arr = [...(prev[key] || []), ''];
+      return { ...prev, [key]: arr };
+    });
+  };
+
+  const handleSave = async (id) => {
+    setSaving(true);
+    try {
+      // Clean empty strings from lists
+      const cleanedDna = { ...editDna };
+      for (const key of LIST_FIELDS) {
+        if (Array.isArray(cleanedDna[key])) {
+          cleanedDna[key] = cleanedDna[key].filter(v => v && v.trim());
+        }
+      }
+      const updated = await brandVoiceAPI.update(id, {
+        name: editName.trim() || undefined,
+        brand_dna: cleanedDna,
+      });
+      setBrandVoices(prev => prev.map(bv => bv.id === id ? updated : bv));
+      setEditingId(null);
+    } catch (err) {
+      console.error('Failed to update brand voice:', err);
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const renderValue = (key, value) => {
     if (Array.isArray(value)) {
+      if (key === 'example_fragments') {
+        return (
+          <div className="brand-dna-fragments">
+            {value.map((item, i) => (
+              <div key={i} className="brand-dna-fragment">{item}</div>
+            ))}
+          </div>
+        );
+      }
       return (
         <div className="brand-dna-tags">
           {value.map((item, i) => (
@@ -378,6 +461,50 @@ function StyleOfVoicePanel() {
       );
     }
     return <span className="brand-dna-value">{String(value)}</span>;
+  };
+
+  const renderEditField = (key) => {
+    if (STRING_FIELDS.has(key)) {
+      return (
+        <textarea
+          className="bv-edit-textarea"
+          value={editDna[key] || ''}
+          onChange={(e) => handleEditStringField(key, e.target.value)}
+          rows={key === 'summary' ? 3 : 2}
+        />
+      );
+    }
+    if (LIST_FIELDS.has(key)) {
+      const items = editDna[key] || [];
+      return (
+        <div className="bv-edit-list">
+          {items.map((item, i) => (
+            <div key={i} className="bv-edit-list-item">
+              <input
+                className="bv-edit-list-input"
+                type="text"
+                value={item}
+                onChange={(e) => handleEditListItem(key, i, e.target.value)}
+              />
+              <button
+                className="bv-edit-list-remove"
+                onClick={() => handleRemoveListItem(key, i)}
+                title="Удалить"
+              >
+                ×
+              </button>
+            </div>
+          ))}
+          <button
+            className="bv-edit-list-add"
+            onClick={() => handleAddListItem(key)}
+          >
+            + Добавить
+          </button>
+        </div>
+      );
+    }
+    return null;
   };
 
   return (
@@ -435,6 +562,7 @@ function StyleOfVoicePanel() {
         <div className="bv-accordion">
           {brandVoices.map((bv) => {
             const isExpanded = expandedId === bv.id;
+            const isEditing = editingId === bv.id;
             const dna = bv.brand_dna || {};
             const tone = dna.tone || '';
             const audience = dna.audience || '';
@@ -443,15 +571,34 @@ function StyleOfVoicePanel() {
               <div key={bv.id} className={`bv-item ${isExpanded ? 'bv-item-expanded' : ''}`}>
                 <div
                   className="bv-item-header"
-                  onClick={() => setExpandedId(isExpanded ? null : bv.id)}
+                  onClick={() => { if (!isEditing) setExpandedId(isExpanded ? null : bv.id); }}
                 >
                   <div className="bv-item-info">
-                    <span className="bv-item-name">{bv.name || 'Мой стиль'}</span>
-                    {!isExpanded && metaParts.length > 0 && (
+                    {isEditing ? (
+                      <input
+                        className="bv-edit-name-input"
+                        type="text"
+                        value={editName}
+                        onChange={(e) => setEditName(e.target.value)}
+                        onClick={(e) => e.stopPropagation()}
+                      />
+                    ) : (
+                      <span className="bv-item-name">{bv.name || 'Мой стиль'}</span>
+                    )}
+                    {!isExpanded && !isEditing && metaParts.length > 0 && (
                       <span className="bv-item-meta">{metaParts.join(' · ')}</span>
                     )}
                   </div>
                   <div className="bv-item-actions">
+                    {isExpanded && !isEditing && (
+                      <button
+                        className="bv-edit-btn"
+                        onClick={(e) => { e.stopPropagation(); startEdit(bv); }}
+                        title="Редактировать"
+                      >
+                        ✎
+                      </button>
+                    )}
                     <button
                       className="bv-delete-btn"
                       onClick={(e) => { e.stopPropagation(); handleDelete(bv.id); }}
@@ -462,11 +609,12 @@ function StyleOfVoicePanel() {
                     <span className={`bv-chevron ${isExpanded ? 'bv-chevron-open' : ''}`}>▾</span>
                   </div>
                 </div>
-                {isExpanded && dna && (
+                {isExpanded && !isEditing && dna && (
                   <div className="bv-item-body">
                     {Object.entries(BRAND_DNA_LABELS).map(([key, label]) => {
                       const value = dna[key];
                       if (value === undefined || value === null) return null;
+                      if (Array.isArray(value) && value.length === 0) return null;
                       return (
                         <div key={key} className="brand-dna-field">
                           <span className="brand-dna-label">{label}</span>
@@ -474,6 +622,32 @@ function StyleOfVoicePanel() {
                         </div>
                       );
                     })}
+                  </div>
+                )}
+                {isExpanded && isEditing && (
+                  <div className="bv-item-body bv-edit-body">
+                    {Object.entries(BRAND_DNA_LABELS).map(([key, label]) => (
+                      <div key={key} className="brand-dna-field">
+                        <span className="brand-dna-label">{label}</span>
+                        {renderEditField(key)}
+                      </div>
+                    ))}
+                    <div className="bv-edit-actions">
+                      <button
+                        className="bv-save-btn"
+                        onClick={() => handleSave(bv.id)}
+                        disabled={saving}
+                      >
+                        {saving ? 'Сохранение...' : 'Сохранить'}
+                      </button>
+                      <button
+                        className="bv-cancel-btn"
+                        onClick={cancelEdit}
+                        disabled={saving}
+                      >
+                        Отмена
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>

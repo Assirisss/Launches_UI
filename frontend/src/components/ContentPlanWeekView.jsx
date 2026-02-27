@@ -25,7 +25,7 @@ function ContentPlanWeekView({ posts, onEdit, onUpdatePost, onCreatePost }) {
     for (let i = 0; i < 7; i++) {
       const d = new Date(monday);
       d.setDate(monday.getDate() + i);
-      const dateKey = d.toISOString().split('T')[0];
+      const dateKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
       days.push({ date: d, dateKey, dayName: weekDayNames[i], day: d.getDate() });
     }
     return days;
@@ -42,7 +42,7 @@ function ContentPlanWeekView({ posts, onEdit, onUpdatePost, onCreatePost }) {
     return grouped;
   }, [posts]);
 
-  const todayKey = new Date().toISOString().split('T')[0];
+  const todayKey = (() => { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`; })();
 
   // Week title
   const weekTitle = useMemo(() => {

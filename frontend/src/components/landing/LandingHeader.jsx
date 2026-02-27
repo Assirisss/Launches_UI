@@ -25,7 +25,8 @@ export default function LandingHeader() {
         </div>
 
         <nav className={`landing-header__nav${mobileOpen ? ' open' : ''}`}>
-          <button className="landing-header__nav-link" onClick={() => scrollTo('features')}>Возможности</button>
+          <button className="landing-header__nav-link" onClick={() => scrollTo('experts')}>Поиск эксперта</button>
+          <button className="landing-header__nav-link" onClick={() => scrollTo('workspace')}>Рабочий стол</button>
           <button className="landing-header__nav-link" onClick={() => scrollTo('tools')}>Инструменты</button>
           <button className="landing-header__nav-link" onClick={() => scrollTo('pricing')}>Цены</button>
 

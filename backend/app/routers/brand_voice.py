@@ -4,10 +4,11 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException
 
 from backend.app.core.dependencies import get_current_user
-from backend.app.models.brand_voice import BrandVoiceAnalyzeRequest, BrandVoiceResponse
+from backend.app.models.brand_voice import BrandVoiceAnalyzeRequest, BrandVoiceUpdateRequest, BrandVoiceResponse
 from backend.app.services.brand_voice_service import (
     get_all_brand_voices,
     save_brand_voice,
+    update_brand_voice,
     analyze_brand_voice,
     delete_brand_voice,
 )
@@ -50,6 +51,29 @@ async def analyze_brand_voice_endpoint(
         brand_dna=brand_dna,
     )
 
+    return result
+
+
+@router.put("/{brand_voice_id}")
+async def update_brand_voice_endpoint(
+    brand_voice_id: str,
+    request: BrandVoiceUpdateRequest,
+    current_user: dict = Depends(get_current_user),
+):
+    """Update name and/or brand_dna of a Brand Voice profile."""
+    user_id = current_user["id"]
+
+    if request.name is None and request.brand_dna is None:
+        raise HTTPException(status_code=400, detail="Нужно указать name или brand_dna")
+
+    result = await update_brand_voice(
+        brand_voice_id=brand_voice_id,
+        user_id=user_id,
+        name=request.name,
+        brand_dna=request.brand_dna,
+    )
+    if not result:
+        raise HTTPException(status_code=404, detail="Запись не найдена")
     return result
 
 

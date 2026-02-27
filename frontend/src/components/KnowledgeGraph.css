@@ -1048,6 +1048,207 @@
   font-weight: 500;
 }
 
+/* ========== Example Fragments (quote-style display) ========== */
+.brand-dna-fragments {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.brand-dna-fragment {
+  font-size: 13px;
+  color: #c7d2fe;
+  line-height: 1.5;
+  padding: 8px 12px;
+  background: rgba(99, 102, 241, 0.08);
+  border-left: 2px solid rgba(99, 102, 241, 0.35);
+  border-radius: 0 8px 8px 0;
+  font-style: italic;
+}
+
+/* ========== Edit Mode ========== */
+.bv-edit-btn {
+  background: none;
+  border: none;
+  color: #8e8e93;
+  font-size: 15px;
+  cursor: pointer;
+  padding: 4px 6px;
+  border-radius: 6px;
+  opacity: 0;
+  transition: all 0.2s;
+}
+
+.bv-item:hover .bv-edit-btn {
+  opacity: 1;
+}
+
+.bv-edit-btn:hover {
+  color: #818cf8;
+  background: rgba(99, 102, 241, 0.12);
+}
+
+.bv-edit-name-input {
+  width: 100%;
+  padding: 6px 10px;
+  background: rgba(44, 44, 46, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 8px;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  box-sizing: border-box;
+}
+
+.bv-edit-name-input:focus {
+  outline: none;
+  border-color: #818cf8;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+}
+
+.bv-edit-body {
+  gap: 10px;
+}
+
+.bv-edit-textarea {
+  width: 100%;
+  padding: 10px 12px;
+  background: rgba(44, 44, 46, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  color: #e5e5ea;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+  resize: vertical;
+  box-sizing: border-box;
+  transition: border-color 0.2s;
+}
+
+.bv-edit-textarea:focus {
+  outline: none;
+  border-color: #818cf8;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
+}
+
+.bv-edit-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bv-edit-list-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bv-edit-list-input {
+  flex: 1;
+  padding: 7px 10px;
+  background: rgba(44, 44, 46, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  color: #e5e5ea;
+  font-family: inherit;
+  font-size: 13px;
+  box-sizing: border-box;
+  transition: border-color 0.2s;
+}
+
+.bv-edit-list-input:focus {
+  outline: none;
+  border-color: #818cf8;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
+}
+
+.bv-edit-list-remove {
+  background: none;
+  border: none;
+  color: #8e8e93;
+  font-size: 18px;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 6px;
+  line-height: 1;
+  transition: all 0.15s;
+  flex-shrink: 0;
+}
+
+.bv-edit-list-remove:hover {
+  color: #ff453a;
+  background: rgba(255, 69, 58, 0.12);
+}
+
+.bv-edit-list-add {
+  align-self: flex-start;
+  padding: 5px 12px;
+  background: rgba(99, 102, 241, 0.1);
+  border: 1px dashed rgba(99, 102, 241, 0.3);
+  border-radius: 8px;
+  color: #a5b4fc;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.bv-edit-list-add:hover {
+  background: rgba(99, 102, 241, 0.18);
+  border-color: rgba(99, 102, 241, 0.5);
+}
+
+.bv-edit-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.bv-save-btn {
+  padding: 10px 20px;
+  background: linear-gradient(135deg, #6366f1 0%, #818cf8 100%);
+  color: #ffffff;
+  border: none;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.bv-save-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 16px rgba(99, 102, 241, 0.3);
+}
+
+.bv-save-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.bv-cancel-btn {
+  padding: 10px 20px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #a0a0a0;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.bv-cancel-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+
+.bv-cancel-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 /* ========== Responsive ========== */
 @media (max-width: 900px) {
   .knowledge-graph {

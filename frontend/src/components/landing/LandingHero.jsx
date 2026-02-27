@@ -1,6 +1,5 @@
 import React from 'react'
 import { Link } from 'react-router-dom'
-import DemoVideo from './DemoVideo'
 
 export default function LandingHero() {
   return (
@@ -18,19 +17,6 @@ export default function LandingHero() {
           <Link to="/register" className="landing-btn landing-btn--solid landing-btn--lg">
             Начать бесплатно
           </Link>
-          <button
-            className="landing-btn landing-btn--ghost landing-btn--lg"
-            onClick={() => document.getElementById('features')?.scrollIntoView({ behavior: 'smooth' })}
-          >
-            Узнать больше
-          </button>
-        </div>
-        <div className="landing-hero__video">
-          <DemoVideo
-            src="/videos/hero-overview.mp4"
-            title="Обзор платформы Launches UI"
-            poster="/videos/posters/hero-overview.jpg"
-          />
         </div>
       </div>
     </section>

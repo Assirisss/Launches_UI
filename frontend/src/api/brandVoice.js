@@ -13,6 +13,11 @@ export const brandVoiceAPI = {
     return res.data;
   },
 
+  async update(id, { name, brand_dna }) {
+    const res = await axiosInstance.put(`${API_PREFIX}/brand-voice/${id}`, { name, brand_dna });
+    return res.data;
+  },
+
   async delete(id) {
     const res = await axiosInstance.delete(`${API_PREFIX}/brand-voice/${id}`);
     return res.data;

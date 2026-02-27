@@ -182,22 +182,24 @@ export default function ExpertWorkspace() {
               <div className="workspace-card__metrics">
                 <div className="workspace-card__metric">
                   <span className="metric-value metric-value--accent">
-                    {cpStats.filter(p => {
-                      if (!p.publish_date) return false;
-                      return new Date(p.publish_date) >= new Date(new Date().toDateString());
-                    }).length}
+                    {(() => {
+                      const n = new Date();
+                      const ts = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
+                      return cpStats.filter(p => p.publish_date && p.publish_date >= ts).length;
+                    })()}
                   </span>
                   <span className="metric-label">Будущих</span>
                 </div>
                 <div className="workspace-card__metric">
                   <span className="metric-value">
-                    {cpStats.filter(p => {
-                      if (!p.publish_date) return false;
-                      const d = new Date(p.publish_date);
-                      const today = new Date(new Date().toDateString());
-                      const week = new Date(today.getTime() + 7 * 86400000);
-                      return d >= today && d <= week;
-                    }).length}
+                    {(() => {
+                      const n = new Date();
+                      const ts = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
+                      const w = new Date(n);
+                      w.setDate(w.getDate() + 7);
+                      const ws = `${w.getFullYear()}-${String(w.getMonth() + 1).padStart(2, '0')}-${String(w.getDate()).padStart(2, '0')}`;
+                      return cpStats.filter(p => p.publish_date && p.publish_date >= ts && p.publish_date <= ws).length;
+                    })()}
                   </span>
                   <span className="metric-label">На неделю</span>
                 </div>

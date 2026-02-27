@@ -42,7 +42,7 @@ function ContentPlanCalendar({ posts, onEdit, onDelete, onUpdatePost, onCreatePo
     const currentDate = new Date(calendarStart);
 
     for (let i = 0; i < totalDays; i++) {
-      const dateKey = currentDate.toISOString().split('T')[0];
+      const dateKey = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}-${String(currentDate.getDate()).padStart(2, '0')}`;
       days.push({
         day: currentDate.getDate(),
         date: new Date(currentDate),
@@ -162,7 +162,9 @@ function ContentPlanCalendar({ posts, onEdit, onDelete, onUpdatePost, onCreatePo
         {/* Calendar days */}
         {calendarDays.map((dayData) => {
           const { day, dateKey, month: dayMonth, posts: dayPosts } = dayData;
-          const isToday = dateKey === new Date().toISOString().split('T')[0];
+          const now = new Date();
+          const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+          const isToday = dateKey === todayStr;
           const isEmpty = dayPosts.length === 0;
           const isCurrentMonth = dayMonth === currentMonth;
 

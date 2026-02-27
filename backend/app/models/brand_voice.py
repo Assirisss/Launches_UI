@@ -9,6 +9,11 @@ class BrandVoiceAnalyzeRequest(BaseModel):
     name: Optional[str] = None
 
 
+class BrandVoiceUpdateRequest(BaseModel):
+    name: Optional[str] = None
+    brand_dna: Optional[dict] = None
+
+
 class BrandVoiceResponse(BaseModel):
     id: str
     name: str

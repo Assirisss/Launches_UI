@@ -28,7 +28,7 @@ function DatePicker({ value, onChange, onBlur }) {
     const currentDate = new Date(calendarStart);
     
     for (let i = 0; i < totalDays; i++) {
-      const dateKey = currentDate.toISOString().split('T')[0];
+      const dateKey = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}-${String(currentDate.getDate()).padStart(2, '0')}`;
       days.push({
         day: currentDate.getDate(),
         date: new Date(currentDate),
@@ -129,7 +129,7 @@ function DatePicker({ value, onChange, onBlur }) {
     }
   }, [isOpen, onBlur]);
 
-  const todayKey = today.toISOString().split('T')[0];
+  const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
 
   return (
     <div className="date-picker-container">
