@@ -1,152 +1,182 @@
 import React from 'react'
-import DemoVideo from './DemoVideo'
 
-/* ---------- data ---------- */
+/* ================================================================
+   DATA
+   ================================================================ */
 
-const block1 = [
+const expertFeatures = [
   {
-    tag: 'Эксперты',
+    icon: '\u{1F9E0}',
     title: 'AI-анализ экспертов',
     text: 'Парсинг Telegram-каналов, глубокий AI-профиль, определение ЦА и болей аудитории. Всё — за пару минут.',
-    video: 'Демо анализа эксперта',
-    videoSrc: '/videos/expert-analysis.mp4',
-    poster: '/videos/posters/expert-analysis.jpg',
+    accentClass: 'ai',
   },
   {
-    tag: 'Офферы',
+    icon: '\u{1F4E6}',
     title: 'Генерация офферов',
     text: 'Персонализированные коммерческие предложения на основе анализа эксперта, его аудитории и рыночных трендов.',
-    video: 'Демо генерации оффера',
-    videoSrc: '/videos/offer-generation.mp4',
-    poster: '/videos/posters/offer-generation.jpg',
-  },
-]
-
-const block2 = [
-  {
-    tag: 'Контент',
-    title: 'AI-генератор постов',
-    text: 'RAG-поиск по базе знаний, граф знаний и LLM — посты, которые звучат как эксперт, а не как ChatGPT.',
-    video: 'Демо генерации поста',
-    videoSrc: '/videos/post-generation.mp4',
-    poster: '/videos/posters/post-generation.jpg',
+    accentClass: 'offers',
   },
   {
-    tag: 'Продажи',
+    icon: '\u{1F6E1}\uFE0F',
     title: 'Отработка возражений',
     text: 'AI-коуч по продажам: загрузите базу возражений, и модель подскажет точный ответ для каждого кейса.',
-    video: 'Демо отработки возражений',
-    videoSrc: '/videos/objections.mp4',
-    poster: '/videos/posters/objections.jpg',
+    accentClass: 'objections',
   },
 ]
 
-const blockSearch = {
-  tag: 'Поиск',
-  title: 'Поиск эксперта',
-  text: 'Автоматический поиск экспертов по нише: BFS-обход Telegram-каналов, анализ аудитории и вовлечённости. Находите идеальных экспертов за минуты вместо дней ручного поиска.',
-  video: 'Демо поиска эксперта',
-  videoSrc: '/videos/expert-search.mp4',
-  poster: '/videos/posters/expert-search.jpg',
+const autoSearch = {
+  icon: '\u{1F50D}',
+  title: 'Авто-Поиск экспертов',
+  text: 'BFS-обход Telegram-каналов, анализ аудитории и вовлечённости. Находите идеальных экспертов за минуты вместо дней ручного поиска.',
 }
 
-const tools = [
-  { icon: '🎙️', title: 'Транскрибация', text: 'Аудио и видео → текст в реальном времени. WebSocket-прогресс, автоматическая нарезка и склейка.' },
-  { icon: '📚', title: 'База знаний RAG', text: 'Загрузка книг и документов, векторный поиск, граф знаний — ваш AI знает всё, что знаете вы.' },
-  { icon: '📊', title: 'Презентации', text: 'Конструктор слайдов с AI-контентом. Готовые шаблоны для вебинаров и запусков.' },
-  { icon: '🤖', title: 'Telegram-боты', text: 'Опросы, автоматизация, сбор данных от подписчиков — всё через удобный интерфейс.' },
+const workspaceWidgets = [
+  {
+    icon: '\u{1F4C5}',
+    title: 'Контент-план',
+    text: 'Календарь постов с AI-подсказками по темам и датам.',
+    accentClass: 'content',
+  },
+  {
+    icon: '\u{270D}\uFE0F',
+    title: 'Написание поста',
+    text: 'RAG-поиск по базе знаний + LLM — посты голосом эксперта.',
+    accentClass: 'post',
+  },
+  {
+    icon: '\u{1F916}',
+    title: 'Telegram-бот',
+    text: 'Опросы, сбор данных от подписчиков через удобный интерфейс.',
+    accentClass: 'telegram',
+  },
+  {
+    icon: '\u{1F4CA}',
+    title: 'CustDev',
+    text: 'Анкетирование аудитории, анализ ответов и сегментация.',
+    accentClass: 'custdev',
+  },
+  {
+    icon: '\u{1F4B0}',
+    title: 'Экономика',
+    text: 'Воронка продаж, контакты и финансовая аналитика запуска.',
+    accentClass: 'economics',
+  },
+  {
+    icon: '\u{1F4DA}',
+    title: 'База знаний',
+    text: 'Загрузка книг и документов, векторный поиск и граф знаний.',
+    accentClass: 'knowledge',
+  },
+  {
+    icon: '\u2705',
+    title: 'To-Do',
+    text: 'Задачи по рабочему пространству эксперта.',
+    accentClass: 'todo',
+  },
 ]
 
-/* ---------- sub-components ---------- */
+const toolsData = [
+  {
+    icon: '\u{1F399}\uFE0F',
+    title: 'Транскрибация + Выжимка',
+    text: 'Аудио и видео в текст в реальном времени. WebSocket-прогресс, автонарезка и интеллектуальная выжимка контента.',
+    accentClass: 'transcription',
+  },
+  {
+    icon: '\u{1F4DD}',
+    title: 'Грамматика',
+    text: 'AI-проверка текстов на грамматику, стиль и читаемость. Исправления в один клик.',
+    accentClass: 'grammar',
+  },
+]
 
-function AlternatingRow({ items }) {
+/* ================================================================
+   SUB-COMPONENTS
+   ================================================================ */
+
+function GlassCard({ icon, title, text, accentClass, index = 0 }) {
   return (
-    <div className="landing-features__alternating">
-      {items.map((item, i) => (
-        <div className={`landing-feature-row${i % 2 !== 0 ? ' reverse' : ''}`} key={item.title}>
-          <div className="landing-feature-row__text">
-            <span className="landing-feature-row__tag">{item.tag}</span>
-            <h3>{item.title}</h3>
-            <p>{item.text}</p>
-          </div>
-          <div className="landing-feature-row__media">
-            <DemoVideo src={item.videoSrc} title={item.video} poster={item.poster} />
-          </div>
-        </div>
-      ))}
+    <div
+      className={`landing-glass-card landing-glass-card--${accentClass}`}
+      style={{ '--i': index }}
+    >
+      <span className="landing-glass-card__icon">{icon}</span>
+      <h4 className="landing-glass-card__title">{title}</h4>
+      <p className="landing-glass-card__text">{text}</p>
     </div>
   )
 }
 
-function FeatureCards({ items }) {
+function AutoSearchBanner({ data }) {
   return (
-    <div className="landing-feature-cards">
-      {items.map((item, i) => (
-        <div className="landing-feature-cards__item" key={item.title} style={{ '--i': i }}>
-          <span className="landing-feature-row__tag">{item.tag}</span>
-          <h3>{item.title}</h3>
-          <p>{item.text}</p>
-          <div className="landing-feature-cards__media">
-            <DemoVideo src={item.videoSrc} title={item.video} poster={item.poster} />
-          </div>
-        </div>
-      ))}
+    <div className="landing-autosearch-banner">
+      <span className="landing-autosearch-banner__icon">{data.icon}</span>
+      <div className="landing-autosearch-banner__body">
+        <h4 className="landing-autosearch-banner__title">{data.title}</h4>
+        <p className="landing-autosearch-banner__text">{data.text}</p>
+      </div>
     </div>
   )
 }
 
-function CardGrid({ items, columns = 2 }) {
+function VideoPlaceholder({ className }) {
   return (
-    <div className={`landing-card-grid landing-card-grid--${columns}`}>
-      {items.map((item, i) => (
-        <div className="landing-card" key={item.title} style={{ '--i': i }}>
-          <span className="landing-card__icon">{item.icon}</span>
-          <h4 className="landing-card__title">{item.title}</h4>
-          <p className="landing-card__text">{item.text}</p>
-        </div>
-      ))}
+    <div className={`landing-video-placeholder${className ? ` ${className}` : ''}`}>
+      <div className="landing-video-placeholder__play" />
+      <span className="landing-video-placeholder__label">Видео скоро</span>
     </div>
   )
 }
 
-/* ---------- main ---------- */
+/* ================================================================
+   MAIN COMPONENT
+   ================================================================ */
 
 export default function LandingFeatures() {
   return (
     <>
-      {/* Block 1 — Experts */}
-      <section className="landing-section" id="features" data-reveal>
+      {/* ── Section 1: Experts ── */}
+      <section className="landing-section" id="experts" data-reveal>
         <div className="landing-container">
-          <h2 className="landing-section__heading">Работа с экспертами</h2>
+          <h2 className="landing-section__heading">Подбор эксперта</h2>
           <p className="landing-section__sub">От парсинга канала до готового оффера — за минуты, а не дни</p>
-          <AlternatingRow items={block1} />
+          <div className="landing-glass-grid landing-glass-grid--3">
+            {expertFeatures.map((f, i) => (
+              <GlassCard key={f.title} {...f} index={i} />
+            ))}
+          </div>
+          <AutoSearchBanner data={autoSearch} />
+          <VideoPlaceholder />
         </div>
       </section>
 
-      {/* Block 2 — Content (Feature Cards) */}
-      <section className="landing-section landing-section--alt" data-reveal>
+      {/* ── Section 2: Workspace ── */}
+      <section className="landing-section landing-section--alt" id="workspace" data-reveal>
         <div className="landing-container">
-          <h2 className="landing-section__heading">Создание контента</h2>
-          <p className="landing-section__sub">Контент, который звучит как эксперт, а не как бот</p>
-          <FeatureCards items={block2} />
+          <h2 className="landing-section__heading">Работа с экспертом</h2>
+          <p className="landing-section__sub">Полноценный рабочий стол для каждого эксперта</p>
+          <div className="landing-workspace-layout">
+            <VideoPlaceholder className="landing-video-placeholder--inline" />
+            <div className="landing-workspace-widgets">
+              {workspaceWidgets.map((w, i) => (
+                <GlassCard key={w.title} {...w} index={i} />
+              ))}
+            </div>
+          </div>
         </div>
       </section>
 
-      {/* Block 3 — Search */}
-      <section className="landing-section" data-reveal>
-        <div className="landing-container">
-          <h2 className="landing-section__heading">Поиск экспертов</h2>
-          <p className="landing-section__sub">Находите идеальных экспертов на автопилоте</p>
-          <AlternatingRow items={[blockSearch]} />
-        </div>
-      </section>
-
-      {/* Block 4 — Tools */}
-      <section className="landing-section landing-section--alt" id="tools" data-reveal>
+      {/* ── Section 3: Tools ── */}
+      <section className="landing-section" id="tools" data-reveal>
         <div className="landing-container">
           <h2 className="landing-section__heading">Инструменты</h2>
-          <p className="landing-section__sub">Всё, что нужно продюсеру — в одной платформе</p>
-          <CardGrid items={tools} columns={2} />
+          <p className="landing-section__sub">Дополнительные инструменты для продюсера</p>
+          <div className="landing-glass-grid landing-glass-grid--2">
+            {toolsData.map((t, i) => (
+              <GlassCard key={t.title} {...t} index={i} />
+            ))}
+          </div>
         </div>
       </section>
     </>
