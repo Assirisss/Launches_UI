@@ -94,6 +94,7 @@ services:
       - JWT_SECRET=${JWT_SECRET}
       - RUNPOD_ENDPOINT_ID=${RUNPOD_ENDPOINT_ID:-}
       - RUNPOD_API_KEY=${RUNPOD_API_KEY:-}
+      - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:3000,http://localhost:5173}
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
       interval: 30s
@@ -189,11 +190,7 @@ networks:
     driver: bridge
 
 volumes:
-  lightrag-storage:
-    driver: local
-  lightrag-inputs:
-    driver: local
   postgres_data:
     driver: local
-  certbot-webroot:    # ← Добавь эту строку
+  certbot-webroot:
     driver: local

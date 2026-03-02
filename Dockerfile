@@ -28,9 +28,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Install Poetry
 RUN pip install --no-cache-dir poetry==1.8.3
 
-# Configure Poetry: Don't create virtual environment, install dependencies to system
+# Configure Poetry: install to system Python, cache only HTTP downloads
 ENV POETRY_NO_INTERACTION=1 \
-    POETRY_VENV_IN_PROJECT=0 \
+    POETRY_VIRTUALENVS_CREATE=false \
     POETRY_CACHE_DIR=/tmp/poetry_cache
 
 # Copy dependency files
@@ -44,9 +44,6 @@ COPY . .
 
 # Copy built frontend from builder stage
 COPY --from=frontend-builder /app/frontend/dist ./static
-
-# Install the application itself
-RUN poetry install --no-dev
 
 # Create non-root user for security
 RUN useradd -m -u 1000 appuser && \

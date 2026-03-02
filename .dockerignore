@@ -62,8 +62,7 @@ yarn-debug.log*
 yarn-error.log*
 
 # Poetry
-poetry.lock
-# Keep pyproject.toml for dependency installation
+# Keep pyproject.toml and poetry.lock for reproducible dependency installation
 
 # Tests
 tests/
