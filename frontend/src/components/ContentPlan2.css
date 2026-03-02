@@ -32,9 +32,9 @@
 .cp2-header h1 {
   margin: 0;
   color: #ffffff;
-  font-size: 24px;
+  font-size: 28px;
   font-weight: 700;
-  letter-spacing: -0.8px;
+  letter-spacing: -0.5px;
 }
 
 .cp2-header-right {
@@ -429,7 +429,7 @@
 .cp2-panel-header h2 {
   margin: 0;
   font-size: 20px;
-  font-weight: 700;
+  font-weight: 600;
   color: #ffffff;
   letter-spacing: -0.3px;
 }
@@ -724,8 +724,8 @@
   flex: 1;
   text-align: center;
   margin: 0;
-  font-size: 18px;
-  font-weight: 700;
+  font-size: 20px;
+  font-weight: 600;
   color: #ffffff;
   letter-spacing: -0.3px;
 }

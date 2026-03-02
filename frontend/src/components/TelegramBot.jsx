@@ -19,7 +19,7 @@ const TelegramBot = () => {
   const [distribution, setDistribution] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [activeTab, setActiveTab] = useState('config'); // config, responses, charts
+  const [activeTab, setActiveTab] = useState('overview'); // overview, responses, charts
 
   // Form states
   const [botName, setBotName] = useState('');
@@ -356,6 +356,21 @@ const TelegramBot = () => {
     setQuestions(updated);
   };
 
+  const getWeeklyData = (dailyDistribution) => {
+    const days = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+    const now = new Date();
+    const weekData = Array(7).fill(0);
+    (dailyDistribution || []).forEach(entry => {
+      const date = new Date(entry.date + 'T00:00:00');
+      const diffDays = Math.floor((now - date) / 86400000);
+      if (diffDays >= 0 && diffDays < 7) {
+        weekData[(date.getDay() + 6) % 7] += entry.count;
+      }
+    });
+    const max = Math.max(...weekData, 1);
+    return days.map((day, i) => ({ day, count: weekData[i], pct: (weekData[i] / max) * 100 }));
+  };
+
   if (loading && !bot) {
     return <div className="telegram-bot-container"><div className="loading">Загрузка...</div></div>;
   }
@@ -632,135 +647,139 @@ const TelegramBot = () => {
       ) : (
         /* Bot Management */
         <div className="bot-management">
-          <div className="status-card">
-            <div className="status-header">
-              <div>
-                <div className="status-badge">
-                  {botStatus?.status === 'running' && <span className="badge badge-success">● Активен</span>}
-                  {botStatus?.status === 'stopped' && <span className="badge badge-warning">○ Остановлен</span>}
-                  {botStatus?.status === 'error' && <span className="badge badge-error">✕ Ошибка</span>}
-                </div>
-                <h3>{bot.name}</h3>
-              </div>
-              <div className="status-actions">
-                {botStatus?.status !== 'running' && (
-                  <button onClick={handleStartBot} className="btn-success" disabled={loading || submitting}>
-                    ▶ Запустить
-                  </button>
-                )}
-                {botStatus?.status === 'running' && (
-                  <button onClick={handleStopBot} className="btn-warning" disabled={loading || submitting}>
-                    ⏸ Остановить
-                  </button>
-                )}
-                {botStatus?.status !== 'running' && (
-                  <button onClick={() => setShowDeleteConfirm(true)} className="btn-danger" disabled={loading || submitting}>
-                    🗑 Удалить
-                  </button>
-                )}
-              </div>
-            </div>
-            {botStatus?.error_message && (
-              <div className="error-details">{botStatus.error_message}</div>
-            )}
-          </div>
+          {activeTab === 'overview' && (
+            <div className="bot-overview">
+              {/* LEFT — Config */}
+              <div className="bot-overview-left">
+                {/* Bot settings card */}
+                <div className="bot-glass-card">
+                  <div className="bot-glass-card-title">Настройки бота</div>
 
-          <div className="tabs">
-            <button
-              className={`tab ${activeTab === 'config' ? 'active' : ''}`}
-              onClick={() => setActiveTab('config')}
-            >
-              Конфигурация
-            </button>
-            <button
-              className={`tab ${activeTab === 'responses' ? 'active' : ''}`}
-              onClick={() => setActiveTab('responses')}
-            >
-              Ответы ({stats?.total_responses || 0})
-            </button>
-            <button
-              className={`tab ${activeTab === 'charts' ? 'active' : ''}`}
-              onClick={() => {
-                setActiveTab('charts');
-                loadChartData();
-              }}
-            >
-              Аналитика
-            </button>
-          </div>
+                  {/* Name field */}
+                  <div className="bot-field">
+                    <div className="bot-field-label">Имя бота</div>
+                    <div className="bot-field-value">@{bot.name}</div>
+                  </div>
 
-          {activeTab === 'config' && (
-            <div className="config-tab">
-              <div className="messages-display">
-                <div className="section-header">
-                  <h3>📱 Настройки сообщений</h3>
-                </div>
-
-                <div className="message-item">
-                  <div className="message-label">
-                    ПРИВЕТСТВЕННОЕ СООБЩЕНИЕ
-                  </div>
-                  <div className="message-code">
-                    {bot.welcome_message || 'Добро пожаловать! 👋'}
-                  </div>
-                </div>
-
-                <div className="message-item">
-                  <div className="message-label">
-                    СООБЩЕНИЕ ПОСЛЕ ЗАВЕРШЕНИЯ
-                  </div>
-                  <div className="message-code">
-                    {bot.completion_message || 'Спасибо за участие в опросе! ✅'}
-                  </div>
-                  {bot.completion_media_id && (
-                    <div className="message-media-info">
-                      📎 Медиафайл: {bot.completion_media_type === 'photo' ? '📷 Фото' : bot.completion_media_type === 'video' ? '🎥 Видео' : '📄 Документ'}
+                  {/* Token field */}
+                  <div className="bot-field">
+                    <div className="bot-field-label">Токен</div>
+                    <div className="bot-field-value bot-field-mono">
+                      {'*'.repeat(8)}...{'*'.repeat(8)}
                     </div>
+                  </div>
+
+                  {/* Status toggle */}
+                  <div className="bot-status-toggle">
+                    <button
+                      className={`bot-toggle ${botStatus?.status === 'running' ? 'bot-toggle-on' : ''}`}
+                      onClick={botStatus?.status === 'running' ? handleStopBot : handleStartBot}
+                      disabled={loading || submitting}
+                    >
+                      <div className="bot-toggle-thumb" />
+                    </button>
+                    <span className={`bot-toggle-label ${botStatus?.status === 'running' ? 'bot-toggle-label-on' : ''}`}>
+                      {botStatus?.status === 'running' ? 'Активен' : 'Неактивен'}
+                    </span>
+                  </div>
+
+                  {botStatus?.error_message && (
+                    <div className="error-details">{botStatus.error_message}</div>
+                  )}
+
+                  {botStatus?.status !== 'running' && (
+                    <button
+                      onClick={() => setShowDeleteConfirm(true)}
+                      className="btn-secondary bot-delete-btn"
+                      disabled={loading || submitting}
+                    >
+                      Удалить бота
+                    </button>
                   )}
                 </div>
 
-                <div className="message-item">
-                  <div className="message-label">
-                    СООБЩЕНИЕ ДЛЯ ПОВТОРНОГО ЗАПУСКА
-                  </div>
-                  <div className="message-code">
-                    {bot.already_completed_message || 'Вы уже прошли опрос. Спасибо за участие! ✅'}
-                  </div>
-                </div>
-
-                {botStatus?.status !== 'running' && (
-                  <p className="info-text">
-                    💡 Чтобы изменить сообщения, остановите бота, удалите и создайте заново с новыми настройками.
-                  </p>
-                )}
-              </div>
-
-              <div className="questions-list">
-                <div className="section-header">
-                  <h3>Список вопросов ({questions.length})</h3>
-                </div>
-                {botStatus?.status !== 'running' && (
-                  <p className="info-text">Чтобы изменить структуру бота, сначала остановите его работу.</p>
-                )}
-                {questions.map((question, index) => (
-                  <div key={question.id} className="question-display">
-                    <div className="question-number">Вопрос {index + 1}</div>
-                    <div className="question-text">{question.question_text}</div>
-                    <div className="options-list">
-                      {question.options.map((option, oIdx) => (
-                        <div key={oIdx} className="option-display">
-                          {option.option_text}
+                {/* Questions card */}
+                <div className="bot-glass-card">
+                  <div className="bot-glass-card-title">Вопросы опроса</div>
+                  {questions.length > 0 ? (
+                    <div className="bot-questions-list">
+                      {questions.map((question, i) => (
+                        <div key={question.id || i} className="bot-question-row">
+                          <div className="bot-question-number">{i + 1}</div>
+                          <span className="bot-question-text">{question.question_text}</span>
+                          <span className="bot-question-badge">
+                            {question.options && question.options.length > 0 ? 'Выбор' : 'Текст'}
+                          </span>
                         </div>
                       ))}
                     </div>
+                  ) : (
+                    <div className="empty-state" style={{ padding: '20px' }}>Нет вопросов</div>
+                  )}
+                </div>
+              </div>
+
+              {/* RIGHT — Stats */}
+              <div className="bot-overview-right">
+                {/* 3 stat cards */}
+                <div className="bot-stat-cards">
+                  <div className="bot-stat-card">
+                    <div className="bot-stat-value" style={{ color: '#34c759' }}>
+                      {stats?.completed_responses || 0}
+                    </div>
+                    <div className="bot-stat-label">Прошли опрос</div>
                   </div>
-                ))}
+                  <div className="bot-stat-card">
+                    <div className="bot-stat-value" style={{ color: '#ff9f0a' }}>
+                      {(stats?.total_responses || 0) - (stats?.completed_responses || 0)}
+                    </div>
+                    <div className="bot-stat-label">В процессе</div>
+                  </div>
+                  <div className="bot-stat-card">
+                    <div className="bot-stat-value" style={{ color: '#007aff' }}>
+                      {stats?.completion_rate ? `${stats.completion_rate.toFixed(1)}%` : '0%'}
+                    </div>
+                    <div className="bot-stat-label">Конверсия</div>
+                  </div>
+                </div>
+
+                {/* Weekly chart */}
+                <div className="bot-glass-card bot-chart-card">
+                  <div className="bot-glass-card-title">Ответы за неделю</div>
+                  <div className="bot-chart-bars">
+                    {getWeeklyData(stats?.daily_distribution).map((item) => (
+                      <div key={item.day} className="bot-chart-col">
+                        <div className="bot-chart-bar-wrap">
+                          <div
+                            className="bot-chart-bar"
+                            style={{ height: `${item.pct}%` }}
+                          />
+                        </div>
+                        <span className="bot-chart-day">{item.day}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Navigation buttons */}
+                <div className="bot-nav-buttons">
+                  <button className="bot-nav-btn" onClick={() => setActiveTab('responses')}>
+                    Ответы ({stats?.total_responses || 0})
+                  </button>
+                  <button className="bot-nav-btn" onClick={() => {
+                    setActiveTab('charts');
+                    loadChartData();
+                  }}>
+                    Аналитика
+                  </button>
+                </div>
               </div>
             </div>
           )}
 
           {activeTab === 'responses' && (
             <div className="responses-tab">
+              <button className="bot-overview-back" onClick={() => setActiveTab('overview')}>← Обзор</button>
               <div className="responses-header">
                 <h3>Активность пользователей</h3>
                 <button onClick={handleExportCSV} className="btn-secondary">
@@ -830,6 +849,7 @@ const TelegramBot = () => {
 
           {activeTab === 'charts' && (
             <div className="charts-tab">
+              <button className="bot-overview-back" onClick={() => setActiveTab('overview')}>← Обзор</button>
               <div className="charts-header">
                 <h3>Распределение ответов</h3>
               </div>
@@ -837,7 +857,7 @@ const TelegramBot = () => {
               {distribution && distribution.questions && distribution.questions.length > 0 ? (
                 <div className="charts-container">
                   {distribution.questions.map((questionData, index) => {
-                    const COLORS = ['#0a84ff', '#30d158', '#ff9f0a', '#ff453a', '#bf5af2', '#64d2ff', '#ffd60a'];
+                    const COLORS = ['#0a84ff', '#30d158', '#ff9f0a', '#ff453a', '#5ac8fa', '#64d2ff', '#ffd60a'];
 
                     return (
                       <div key={questionData.question_key} className="chart-card">

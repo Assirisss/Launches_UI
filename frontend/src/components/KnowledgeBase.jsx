@@ -668,7 +668,9 @@ function KnowledgeBase() {
   const [selectedNode, setSelectedNode] = useState(null);
   const [focusedNode, setFocusedNode] = useState(null);
   const [showDocsPanel, setShowDocsPanel] = useState(false);
-  const [typeColorMap] = useState(new Map());
+  const [searchQuery, setSearchQuery] = useState('');
+  const [showLegend, setShowLegend] = useState(false);
+  const [typeColorMap, setTypeColorMap] = useState(new Map());
   const sigmaRef = useRef(null);
 
   useEffect(() => {
@@ -690,6 +692,9 @@ function KnowledgeBase() {
 
       if (newGraph && newGraph.order > 0) {
         setGraph(newGraph);
+        if (typeColorMap.size > 0) {
+          setTypeColorMap(new Map(typeColorMap));
+        }
       } else {
         setGraph(null);
       }
@@ -736,6 +741,62 @@ function KnowledgeBase() {
       graph.setNodeAttribute(neighbor, 'highlighted', true);
     });
   }, [graph]);
+
+  const filteredNodes = useMemo(() => {
+    if (!graph || !searchQuery.trim()) return [];
+    const query = searchQuery.toLowerCase();
+    const results = [];
+    graph.forEachNode((nodeId) => {
+      const node = graph.getNodeAttributes(nodeId);
+      if (
+        node.label?.toLowerCase().includes(query) ||
+        node.entityType?.toLowerCase().includes(query) ||
+        node.properties?.description?.toLowerCase().includes(query)
+      ) {
+        results.push({ id: nodeId, ...node });
+      }
+    });
+    return results.slice(0, 10);
+  }, [graph, searchQuery]);
+
+  const nodeTypes = useMemo(() => {
+    if (!graph) return [];
+    const types = new Set();
+    graph.forEachNode((nodeId) => {
+      const node = graph.getNodeAttributes(nodeId);
+      const type = node.entityType || 'Entity';
+      types.add(type);
+    });
+    return Array.from(types).sort();
+  }, [graph]);
+
+  const typeColorMapForDisplay = useMemo(() => {
+    const map = {};
+    if (graph) {
+      graph.forEachNode((nodeId) => {
+        const node = graph.getNodeAttributes(nodeId);
+        const type = node.entityType || 'unknown';
+        const { color } = resolveNodeColor(type, typeColorMap);
+        map[type] = color;
+      });
+    }
+    return map;
+  }, [graph, typeColorMap]);
+
+  const focusOnNode = useCallback((nodeId) => {
+    if (sigmaRef.current && graph?.hasNode(nodeId)) {
+      const node = graph.getNodeAttributes(nodeId);
+      const camera = sigmaRef.current.getCamera();
+      camera.animate({
+        x: node.x,
+        y: node.y,
+        ratio: 0.5,
+      }, {
+        duration: 1000,
+      });
+      handleNodeClick(nodeId);
+    }
+  }, [graph, handleNodeClick]);
 
   const resetView = () => {
     if (sigmaRef.current) {
@@ -905,6 +966,68 @@ function KnowledgeBase() {
               />
               <GraphEvents />
             </SigmaContainer>
+
+            {/* Search */}
+            <div className="graph-controls">
+              <input
+                type="text"
+                placeholder="Поиск по узлам..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="search-input"
+              />
+              {searchQuery && filteredNodes.length > 0 && (
+                <div className="search-results">
+                  {filteredNodes.map((node) => (
+                    <div
+                      key={node.id}
+                      className="search-result-item"
+                      onClick={() => {
+                        focusOnNode(node.id);
+                        setSearchQuery('');
+                      }}
+                    >
+                      <div
+                        className="result-color"
+                        style={{ backgroundColor: typeColorMapForDisplay[node.entityType] || DEFAULT_NODE_COLOR }}
+                      />
+                      <span>{node.label}</span>
+                      <span className="result-type">{node.entityType}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Toolbar */}
+            <div className="graph-toolbar">
+              <button className={`toolbar-btn ${showLegend ? 'toolbar-btn-active' : ''}`}
+                onClick={() => setShowLegend(!showLegend)} title="Легенда">&#9678;</button>
+            </div>
+
+            {/* Legend */}
+            {showLegend && nodeTypes.length > 0 && (
+              <div className="graph-legend">
+                <h4>Легенда</h4>
+                <div className="legend-items">
+                  {nodeTypes.map(type => (
+                    <div key={type} className="legend-item">
+                      <div
+                        className="legend-color"
+                        style={{ backgroundColor: typeColorMapForDisplay[type] || DEFAULT_NODE_COLOR }}
+                      />
+                      <span>{type}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Stats */}
+            <div className="graph-stats">
+              <span>Узлов: {graph.order}</span>
+              <span>Связей: {graph.size}</span>
+            </div>
 
             {selectedNode && (
               <div className="node-info">

@@ -30,6 +30,12 @@ import './App.css'
 // Setup axios interceptors on app load
 setupAxiosInterceptors();
 
+function HomeRoute() {
+  return authAPI.isAuthenticated()
+    ? <Navigate to="/expert-selection" replace />
+    : <LandingPage />;
+}
+
 function Sidebar() {
   const location = useLocation()
   const user = authAPI.getUser()
@@ -139,11 +145,7 @@ function App() {
           <Route path="/reset-password-verify" element={<PasswordResetVerificationPage />} />
 
           {/* Landing page — public */}
-          <Route path="/" element={
-            authAPI.isAuthenticated()
-              ? <Navigate to="/expert-selection" replace />
-              : <LandingPage />
-          } />
+          <Route path="/" element={<HomeRoute />} />
 
           {/* Protected routes */}
           <Route path="/*" element={

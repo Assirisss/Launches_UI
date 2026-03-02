@@ -15,7 +15,7 @@ export default function LandingHero() {
         </p>
         <div className="landing-hero__actions">
           <Link to="/register" className="landing-btn landing-btn--solid landing-btn--lg">
-            Начать бесплатно
+            Начать
           </Link>
         </div>
       </div>

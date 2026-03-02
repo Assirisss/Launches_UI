@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 
 /* ================================================================
    DATA
@@ -8,19 +8,19 @@ const expertFeatures = [
   {
     icon: '\u{1F9E0}',
     title: 'AI-анализ экспертов',
-    text: 'Парсинг Telegram-каналов, глубокий AI-профиль, определение ЦА и болей аудитории. Всё — за пару минут.',
+    text: 'Парсинг канала и глубокий AI-профиль за минуты',
     accentClass: 'ai',
   },
   {
     icon: '\u{1F4E6}',
     title: 'Генерация офферов',
-    text: 'Персонализированные коммерческие предложения на основе анализа эксперта, его аудитории и рыночных трендов.',
+    text: 'Персональные офферы на основе анализа эксперта',
     accentClass: 'offers',
   },
   {
     icon: '\u{1F6E1}\uFE0F',
     title: 'Отработка возражений',
-    text: 'AI-коуч по продажам: загрузите базу возражений, и модель подскажет точный ответ для каждого кейса.',
+    text: 'Точные ответы на возражения из вашей базы',
     accentClass: 'objections',
   },
 ]
@@ -28,65 +28,32 @@ const expertFeatures = [
 const autoSearch = {
   icon: '\u{1F50D}',
   title: 'Авто-Поиск экспертов',
-  text: 'BFS-обход Telegram-каналов, анализ аудитории и вовлечённости. Находите идеальных экспертов за минуты вместо дней ручного поиска.',
+  text: 'Автоматический поиск экспертов по Telegram-каналам',
 }
 
-const workspaceWidgets = [
-  {
-    icon: '\u{1F4C5}',
-    title: 'Контент-план',
-    text: 'Календарь постов с AI-подсказками по темам и датам.',
-    accentClass: 'content',
-  },
-  {
-    icon: '\u{270D}\uFE0F',
-    title: 'Написание поста',
-    text: 'RAG-поиск по базе знаний + LLM — посты голосом эксперта.',
-    accentClass: 'post',
-  },
-  {
-    icon: '\u{1F916}',
-    title: 'Telegram-бот',
-    text: 'Опросы, сбор данных от подписчиков через удобный интерфейс.',
-    accentClass: 'telegram',
-  },
-  {
-    icon: '\u{1F4CA}',
-    title: 'CustDev',
-    text: 'Анкетирование аудитории, анализ ответов и сегментация.',
-    accentClass: 'custdev',
-  },
-  {
-    icon: '\u{1F4B0}',
-    title: 'Экономика',
-    text: 'Воронка продаж, контакты и финансовая аналитика запуска.',
-    accentClass: 'economics',
-  },
-  {
-    icon: '\u{1F4DA}',
-    title: 'База знаний',
-    text: 'Загрузка книг и документов, векторный поиск и граф знаний.',
-    accentClass: 'knowledge',
-  },
-  {
-    icon: '\u2705',
-    title: 'To-Do',
-    text: 'Задачи по рабочему пространству эксперта.',
-    accentClass: 'todo',
-  },
+const workspaceLabels = [
+  'Рабочий стол',
+  'Контент план',
+  'Написание поста',
+  'Telegram bot',
+  'Custdev',
+  'Экономика',
+  'База знаний',
 ]
+
+const SCENE_DURATIONS = [3133, 2533, 3767, 3333, 3333, 2933, 3967] // ms, ≈23000ms total
 
 const toolsData = [
   {
     icon: '\u{1F399}\uFE0F',
     title: 'Транскрибация + Выжимка',
-    text: 'Аудио и видео в текст в реальном времени. WebSocket-прогресс, автонарезка и интеллектуальная выжимка контента.',
+    text: 'Аудио и видео в текст с выжимкой',
     accentClass: 'transcription',
   },
   {
     icon: '\u{1F4DD}',
     title: 'Грамматика',
-    text: 'AI-проверка текстов на грамматику, стиль и читаемость. Исправления в один клик.',
+    text: 'Проверка грамматики и стиля текста',
     accentClass: 'grammar',
   },
 ]
@@ -103,7 +70,7 @@ function GlassCard({ icon, title, text, accentClass, index = 0 }) {
     >
       <span className="landing-glass-card__icon">{icon}</span>
       <h4 className="landing-glass-card__title">{title}</h4>
-      <p className="landing-glass-card__text">{text}</p>
+      {text && <p className="landing-glass-card__text">{text}</p>}
     </div>
   )
 }
@@ -114,9 +81,98 @@ function AutoSearchBanner({ data }) {
       <span className="landing-autosearch-banner__icon">{data.icon}</span>
       <div className="landing-autosearch-banner__body">
         <h4 className="landing-autosearch-banner__title">{data.title}</h4>
-        <p className="landing-autosearch-banner__text">{data.text}</p>
+        {data.text && <p className="landing-autosearch-banner__text">{data.text}</p>}
       </div>
     </div>
+  )
+}
+
+function WorkspaceLabels({ isVisible }) {
+  const [activeIndex, setActiveIndex] = useState(0)
+
+  useEffect(() => {
+    if (!isVisible) return
+    let idx = 0
+    setActiveIndex(0)
+    let tid
+
+    const schedule = () => {
+      tid = setTimeout(() => {
+        idx = (idx + 1) % workspaceLabels.length
+        setActiveIndex(idx)
+        schedule()
+      }, SCENE_DURATIONS[idx])
+    }
+
+    schedule()
+    return () => clearTimeout(tid)
+  }, [isVisible])
+
+  return (
+    <div className="landing-workspace-labels">
+      {workspaceLabels.map((label, i) => (
+        <div
+          key={label}
+          className={`landing-workspace-label${activeIndex === i ? ' is-active' : ''}`}
+          data-index={i}
+        >
+          <span className="landing-workspace-label__dot" />
+          <span className="landing-workspace-label__text">{label}</span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function WorkspaceSection() {
+  const sectionRef = useRef(null)
+  const videoRef   = useRef(null)
+  const [isVisible, setIsVisible] = useState(false)
+
+  useEffect(() => {
+    const el = sectionRef.current
+    if (!el) return
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        const visible = entry.isIntersecting
+        setIsVisible(visible)
+        if (videoRef.current) {
+          if (visible) {
+            videoRef.current.currentTime = 0
+            videoRef.current.play()
+          } else {
+            videoRef.current.pause()
+          }
+        }
+      },
+      { threshold: 0.3 }
+    )
+
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+
+  return (
+    <section ref={sectionRef} className="landing-section landing-section--alt" id="workspace" data-reveal>
+      <div className="landing-container">
+        <h2 className="landing-section__heading">Работа с экспертом</h2>
+        <p className="landing-section__sub">Полноценный рабочий стол для каждого эксперта</p>
+        <div className="landing-workspace-layout">
+          <div className="landing-video-placeholder landing-video-placeholder--inline">
+            <video
+              ref={videoRef}
+              className="landing-video-placeholder__video"
+              src="/videos/WorkspaceDemo.mp4"
+              muted
+              loop
+              playsInline
+            />
+          </div>
+          <WorkspaceLabels isVisible={isVisible} />
+        </div>
+      </div>
+    </section>
   )
 }
 
@@ -141,31 +197,27 @@ export default function LandingFeatures() {
         <div className="landing-container">
           <h2 className="landing-section__heading">Подбор эксперта</h2>
           <p className="landing-section__sub">От парсинга канала до готового оффера — за минуты, а не дни</p>
+          <div className="landing-video-placeholder">
+            <video
+              className="landing-video-placeholder__video"
+              src="/videos/ExpertDemo.mp4"
+              autoPlay
+              muted
+              loop
+              playsInline
+            />
+          </div>
           <div className="landing-glass-grid landing-glass-grid--3">
             {expertFeatures.map((f, i) => (
               <GlassCard key={f.title} {...f} index={i} />
             ))}
           </div>
           <AutoSearchBanner data={autoSearch} />
-          <VideoPlaceholder />
         </div>
       </section>
 
       {/* ── Section 2: Workspace ── */}
-      <section className="landing-section landing-section--alt" id="workspace" data-reveal>
-        <div className="landing-container">
-          <h2 className="landing-section__heading">Работа с экспертом</h2>
-          <p className="landing-section__sub">Полноценный рабочий стол для каждого эксперта</p>
-          <div className="landing-workspace-layout">
-            <VideoPlaceholder className="landing-video-placeholder--inline" />
-            <div className="landing-workspace-widgets">
-              {workspaceWidgets.map((w, i) => (
-                <GlassCard key={w.title} {...w} index={i} />
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
+      <WorkspaceSection />
 
       {/* ── Section 3: Tools ── */}
       <section className="landing-section" id="tools" data-reveal>

@@ -26,20 +26,19 @@ export default function LandingHeader() {
 
         <nav className={`landing-header__nav${mobileOpen ? ' open' : ''}`}>
           <button className="landing-header__nav-link" onClick={() => scrollTo('experts')}>Поиск эксперта</button>
-          <button className="landing-header__nav-link" onClick={() => scrollTo('workspace')}>Рабочий стол</button>
+          <button className="landing-header__nav-link" onClick={() => scrollTo('workspace')}>Работа с экспертом</button>
           <button className="landing-header__nav-link" onClick={() => scrollTo('tools')}>Инструменты</button>
-          <button className="landing-header__nav-link" onClick={() => scrollTo('pricing')}>Цены</button>
 
           {/* CTA inside mobile overlay */}
           <div className="landing-header__mobile-cta">
             <Link to="/login" className="landing-btn landing-btn--ghost landing-btn--block" onClick={() => setMobileOpen(false)}>Войти</Link>
-            <Link to="/register" className="landing-btn landing-btn--solid landing-btn--block" onClick={() => setMobileOpen(false)}>Начать бесплатно</Link>
+            <Link to="/register" className="landing-btn landing-btn--solid landing-btn--block" onClick={() => setMobileOpen(false)}>Начать</Link>
           </div>
         </nav>
 
         <div className="landing-header__actions">
           <Link to="/login" className="landing-btn landing-btn--ghost">Войти</Link>
-          <Link to="/register" className="landing-btn landing-btn--solid">Начать бесплатно</Link>
+          <Link to="/register" className="landing-btn landing-btn--solid">Начать</Link>
         </div>
 
         <button

@@ -2,8 +2,7 @@ import React, { useEffect, useRef } from 'react'
 import LandingHeader from './LandingHeader'
 import LandingHero from './LandingHero'
 import LandingFeatures from './LandingFeatures'
-import LandingPricing from './LandingPricing'
-import LandingCTA from './LandingCTA'
+
 import LandingFooter from './LandingFooter'
 import './LandingPage.css'
 
@@ -35,8 +34,7 @@ export default function LandingPage() {
       <LandingHeader />
       <LandingHero />
       <LandingFeatures />
-      <LandingPricing />
-      <LandingCTA />
+
       <LandingFooter />
     </div>
   )

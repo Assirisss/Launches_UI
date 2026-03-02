@@ -23,7 +23,7 @@ function LoginPage() {
       localStorage.setItem('user', JSON.stringify(data.user));
 
       // Redirect to main page
-      navigate('/');
+      navigate('/expert-selection');
     } catch (err) {
       console.error('Login error:', err);
       setError(err.response?.data?.detail || 'Ошибка входа. Проверьте email и пароль.');

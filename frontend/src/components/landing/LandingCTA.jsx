@@ -11,7 +11,7 @@ export default function LandingCTA() {
           Присоединяйтесь к продюсерам, которые уже используют AI для своих запусков
         </p>
         <Link to="/register" className="landing-btn landing-btn--solid landing-btn--lg">
-          Начать бесплатно
+          Начать
         </Link>
       </div>
     </section>

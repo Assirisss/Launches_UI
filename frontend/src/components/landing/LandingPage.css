@@ -648,6 +648,7 @@
   position: relative;
   aspect-ratio: 16 / 9;
   margin-top: 32px;
+  margin-bottom: 32px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -750,11 +751,36 @@
   font-weight: 500;
 }
 
+.landing-video-placeholder__video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+  display: block;
+}
+
+/* Убираем декоративные оверлеи когда внутри реальное видео */
+.landing-video-placeholder:has(video)::before,
+.landing-video-placeholder:has(video)::after,
+.landing-video-placeholder:has(video):hover::before,
+.landing-video-placeholder:has(video):hover::after {
+  display: none;
+}
+
+/* На hover — убираем сдвиг и box-shadow-эффект (чтобы border не светился) */
+.landing-video-placeholder:has(video):hover {
+  transform: none;
+  box-shadow:
+    0 4px 20px rgba(0, 0, 0, 0.25),
+    0 1px 4px rgba(0, 0, 0, 0.15),
+    inset 0 -4px 12px rgba(0, 0, 0, 0.15);
+}
+
 /* Inline variant for workspace grid */
 .landing-video-placeholder--inline {
-  aspect-ratio: auto;
-  min-height: 300px;
-  height: 100%;
+  aspect-ratio: 16 / 9;
+  min-height: unset;
+  height: auto;
   margin-top: 0;
 }
 
@@ -776,33 +802,53 @@
    =================================================================== */
 .landing-workspace-layout {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 32px;
-  align-items: start;
+  grid-template-columns: 1fr 200px;
+  gap: 40px;
+  align-items: center;
 }
 
-.landing-workspace-widgets {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 16px;
+.landing-workspace-labels {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
-/* Smaller cards for workspace widgets grid */
-.landing-workspace-widgets .landing-glass-card {
-  padding: 20px 18px;
-  gap: 8px;
+.landing-workspace-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  cursor: default;
+  transition: background 0.2s;
 }
 
-.landing-workspace-widgets .landing-glass-card__icon {
-  font-size: 24px;
+.landing-workspace-label__dot {
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.25);
+  background: transparent;
+  transition: background 0.2s, border-color 0.2s;
 }
 
-.landing-workspace-widgets .landing-glass-card__title {
-  font-size: 15px;
+.landing-workspace-label__text {
+  font-size: 14px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.4);
+  transition: color 0.2s;
+  white-space: nowrap;
 }
 
-.landing-workspace-widgets .landing-glass-card__text {
-  font-size: 13px;
+/* Active state (toggled by JS in sync with video) */
+.landing-workspace-label.is-active .landing-workspace-label__dot {
+  background: rgba(255, 255, 255, 0.9);
+  border-color: rgba(255, 255, 255, 0.9);
+}
+
+.landing-workspace-label.is-active .landing-workspace-label__text {
+  color: rgba(255, 255, 255, 0.95);
 }
 
 /* ===================================================================
@@ -1085,15 +1131,21 @@
 
   .landing-workspace-layout {
     grid-template-columns: 1fr;
-    gap: 28px;
+    gap: 24px;
   }
 
-  .landing-workspace-widgets {
-    grid-template-columns: repeat(3, 1fr);
+  .landing-workspace-labels {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 8px;
   }
 
-  .landing-video-placeholder--inline {
-    min-height: 260px;
+  .landing-workspace-label {
+    padding: 6px 10px;
+  }
+
+  .landing-workspace-label__text {
+    font-size: 13px;
   }
 
   .landing-footer__grid {
@@ -1176,14 +1228,6 @@
 
   .landing-workspace-layout {
     grid-template-columns: 1fr;
-  }
-
-  .landing-workspace-widgets {
-    grid-template-columns: repeat(2, 1fr);
-  }
-
-  .landing-video-placeholder--inline {
-    min-height: 200px;
   }
 
   .landing-pricing-grid {

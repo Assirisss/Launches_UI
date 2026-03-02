@@ -784,16 +784,16 @@ function AutoSearch() {
             <table className="auto-search-table">
               <thead>
                 <tr>
-                  <th>Статус</th>
-                  <th>#</th>
-                  <th>Канал</th>
-                  <th>Название</th>
-                  <th>Описание</th>
-                  <th>Подписчики</th>
-                  <th>Просмотры посл. поста</th>
-                  <th>Вовлеченность</th>
-                  <th>Действия</th>
-                  <th></th>
+                  <th className="cell-status">Статус</th>
+                  <th className="cell-number">#</th>
+                  <th className="cell-channel">Канал</th>
+                  <th className="cell-title">Название</th>
+                  <th className="cell-description">Описание</th>
+                  <th className="cell-subscribers">Подписчики</th>
+                  <th className="cell-views">Просмотры посл. поста</th>
+                  <th className="cell-engagement">Вовлеченность</th>
+                  <th className="cell-send-to-experts">Действия</th>
+                  <th className="cell-actions"></th>
                 </tr>
               </thead>
               <tbody>

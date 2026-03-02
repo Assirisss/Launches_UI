@@ -24,9 +24,9 @@
 .audience-header h1 {
   margin: 0;
   color: #ffffff;
-  font-size: 32px;
+  font-size: 28px;
   font-weight: 700;
-  letter-spacing: -0.8px;
+  letter-spacing: -0.5px;
 }
 
 .header-right {
@@ -885,7 +885,7 @@ tr:hover .row-actions {
   }
 
   .audience-header h1 {
-    font-size: 26px;
+    font-size: 22px;
   }
 
   .template-section {

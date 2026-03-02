@@ -11,7 +11,7 @@ const plans = [
       '1 эксперт',
       'Библиотека знаний',
     ],
-    cta: 'Начать бесплатно',
+    cta: 'Начать',
     to: '/register',
     highlighted: false,
   },
