@@ -108,10 +108,9 @@ class BotManager:
             # Include router in dispatcher
             self.dispatcher.include_router(router)
 
-            # Store state
+            # Store state — do NOT store plain-text token; Bot object holds it internally
             self.bots[bot_id] = bot
             self.bot_configs[bot_id] = {
-                "token": token,
                 "questions": questions,
                 "admin_user_id": admin_user_id,
                 "welcome_message": welcome_message,

@@ -468,6 +468,17 @@ async def _load_questions_config(bot_id: str) -> List[dict]:
         return questions
 
 
+async def _get_bot_encrypted_token(admin_user_id: str) -> Optional[str]:
+    """Fetch the raw encrypted token for the admin's bot (for passing to Worker API)."""
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        row = await conn.fetchrow(
+            "SELECT bot_token_encrypted FROM telegram_bots WHERE admin_user_id = $1",
+            admin_user_id,
+        )
+        return row["bot_token_encrypted"] if row else None
+
+
 async def start_bot_container(admin_user_id: str) -> dict:
     """
     Start bot via Telegram Worker API.
@@ -482,7 +493,7 @@ async def start_bot_container(admin_user_id: str) -> dict:
         ValueError: If bot not configured, already running, or not owned by admin
         Exception: If Worker API fails
     """
-    bot = await get_bot_config(admin_user_id, decrypt_token=True)
+    bot = await get_bot_config(admin_user_id)
     if not bot:
         raise ValueError("No bot configured or you don't have permission to access it")
 
@@ -561,10 +572,15 @@ async def start_bot_container(admin_user_id: str) -> dict:
 
     logger.info(f"Starting bot {bot['id']} via Worker API")
 
+    # Fetch encrypted token — send to Worker as-is so plain text never crosses the wire
+    encrypted_token = await _get_bot_encrypted_token(admin_user_id)
+    if not encrypted_token:
+        raise ValueError("Bot token not found")
+
     # Call Worker API with retry (3 attempts, exponential backoff)
     request_payload = {
         "bot_id": bot["id"],
-        "token": bot["bot_token"],
+        "encrypted_token": encrypted_token,
         "questions": questions_config,
         "admin_user_id": admin_user_id,
         "welcome_message": bot.get("welcome_message", "Добро пожаловать! 👋"),

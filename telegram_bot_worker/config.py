@@ -36,3 +36,10 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+
+# Validate required secrets at startup — fail fast rather than silently allow unauthenticated access
+if not settings.worker_auth_secret:
+    raise ValueError(
+        "WORKER_AUTH_SECRET is required and cannot be empty. "
+        "Generate one with: openssl rand -hex 32"
+    )

@@ -2,6 +2,7 @@
 import asyncio
 import os
 import re
+import stat
 import logging
 from datetime import datetime, timedelta
 from typing import List, Dict, Optional
@@ -60,6 +61,14 @@ def _get_session_path(user_id: str) -> str:
             f"Failed to create telegram sessions directory '{session_dir}': {e}"
         )
 
+    # Fix permissions if directory already existed with wrong mode
+    current_mode = stat.S_IMODE(os.stat(session_dir).st_mode)
+    if current_mode != 0o700:
+        try:
+            os.chmod(session_dir, 0o700)
+        except OSError as e:
+            logger.warning(f"Failed to fix permissions on sessions directory '{session_dir}': {e}")
+
     session_name = f"telegram_session_{user_id}"
     return os.path.join(session_dir, session_name)
 
@@ -113,8 +122,13 @@ async def get_telegram_client(user_id: str) -> TelegramClient:
             session_path = _get_session_path(user_id)
 
             logger.info(f"Initializing Telegram client for user {user_id} with session: {session_path}")
-            _clients[user_id] = TelegramClient(session_path, api_id_int, api_hash)
-            _secure_session_file(session_path)
+            # Set restrictive umask so Telethon creates session file with 0o600 (no world-readable)
+            old_umask = os.umask(0o177)
+            try:
+                _clients[user_id] = TelegramClient(session_path, api_id_int, api_hash)
+            finally:
+                os.umask(old_umask)
+            _secure_session_file(session_path)  # also chmod any pre-existing file
             logger.info(f"Telegram client initialized for user {user_id}")
 
         return _clients[user_id]

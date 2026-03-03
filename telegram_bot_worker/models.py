@@ -37,7 +37,7 @@ class CompletionMediaData(BaseModel):
 class AddBotRequest(BaseModel):
     """Request to add a bot."""
     bot_id: str
-    token: str
+    encrypted_token: str  # Fernet-encrypted bot token — decrypted by Worker before use
     questions: List[Dict[str, Any]] = Field(default_factory=list)
     admin_user_id: str
 

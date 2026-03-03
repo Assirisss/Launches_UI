@@ -1,6 +1,7 @@
 """Worker Control API endpoints."""
 import logging
 from typing import Dict, Any
+from cryptography.fernet import Fernet, InvalidToken
 from fastapi import APIRouter, HTTPException, Depends, Header
 
 from bot_manager import BotManager
@@ -12,6 +13,9 @@ from models import (
     WorkerBotsResponse,
     WorkerHealthResponse,
 )
+
+# Cipher for decrypting bot tokens received from the backend
+_cipher = Fernet(settings.bot_token_encryption_key.encode()) if settings.bot_token_encryption_key else None
 
 logger = logging.getLogger(__name__)
 
@@ -31,15 +35,12 @@ def get_sync_service() -> DatabaseSyncService:
     return sync_service
 
 
-def verify_worker_secret(x_worker_secret: str = Header(default="")) -> str:
+def verify_worker_secret(x_worker_secret: str = Header(...)) -> str:
     """Verify the worker authentication secret.
 
     Raises:
         HTTPException: If secret is missing or invalid
     """
-    if not settings.worker_auth_secret:
-        # If no secret configured, skip auth (backwards-compatible for dev)
-        return ""
     if x_worker_secret != settings.worker_auth_secret:
         raise HTTPException(
             status_code=403,
@@ -73,10 +74,19 @@ async def add_or_update_bot(
 
     logger.info(f"API: Adding/updating bot {bot_id}")
 
+    # Decrypt token — backend sends it encrypted to avoid transmitting plain text over the wire
+    if _cipher is None:
+        raise HTTPException(status_code=500, detail="Token encryption key not configured")
+    try:
+        plain_token = _cipher.decrypt(request.encrypted_token.encode()).decode()
+    except (InvalidToken, Exception) as e:
+        logger.error(f"Failed to decrypt token for bot {bot_id}: {type(e).__name__}")
+        raise HTTPException(status_code=400, detail="Invalid encrypted token")
+
     try:
         await bot_manager.add_bot(
             bot_id=request.bot_id,
-            token=request.token,
+            token=plain_token,
             questions=request.questions,
             admin_user_id=request.admin_user_id,
             welcome_message=request.welcome_message,
@@ -212,8 +222,8 @@ async def health_check(
             await conn.fetchval("SELECT 1")
     except Exception as e:
         db_connected = False
-        error_msg = f"Database connection failed: {str(e)}"
-        logger.warning(f"Health check: {error_msg}")
+        logger.warning(f"Health check: Database connection failed: {e}")
+        error_msg = "Database connection failed"
 
     # Determine overall health status
     polling_healthy = bot_manager.polling_healthy

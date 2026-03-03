@@ -1,4 +1,5 @@
 """Telegram authentication router for per-user session management."""
+import asyncio
 import logging
 import re
 from typing import Optional
@@ -89,7 +90,7 @@ async def get_auth_status(current_user: dict = Depends(get_current_user)):
 
         # Connect if not connected
         if not client.is_connected():
-            await client.connect()
+            await asyncio.wait_for(client.connect(), timeout=10.0)
 
         # Check authorization
         is_authorized = await client.is_user_authorized()
@@ -159,7 +160,7 @@ async def send_auth_code(
 
         # Connect if not connected
         if not client.is_connected():
-            await client.connect()
+            await asyncio.wait_for(client.connect(), timeout=10.0)
 
         # Check if already authorized
         if await client.is_user_authorized():
@@ -170,7 +171,7 @@ async def send_auth_code(
                 await remove_telegram_client(user_id)
                 client = await get_telegram_client(user_id)
                 if not client.is_connected():
-                    await client.connect()
+                    await asyncio.wait_for(client.connect(), timeout=10.0)
             else:
                 return {
                     "message": "Already authorized",
@@ -233,7 +234,7 @@ async def verify_auth_code(
 
         # Connect if not connected
         if not client.is_connected():
-            await client.connect()
+            await asyncio.wait_for(client.connect(), timeout=10.0)
 
         # Try to sign in with code
         try:
@@ -273,7 +274,8 @@ async def verify_auth_code(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error verifying Telegram auth code for user {user_id}: {e}", exc_info=True)
+        # Do NOT use exc_info=True here — traceback may contain 2FA password from call frames
+        logger.error(f"Error verifying Telegram auth code for user {user_id}: {type(e).__name__}: {e}")
         await record_failed_attempt(f"tg_verify:{user_id}", ip_address)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

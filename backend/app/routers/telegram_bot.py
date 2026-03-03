@@ -132,7 +132,7 @@ async def create_bot(
         logger.error(f"Error creating bot: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error creating bot: {str(e)}"
+            detail="Internal server error"
         )
 
 
@@ -169,7 +169,7 @@ async def get_bot(admin_user: dict = Depends(get_current_active_pro_or_admin)):
         logger.error(f"Error getting bot: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error getting bot: {str(e)}"
+            detail="Internal server error"
         )
 
 
@@ -214,7 +214,7 @@ async def update_bot(
         logger.error(f"Error updating bot: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error updating bot: {str(e)}"
+            detail="Internal server error"
         )
 
 
@@ -249,7 +249,7 @@ async def delete_bot(admin_user: dict = Depends(get_current_active_pro_or_admin)
         logger.error(f"Error deleting bot: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error deleting bot: {str(e)}"
+            detail="Internal server error"
         )
 
 
@@ -281,7 +281,7 @@ async def start_bot(admin_user: dict = Depends(get_current_active_pro_or_admin))
         logger.error(f"Error starting bot: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error starting bot: {str(e)}"
+            detail="Internal server error"
         )
 
 
@@ -311,7 +311,7 @@ async def stop_bot(admin_user: dict = Depends(get_current_active_pro_or_admin)):
         logger.error(f"Error stopping bot: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error stopping bot: {str(e)}"
+            detail="Internal server error"
         )
 
 
@@ -334,7 +334,7 @@ async def get_status(admin_user: dict = Depends(get_current_active_pro_or_admin)
         logger.error(f"Error getting bot status: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error getting bot status: {str(e)}"
+            detail="Internal server error"
         )
 
 
@@ -395,7 +395,7 @@ async def add_question(
         logger.error(f"Error adding question: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error adding question: {str(e)}"
+            detail="Internal server error"
         )
 
 
@@ -449,7 +449,7 @@ async def update_question_endpoint(
         logger.error(f"Error updating question: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error updating question: {str(e)}"
+            detail="Internal server error"
         )
 
 
@@ -490,7 +490,7 @@ async def delete_question_endpoint(
         logger.error(f"Error deleting question: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error deleting question: {str(e)}"
+            detail="Internal server error"
         )
 
 
@@ -525,7 +525,7 @@ async def list_questions(admin_user: dict = Depends(get_current_active_pro_or_ad
         logger.error(f"Error getting questions: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error getting questions: {str(e)}"
+            detail="Internal server error"
         )
 
 
@@ -574,7 +574,7 @@ async def reorder_questions(
         logger.error(f"Error reordering questions: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error reordering questions: {str(e)}"
+            detail="Internal server error"
         )
 
 
@@ -628,7 +628,7 @@ async def get_responses(
         logger.error(f"Error getting responses: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error getting responses: {str(e)}"
+            detail="Internal server error"
         )
 
 
@@ -660,7 +660,7 @@ async def get_stats(admin_user: dict = Depends(get_current_active_pro_or_admin))
         logger.error(f"Error getting response stats: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error getting response stats: {str(e)}"
+            detail="Internal server error"
         )
 
 
@@ -705,7 +705,7 @@ async def export_responses(admin_user: dict = Depends(get_current_active_pro_or_
         logger.error(f"Error exporting responses: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error exporting responses: {str(e)}"
+            detail="Internal server error"
         )
 
 
@@ -742,7 +742,7 @@ async def delete_all_responses(admin_user: dict = Depends(get_current_active_pro
         logger.error(f"Error deleting responses: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error deleting responses: {str(e)}"
+            detail="Internal server error"
         )
 
 
@@ -774,5 +774,5 @@ async def get_answer_distribution(admin_user: dict = Depends(get_current_active_
         logger.error(f"Error getting answer distribution: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error getting answer distribution: {str(e)}"
+            detail="Internal server error"
         )
