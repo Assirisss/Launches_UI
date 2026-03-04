@@ -10,6 +10,7 @@ function RegisterPage() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
@@ -28,10 +29,15 @@ function RegisterPage() {
       return;
     }
 
+    if (!acceptedTerms) {
+      setError('Необходимо принять условия оферты и политику конфиденциальности');
+      return;
+    }
+
     setLoading(true);
 
     try {
-      const data = await authAPI.register(username, email, password);
+      const data = await authAPI.register(username, email, password, acceptedTerms);
 
       // Registration successful - redirect to email verification page
       navigate('/verify-email', { 
@@ -121,7 +127,24 @@ function RegisterPage() {
             />
           </div>
 
-          <button type="submit" className="auth-button" disabled={loading}>
+          <div className="form-group-checkbox">
+            <label className="checkbox-label">
+              <input
+                type="checkbox"
+                checked={acceptedTerms}
+                onChange={(e) => setAcceptedTerms(e.target.checked)}
+                disabled={loading}
+              />
+              <span className="checkbox-text">
+                Я принимаю условия{' '}
+                <a href="/offer" target="_blank" rel="noopener noreferrer">оферты</a>
+                {' '}и{' '}
+                <a href="/privacy" target="_blank" rel="noopener noreferrer">политику конфиденциальности</a>
+              </span>
+            </label>
+          </div>
+
+          <button type="submit" className="auth-button" disabled={loading || !acceptedTerms}>
             {loading ? 'Регистрация...' : 'Зарегистрироваться'}
           </button>
         </form>

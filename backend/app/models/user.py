@@ -18,6 +18,14 @@ class UserCreate(BaseModel):
     username: str = Field(..., min_length=3, max_length=100, description="Username for login")
     email: EmailStr = Field(..., description="User email")
     password: str = Field(..., min_length=6, description="User password")
+    accepted_terms: bool = Field(..., description="User accepted offer agreement and privacy policy")
+
+    @field_validator('accepted_terms')
+    @classmethod
+    def terms_must_be_accepted(cls, v):
+        if not v:
+            raise ValueError('You must accept the offer agreement and privacy policy')
+        return v
 
 
 class UserLogin(BaseModel):

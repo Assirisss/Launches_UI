@@ -42,6 +42,11 @@ export default function LandingFooter() {
 
         <div className="landing-footer__bottom">
           <span>&copy; {new Date().getFullYear()} Launches UI. Все права защищены.</span>
+          <div className="landing-footer__legal">
+            <a href="/offer" target="_blank" rel="noopener noreferrer">Оферта</a>
+            <span className="landing-footer__legal-sep">|</span>
+            <a href="/privacy" target="_blank" rel="noopener noreferrer">Конфиденциальность</a>
+          </div>
         </div>
       </div>
     </footer>

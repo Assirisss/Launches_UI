@@ -43,6 +43,14 @@ async def init_users_table():
             except Exception as e:
                 logger.debug(f"Column is_verified may already exist: {e}")
 
+            # Add terms_accepted_at column if it doesn't exist
+            try:
+                await conn.execute("""
+                    ALTER TABLE users ADD COLUMN IF NOT EXISTS terms_accepted_at TIMESTAMP
+                """)
+            except Exception as e:
+                logger.debug(f"Column terms_accepted_at may already exist: {e}")
+
             # Create indexes
             await conn.execute("""
                 CREATE INDEX IF NOT EXISTS idx_users_username ON users(username)
@@ -66,7 +74,8 @@ async def create_user(
     password: str,
     role: UserRole = UserRole.USER,
     is_verified: bool = False,
-    is_active: bool = True
+    is_active: bool = True,
+    terms_accepted_at: Optional[datetime] = None
 ) -> dict:
     """
     Create a new user.
@@ -93,10 +102,10 @@ async def create_user(
         async with pool.acquire() as conn:
             await conn.execute(
                 """
-                INSERT INTO users (id, username, email, hashed_password, role, is_active, is_verified, created_at, updated_at)
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+                INSERT INTO users (id, username, email, hashed_password, role, is_active, is_verified, terms_accepted_at, created_at, updated_at)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
                 """,
-                user_id, username, normalized_email, hashed_password, role_value, is_active, is_verified, now, now
+                user_id, username, normalized_email, hashed_password, role_value, is_active, is_verified, terms_accepted_at, now, now
             )
 
             # Fetch the created user

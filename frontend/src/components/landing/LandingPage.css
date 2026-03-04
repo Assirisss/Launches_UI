@@ -1115,6 +1115,32 @@
   text-align: center;
   color: var(--landing-text-secondary);
   font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.landing-footer__legal {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.landing-footer__legal a {
+  color: var(--landing-text-secondary);
+  text-decoration: none;
+  font-size: 13px;
+  transition: color 0.2s;
+}
+
+.landing-footer__legal a:hover {
+  color: var(--landing-text);
+}
+
+.landing-footer__legal-sep {
+  color: rgba(255, 255, 255, 0.2);
+  font-size: 12px;
 }
 
 /* ===================================================================

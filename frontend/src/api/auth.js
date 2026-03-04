@@ -5,11 +5,12 @@ const AUTH_URL = '/api/v1';
 // Auth API
 export const authAPI = {
   // Register new user
-  async register(username, email, password) {
+  async register(username, email, password, acceptedTerms = false) {
     const response = await axiosInstance.post(`${AUTH_URL}/auth/register`, {
       username,
       email,
-      password
+      password,
+      accepted_terms: acceptedTerms
     });
     return response.data;
   },

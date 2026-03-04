@@ -23,6 +23,8 @@ import ForgotPasswordPage from './components/ForgotPasswordPage'
 import PasswordResetVerificationPage from './components/PasswordResetVerificationPage'
 import ProtectedRoute from './components/ProtectedRoute'
 import LandingPage from './components/landing/LandingPage'
+import OfferAgreementPage from './components/OfferAgreementPage'
+import PrivacyPolicyPage from './components/PrivacyPolicyPage'
 import { setupAxiosInterceptors } from './api/axiosSetup'
 import { authAPI } from './api/auth'
 import './App.css'
@@ -143,6 +145,8 @@ function App() {
           <Route path="/verify-email" element={<EmailVerificationPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/reset-password-verify" element={<PasswordResetVerificationPage />} />
+          <Route path="/offer" element={<OfferAgreementPage />} />
+          <Route path="/privacy" element={<PrivacyPolicyPage />} />
 
           {/* Landing page — public */}
           <Route path="/" element={<HomeRoute />} />
