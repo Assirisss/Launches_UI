@@ -147,11 +147,9 @@ async def _proxy_request(request: Request, path: str = "", current_user: Optiona
                     content = json.dumps(data).encode("utf-8")
                     # Update content-length header
                     response_headers["content-length"] = str(len(content))
-                except (json.JSONDecodeError, UnicodeDecodeError, Exception) as e:
+                except (json.JSONDecodeError, UnicodeDecodeError) as e:
                     # If JSON parsing fails, use original content
-                    import logging
-                    logging.warning(f"Failed to process JSON response: {e}")
-                    pass
+                    logger.warning(f"Failed to process JSON response: {e}", exc_info=True)
             
             # Return response with proper headers
             return StreamingResponse(
@@ -171,7 +169,8 @@ async def _proxy_request(request: Request, path: str = "", current_user: Optiona
             detail="LightRAG server request timeout"
         )
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Proxy error: {str(e)}")
+        logger.error(f"LightRAG proxy error: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="LightRAG proxy error")
 
 
 @router.get("/")

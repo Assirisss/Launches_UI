@@ -482,13 +482,13 @@ async def generate_post(request: PostGenerateRequest, current_user: dict = Depen
                 raise ValueError("Empty response from LLM")
 
         except ValueError as e:
-            error_msg = str(e)
-            add_log(f"Ошибка валидации: {error_msg}", "error")
-            raise HTTPException(status_code=500, detail=f"Failed to generate post: {error_msg}")
+            add_log(f"Ошибка валидации: {str(e)}", "error")
+            logger.error(f"Post generation ValueError: {e}", exc_info=True)
+            raise HTTPException(status_code=500, detail="Failed to generate post")
         except Exception as e:
             error_msg = str(e)
             error_type = type(e).__name__
-            
+
             # Обработка RetryError - извлекаем оригинальную ошибку
             if "RetryError" in error_type:
                 # RetryError содержит оригинальную ошибку в атрибуте last_attempt
@@ -502,13 +502,11 @@ async def generate_post(request: PostGenerateRequest, current_user: dict = Depen
                     original_error = str(e.__cause__)
                     add_log(f"Оригинальная ошибка из RetryError: {original_error}", "error")
                     error_msg = original_error
-            
+
             add_log(f"Ошибка при генерации поста ({error_type}): {error_msg}", "error")
-            
-            # Логируем traceback для отладки
-            import traceback
-            add_log(f"Traceback: {traceback.format_exc()}", "error")
-            raise HTTPException(status_code=500, detail=f"Failed to generate post: {error_msg}")
+
+            logger.error(f"Error generating post: {e}", exc_info=True)
+            raise HTTPException(status_code=500, detail="Failed to generate post")
 
         # Step 4: Return post as-is from LLM
         if not generated_text:
@@ -523,7 +521,8 @@ async def generate_post(request: PostGenerateRequest, current_user: dict = Depen
         raise
     except Exception as e:
         add_log(f"Критическая ошибка: {str(e)}", "error")
-        raise HTTPException(status_code=500, detail=f"Error generating post: {str(e)}")
+        logger.error(f"Critical error generating post: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Internal server error")
 
 
 @router.post("/regenerate", response_model=PostGenerateResponse)
@@ -690,5 +689,6 @@ async def regenerate_post(request: PostRegenerateRequest, current_user: dict = D
         raise
     except Exception as e:
         add_log(f"Критическая ошибка: {str(e)}", "error")
-        raise HTTPException(status_code=500, detail=f"Error regenerating post: {str(e)}")
+        logger.error(f"Critical error regenerating post: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Internal server error")
 
