@@ -444,18 +444,53 @@ class QdrantService:
 
         return transcriptions
 
-    def delete_transcription(
+    def get_transcription_by_id(
         self,
         transcription_id: str,
         collection_name: str = "transcriptions",
+    ) -> Optional[Dict[str, Any]]:
+        """Get a single transcription by ID"""
+        try:
+            client = self._get_client()
+            points = client.retrieve(
+                collection_name=collection_name,
+                ids=[transcription_id],
+                with_payload=True,
+                with_vectors=False,
+            )
+            if not points:
+                return None
+            point = points[0]
+            return {
+                "id": str(point.id),
+                "user_id": point.payload.get("user_id", ""),
+                **point.payload,
+            }
+        except Exception:
+            return None
+
+    def delete_transcription(
+        self,
+        transcription_id: str,
+        user_id: Optional[str] = None,
+        collection_name: str = "transcriptions",
     ) -> bool:
-        """Delete transcription from collection"""
+        """Delete transcription from collection. If user_id provided, verifies ownership first."""
         try:
             name = collection_name
             client = self._get_client()
+
+            if user_id:
+                transcription = self.get_transcription_by_id(transcription_id, name)
+                if not transcription:
+                    return False
+                if transcription.get("user_id") != user_id:
+                    return False
+
             client.delete(collection_name=name, points_selector=[transcription_id])
             return True
-        except Exception:
+        except Exception as e:
+            logger.error(f"Failed to delete transcription {transcription_id}: {e}", exc_info=True)
             return False
 
     def init_default_collections(self) -> None:

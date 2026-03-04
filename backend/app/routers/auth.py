@@ -73,7 +73,8 @@ async def register_user(user_data: UserCreate):
             email=user_data.email,
             password=user_data.password,
             role=role,
-            is_verified=False
+            is_verified=False,
+            terms_accepted_at=datetime.utcnow()
         )
 
         # Generate and send verification code
@@ -105,10 +106,10 @@ async def register_user(user_data: UserCreate):
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error registering user: {e}")
+        logger.error(f"Error registering user: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to register user: {str(e)}"
+            detail="Failed to register user"
         )
 
 
@@ -191,10 +192,10 @@ async def verify_email(verification_data: EmailVerificationCode):
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error verifying email: {e}")
+        logger.error(f"Error verifying email: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to verify email: {str(e)}"
+            detail="Failed to verify email"
         )
 
 
@@ -248,10 +249,10 @@ async def resend_verification(user_id: str):
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error resending verification code: {e}")
+        logger.error(f"Error resending verification code: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to resend verification code: {str(e)}"
+            detail="Failed to resend verification code"
         )
 
 
@@ -266,10 +267,10 @@ async def get_user_verification_status(user_id: str):
         return status_info
         
     except Exception as e:
-        logger.error(f"Error getting verification status: {e}")
+        logger.error(f"Error getting verification status: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to get verification status: {str(e)}"
+            detail="Failed to get verification status"
         )
 
 
@@ -346,10 +347,10 @@ async def login(user_data: UserLogin, request: Request):
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error during login: {e}")
+        logger.error(f"Error during login: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to login: {str(e)}"
+            detail="Failed to login"
         )
 
 
@@ -386,13 +387,14 @@ async def get_users(current_user: dict = Depends(get_current_user)):
         elif user_role in ["admin", "pro"] and user_group_id:
             users = await list_users(group_id=user_group_id)
         else:
-            users = await list_users()
+            # Regular users without group can only see themselves
+            users = [current_user]
         return users
     except Exception as e:
-        logger.error(f"Error getting users: {e}")
+        logger.error(f"Error getting users: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to retrieve users: {str(e)}"
+            detail="Failed to retrieve users"
         )
 
 
@@ -439,10 +441,10 @@ async def change_password(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error changing password: {e}")
+        logger.error(f"Error changing password: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to change password: {str(e)}"
+            detail="Failed to change password"
         )
 
 
@@ -486,10 +488,10 @@ async def forgot_password(request_data: ForgotPasswordRequest):
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error in forgot password: {e}")
+        logger.error(f"Error in forgot password: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to process password reset request: {str(e)}"
+            detail="Failed to process password reset request"
         )
 
 
@@ -519,10 +521,10 @@ async def verify_password_reset_code(request_data: VerifyResetCodeRequest):
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error verifying reset code: {e}")
+        logger.error(f"Error verifying reset code: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to verify reset code: {str(e)}"
+            detail="Failed to verify reset code"
         )
 
 
@@ -553,10 +555,10 @@ async def reset_password(request_data: ResetPasswordRequest):
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error resetting password: {e}")
+        logger.error(f"Error resetting password: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to reset password: {str(e)}"
+            detail="Failed to reset password"
         )
 
 
@@ -603,10 +605,10 @@ async def resend_password_reset_code(user_id: str):
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error resending reset code: {e}")
+        logger.error(f"Error resending reset code: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to resend reset code: {str(e)}"
+            detail="Failed to resend reset code"
         )
 
 
@@ -620,8 +622,8 @@ async def get_password_reset_status(user_id: str):
         return status_data
 
     except Exception as e:
-        logger.error(f"Error getting reset status: {e}")
+        logger.error(f"Error getting reset status: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to get reset status: {str(e)}"
+            detail="Failed to get reset status"
         )

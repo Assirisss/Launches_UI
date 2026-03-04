@@ -20,7 +20,7 @@ from pypdf import PdfReader
 
 from backend.app.models.document import SearchResult
 from backend.app.services import ChunkingService, EmbeddingService, QdrantService
-from backend.app.core.dependencies import get_current_user
+from backend.app.core.dependencies import get_current_user, get_current_active_admin
 
 router = APIRouter(prefix="/books", tags=["Books"])
 logger = logging.getLogger(__name__)
@@ -182,7 +182,8 @@ async def upload_book(
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Error uploading book: {str(e)}")
+        logger.error(f"Error uploading book: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Error uploading book")
 
 
 @router.post("/upload-file")
@@ -236,7 +237,8 @@ async def upload_book_file(
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Error processing file: {str(e)}")
+        logger.error(f"Error processing file: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Error processing file")
 
 
 @router.post("/search", response_model=List[SearchResult])
@@ -272,29 +274,32 @@ async def search_books(
 
         return results
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Error searching books: {str(e)}")
+        logger.error(f"Error searching books: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Error searching books")
 
 
 @router.get("/collections")
-async def get_collections():
-    """Get list of all Qdrant collections"""
+async def get_collections(current_user: dict = Depends(get_current_active_admin)):
+    """Get list of all Qdrant collections (admin only)"""
     try:
         qdrant = get_qdrant_service()
         collections = qdrant.get_collections()
         return {"collections": collections}
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Error getting collections: {str(e)}")
+        logger.error(f"Error getting collections: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Error getting collections")
 
 
 @router.get("/collection/{collection_name}")
-async def get_collection_info(collection_name: str):
-    """Get information about a specific collection"""
+async def get_collection_info(collection_name: str, current_user: dict = Depends(get_current_active_admin)):
+    """Get information about a specific collection (admin only)"""
     try:
         qdrant = get_qdrant_service()
         info = qdrant.get_collection_info(collection_name)
         return info
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Error getting collection info: {str(e)}")
+        logger.error(f"Error getting collection info: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Error getting collection info")
 
 
 @router.get("/test")
@@ -313,10 +318,10 @@ async def qdrant_status():
         status = qdrant.test_connection()
         return status
     except Exception as e:
-        logger.error(f"Error checking Qdrant status: {str(e)}", exc_info=True)
+        logger.error(f"Error checking Qdrant status: {e}", exc_info=True)
         return {
             "status": "error",
-            "error": str(e)
+            "error": "Failed to check Qdrant status"
         }
 
 
@@ -350,8 +355,8 @@ async def list_books(
         logger.info(f"[list_books] get_books completed, returning {len(books)} books")
         return {"books": books}
     except Exception as e:
-        logger.error(f"[list_books] Error getting books list: {str(e)}", exc_info=True)
-        raise HTTPException(status_code=500, detail=f"Error getting books list: {str(e)}")
+        logger.error(f"[list_books] Error getting books list: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Error getting books list")
 
 
 @router.delete("/collection/{collection_name}")
@@ -365,7 +370,8 @@ async def delete_collection(collection_name: str):
         else:
             raise HTTPException(status_code=404, detail=f"Collection '{collection_name}' not found")
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Error deleting collection: {str(e)}")
+        logger.error(f"Error deleting collection: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Error deleting collection")
 
 
 @router.delete("/{book_id}")
@@ -423,5 +429,5 @@ async def delete_book(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"[delete_book] Error deleting book {book_id}: {str(e)}", exc_info=True)
-        raise HTTPException(status_code=500, detail=f"Error deleting book: {str(e)}")
+        logger.error(f"[delete_book] Error deleting book {book_id}: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Error deleting book")

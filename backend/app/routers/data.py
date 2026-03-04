@@ -114,7 +114,7 @@ async def split_audio_file(file: UploadFile = File(...), chunk_duration: int = N
                 logger.error(f"FFmpeg stdout: {result.stdout}")
                 raise HTTPException(
                     status_code=500,
-                    detail=f"FFmpeg error: {result.stderr[:500]}"
+                    detail="FFmpeg processing error"
                 )
             
             # Find all created chunks
@@ -197,10 +197,8 @@ async def split_audio_file(file: UploadFile = File(...), chunk_duration: int = N
     except HTTPException:
         raise
     except Exception as e:
-        import traceback
-        error_trace = traceback.format_exc()
-        logger.error(f"Error splitting file: {str(e)}\n{error_trace}")
-        raise HTTPException(status_code=500, detail=f"Error splitting file: {str(e)}")
+        logger.error(f"Error splitting file: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Error splitting file")
     finally:
         # Cleanup
         if os.path.exists(temp_dir):
@@ -248,8 +246,8 @@ async def save_transcription(request: SaveTranscriptionRequest, current_user: di
             "message": "Transcription saved successfully"
         }
     except Exception as e:
-        logger.error(f"Error saving transcription: {str(e)}", exc_info=True)
-        raise HTTPException(status_code=500, detail=f"Error saving transcription: {str(e)}")
+        logger.error(f"Error saving transcription: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Error saving transcription")
 
 
 @router.get("/transcriptions")
@@ -279,24 +277,26 @@ async def get_transcriptions(
             "count": len(transcriptions)
         }
     except Exception as e:
-        logger.error(f"Error getting transcriptions: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Error getting transcriptions: {str(e)}")
+        logger.error(f"Error getting transcriptions: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Error getting transcriptions")
 
 
 @router.delete("/transcriptions/{transcription_id}")
-async def delete_transcription(transcription_id: str):
+async def delete_transcription(transcription_id: str, current_user: dict = Depends(get_current_user)):
     """
-    Delete transcription from Qdrant
+    Delete transcription from Qdrant (only if owned by current user)
 
     Args:
         transcription_id: Transcription ID to delete
+        current_user: Current authenticated user
 
     Returns:
         Success message
     """
     try:
         qdrant = get_qdrant_service()
-        deleted = qdrant.delete_transcription(transcription_id=transcription_id)
+        user_id = current_user["id"]
+        deleted = qdrant.delete_transcription(transcription_id=transcription_id, user_id=user_id)
 
         if deleted:
             return {"message": "Transcription deleted successfully"}
@@ -305,5 +305,5 @@ async def delete_transcription(transcription_id: str):
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error deleting transcription: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Error deleting transcription: {str(e)}")
+        logger.error(f"Error deleting transcription: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Error deleting transcription")
