@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import DatePicker from './DatePicker';
+import ConfirmModal from './ConfirmModal';
 
 function ContentPlanSidePanel({ mode, formData, setFormData, onSave, onDelete, onClose }) {
   const [isOpen, setIsOpen] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
   // Slide in on mount
   useEffect(() => {
@@ -34,9 +36,12 @@ function ContentPlanSidePanel({ mode, formData, setFormData, onSave, onDelete, o
   };
 
   const handleDelete = () => {
-    if (window.confirm('Удалить этот пост?')) {
-      onDelete();
-    }
+    setShowDeleteConfirm(true);
+  };
+
+  const confirmDelete = () => {
+    setShowDeleteConfirm(false);
+    onDelete();
   };
 
   const isEdit = mode === 'edit';
@@ -127,6 +132,15 @@ function ContentPlanSidePanel({ mode, formData, setFormData, onSave, onDelete, o
           </div>
         </div>
       </div>
+      <ConfirmModal
+        open={showDeleteConfirm}
+        title="Удаление поста"
+        message="Удалить этот пост?"
+        confirmText="Удалить"
+        danger
+        onConfirm={confirmDelete}
+        onCancel={() => setShowDeleteConfirm(false)}
+      />
     </>
   );
 }

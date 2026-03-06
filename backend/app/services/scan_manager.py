@@ -26,6 +26,8 @@ class ScanTask:
         self.cancelled = False
         self.found_so_far = 0
         self.total_processed = 0
+        self.last_message = ""
+        self.last_channel = ""
 
     def is_expired(self, ttl_hours: int = 2) -> bool:
         """Check if task TTL has expired."""
@@ -60,7 +62,7 @@ class ScanManager:
         return task_id
 
     async def add_websocket(self, task_id: str, websocket: WebSocket) -> bool:
-        """Add WebSocket to task."""
+        """Add WebSocket to task. Sends current progress on reconnect."""
         # Check task existence with retry for race condition
         max_retries = 3
         retry_delay = 0.1
@@ -71,7 +73,22 @@ class ScanManager:
                     if task_id in self.tasks:  # Double check under lock
                         self.tasks[task_id].websockets.add(websocket)
                         logger.info(f"WebSocket connected to scan task {task_id} (attempt {attempt + 1})")
-                        return True
+
+                # Send current progress to the newly connected WebSocket
+                task = self.tasks.get(task_id)
+                if task:
+                    try:
+                        await websocket.send_json({
+                            "type": "progress",
+                            "found_so_far": task.found_so_far,
+                            "total_processed": task.total_processed,
+                            "message": task.last_message or "Сканирование...",
+                            "current_channel": task.last_channel
+                        })
+                    except Exception as e:
+                        logger.error(f"Error sending initial progress to reconnected WebSocket: {e}")
+
+                return True
 
             if attempt < max_retries - 1:
                 logger.debug(f"Task {task_id} not found, retrying in {retry_delay}s (attempt {attempt + 1}/{max_retries})")
@@ -101,6 +118,8 @@ class ScanManager:
         # Update task state
         task.found_so_far = update.found_so_far
         task.total_processed = update.total_processed
+        task.last_message = update.message
+        task.last_channel = update.current_channel or ""
 
         # Send to all connected WebSockets
         disconnected = set()

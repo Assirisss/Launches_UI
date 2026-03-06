@@ -118,14 +118,40 @@ async def record_usage(user_id: str, usage_type: str, endpoint: str):
 
 async def get_usage_stats(user_id: str) -> Dict[str, Any]:
     """Get usage statistics for the current user (for Settings page)."""
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        rows = await conn.fetch("""
+            SELECT
+                t.usage_type,
+                COALESCE(ul.daily_limit, NULL) AS custom_daily_limit,
+                COALESCE(ul.monthly_limit, NULL) AS custom_monthly_limit,
+                COALESCE(daily.cnt, 0) AS daily_used,
+                COALESCE(monthly.cnt, 0) AS monthly_used
+            FROM (VALUES ('llm'), ('transcription'), ('channel_search')) AS t(usage_type)
+            LEFT JOIN usage_limits ul ON ul.user_id = $1 AND ul.usage_type = t.usage_type
+            LEFT JOIN LATERAL (
+                SELECT COUNT(*) AS cnt FROM api_usage a
+                WHERE a.user_id = $1 AND a.usage_type = t.usage_type
+                AND a.created_at >= date_trunc('day', NOW())
+            ) daily ON true
+            LEFT JOIN LATERAL (
+                SELECT COUNT(*) AS cnt FROM api_usage a
+                WHERE a.user_id = $1 AND a.usage_type = t.usage_type
+                AND a.created_at >= date_trunc('month', NOW())
+            ) monthly ON true
+        """, user_id)
+
     stats = {}
-    for usage_type in DEFAULT_LIMITS:
-        quota = await check_quota(user_id, usage_type)
+    for row in rows:
+        usage_type = row["usage_type"]
+        defaults = DEFAULT_LIMITS.get(usage_type, {"daily": None, "monthly": None})
+        daily_limit = row["custom_daily_limit"] if row["custom_daily_limit"] is not None else defaults.get("daily")
+        monthly_limit = row["custom_monthly_limit"] if row["custom_monthly_limit"] is not None else defaults.get("monthly")
         stats[usage_type] = {
-            "daily_used": quota["daily_used"],
-            "daily_limit": quota["daily_limit"],
-            "monthly_used": quota["monthly_used"],
-            "monthly_limit": quota["monthly_limit"],
+            "daily_used": row["daily_used"],
+            "daily_limit": daily_limit,
+            "monthly_used": row["monthly_used"],
+            "monthly_limit": monthly_limit,
         }
     return stats
 
@@ -159,30 +185,71 @@ async def reset_user_limits(user_id: str, usage_type: str):
         )
 
 
+async def set_bulk_limits(
+    usage_type: str,
+    daily_limit: Optional[int],
+    monthly_limit: Optional[int],
+    updated_by: str,
+):
+    """Set limits for ALL users at once (super_admin action)."""
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        await conn.execute(
+            """INSERT INTO usage_limits (user_id, usage_type, daily_limit, monthly_limit, updated_by, updated_at)
+               SELECT id, $1, $2, $3, $4, NOW() FROM users
+               ON CONFLICT (user_id, usage_type) DO UPDATE
+               SET daily_limit = $2, monthly_limit = $3, updated_by = $4, updated_at = NOW()""",
+            usage_type, daily_limit, monthly_limit, updated_by
+        )
+
+
 async def get_all_users_usage() -> list:
     """Get usage stats for all users (admin view)."""
     pool = await get_pool()
     async with pool.acquire() as conn:
-        users = await conn.fetch(
-            "SELECT id, username, email, role FROM users ORDER BY username"
-        )
+        rows = await conn.fetch("""
+            SELECT
+                u.id, u.username, u.email, u.role,
+                t.usage_type,
+                COALESCE(ul.daily_limit, NULL) AS custom_daily_limit,
+                COALESCE(ul.monthly_limit, NULL) AS custom_monthly_limit,
+                COALESCE(daily.cnt, 0) AS daily_used,
+                COALESCE(monthly.cnt, 0) AS monthly_used
+            FROM users u
+            CROSS JOIN (VALUES ('llm'), ('transcription'), ('channel_search')) AS t(usage_type)
+            LEFT JOIN usage_limits ul ON ul.user_id = u.id AND ul.usage_type = t.usage_type
+            LEFT JOIN LATERAL (
+                SELECT COUNT(*) AS cnt FROM api_usage a
+                WHERE a.user_id = u.id AND a.usage_type = t.usage_type
+                AND a.created_at >= date_trunc('day', NOW())
+            ) daily ON true
+            LEFT JOIN LATERAL (
+                SELECT COUNT(*) AS cnt FROM api_usage a
+                WHERE a.user_id = u.id AND a.usage_type = t.usage_type
+                AND a.created_at >= date_trunc('month', NOW())
+            ) monthly ON true
+            ORDER BY u.username, t.usage_type
+        """)
 
-    result = []
-    for user in users:
-        user_data = {
-            "id": user["id"],
-            "username": user["username"],
-            "email": user["email"],
-            "role": user["role"],
-            "usage": {},
-        }
-        for usage_type in DEFAULT_LIMITS:
-            quota = await check_quota(user["id"], usage_type)
-            user_data["usage"][usage_type] = {
-                "daily_used": quota["daily_used"],
-                "daily_limit": quota["daily_limit"],
-                "monthly_used": quota["monthly_used"],
-                "monthly_limit": quota["monthly_limit"],
+    users_map = {}
+    for row in rows:
+        uid = row["id"]
+        if uid not in users_map:
+            users_map[uid] = {
+                "id": uid,
+                "username": row["username"],
+                "email": row["email"],
+                "role": row["role"],
+                "usage": {},
             }
-        result.append(user_data)
-    return result
+        usage_type = row["usage_type"]
+        defaults = DEFAULT_LIMITS.get(usage_type, {"daily": None, "monthly": None})
+        daily_limit = row["custom_daily_limit"] if row["custom_daily_limit"] is not None else defaults.get("daily")
+        monthly_limit = row["custom_monthly_limit"] if row["custom_monthly_limit"] is not None else defaults.get("monthly")
+        users_map[uid]["usage"][usage_type] = {
+            "daily_used": row["daily_used"],
+            "daily_limit": daily_limit,
+            "monthly_used": row["monthly_used"],
+            "monthly_limit": monthly_limit,
+        }
+    return list(users_map.values())

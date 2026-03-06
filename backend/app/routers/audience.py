@@ -25,8 +25,8 @@ async def list_subscribers(current_user: dict = Depends(get_current_user)):
     try:
         return await audience_service.get_subscribers(current_user["id"])
     except Exception as e:
-        logger.error(f"Error listing subscribers: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f"Error listing subscribers: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Internal server error")
 
 
 @router.post("/subscribers", response_model=SubscriberResponse, status_code=status.HTTP_201_CREATED)
@@ -39,8 +39,8 @@ async def create_subscriber(data: SubscriberCreate, current_user: dict = Depends
             notes=data.notes,
         )
     except Exception as e:
-        logger.error(f"Error creating subscriber: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f"Error creating subscriber: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Internal server error")
 
 
 @router.put("/subscribers/{subscriber_id}", response_model=SubscriberResponse)
@@ -59,8 +59,8 @@ async def update_subscriber(subscriber_id: str, data: SubscriberUpdate, current_
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error updating subscriber: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f"Error updating subscriber: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Internal server error")
 
 
 @router.delete("/subscribers/{subscriber_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -72,8 +72,8 @@ async def delete_subscriber(subscriber_id: str, current_user: dict = Depends(get
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error deleting subscriber: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f"Error deleting subscriber: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Internal server error")
 
 
 # ---------------------------------------------------------------------------
@@ -98,8 +98,8 @@ async def save_template(data: TemplateUpsert, current_user: dict = Depends(get_c
             questions=questions,
         )
     except Exception as e:
-        logger.error(f"Error saving template: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f"Error saving template: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Internal server error")
 
 
 # ---------------------------------------------------------------------------
@@ -126,8 +126,8 @@ async def save_answers(subscriber_id: str, data: AnswersUpsert, current_user: di
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
     except Exception as e:
-        logger.error(f"Error saving answers: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f"Error saving answers: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Internal server error")
 
 
 # ---------------------------------------------------------------------------
@@ -143,4 +143,4 @@ async def analyze_audience(current_user: dict = Depends(get_current_user)):
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         logger.error(f"Error analyzing audience: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=f"Ошибка анализа: {str(e)}")
+        raise HTTPException(status_code=500, detail="Internal server error")

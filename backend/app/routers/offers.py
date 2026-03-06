@@ -47,10 +47,10 @@ async def get_offers(current_user: dict = Depends(get_current_user)):
         offers = await list_offers(current_user["id"])
         return offers
     except Exception as e:
-        logger.error(f"Error getting offers: {e}")
+        logger.error(f"Error getting offers: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to retrieve offers: {str(e)}"
+            detail="Failed to retrieve offers"
         )
 
 
@@ -89,7 +89,7 @@ async def list_offer_books(collection_name: Optional[str] = None, current_user: 
         logger.error(f"Error getting offer books list: {e}", exc_info=True)
         raise HTTPException(
             status_code=500,
-            detail=f"Error getting offer books list: {str(e)}"
+            detail="Internal server error"
         )
 
 
@@ -190,7 +190,7 @@ async def upload_offer_book_file(
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         logger.error(f"Error uploading offer book file: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=f"Error processing file: {str(e)}")
+        raise HTTPException(status_code=500, detail="Error processing file")
 
 
 @router.delete("/books/{book_id}")
@@ -234,7 +234,7 @@ async def delete_offer_book(book_id: str, collection_name: Optional[str] = None,
         logger.error(f"Error deleting offer book {book_id}: {e}", exc_info=True)
         raise HTTPException(
             status_code=500,
-            detail=f"Error deleting offer book: {str(e)}"
+            detail="Internal server error"
         )
 
 
@@ -252,10 +252,10 @@ async def get_offer_by_id(offer_id: str, current_user: dict = Depends(get_curren
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error getting offer: {e}")
+        logger.error(f"Error getting offer: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to retrieve offer: {str(e)}"
+            detail="Failed to retrieve offer"
         )
 
 
@@ -270,10 +270,10 @@ async def create_new_offer(offer_data: OfferCreate, current_user: dict = Depends
         )
         return offer
     except Exception as e:
-        logger.error(f"Error creating offer: {e}")
+        logger.error(f"Error creating offer: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to create offer: {str(e)}"
+            detail="Failed to create offer"
         )
 
 
@@ -299,10 +299,10 @@ async def update_offer_by_id(offer_id: str, offer_data: OfferUpdate, current_use
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error updating offer: {e}")
+        logger.error(f"Error updating offer: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to update offer: {str(e)}"
+            detail="Failed to update offer"
         )
 
 
@@ -319,10 +319,10 @@ async def delete_offer_by_id(offer_id: str, current_user: dict = Depends(get_cur
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error deleting offer: {e}")
+        logger.error(f"Error deleting offer: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to delete offer: {str(e)}"
+            detail="Failed to delete offer"
         )
 
 

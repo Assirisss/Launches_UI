@@ -9,7 +9,6 @@ function PostWriterSettings({ isOpen, onClose, onSave }) {
   const [promptTemplate, setPromptTemplate] = useState('');
   const [regeneratePrompt, setRegeneratePrompt] = useState('');
   const [regenerateTemplate, setRegenerateTemplate] = useState('');
-  const [showLogs, setShowLogs] = useState(true);
   const [useBooksLibrary, setUseBooksLibrary] = useState(true);
   const [useKnowledgeGraph, setUseKnowledgeGraph] = useState(true);
   const [useBrandVoice, setUseBrandVoice] = useState(false);
@@ -47,7 +46,6 @@ function PostWriterSettings({ isOpen, onClose, onSave }) {
         setPromptTemplate(userSettings.promptTemplate || '');
         setRegeneratePrompt(userSettings.regeneratePrompt || '');
         setRegenerateTemplate(userSettings.regenerateTemplate || '');
-        if (userSettings.showLogs !== undefined) setShowLogs(userSettings.showLogs);
         if (userSettings.useBooksLibrary !== undefined) setUseBooksLibrary(userSettings.useBooksLibrary);
         if (userSettings.useKnowledgeGraph !== undefined) setUseKnowledgeGraph(userSettings.useKnowledgeGraph);
         if (userSettings.useBrandVoice !== undefined) setUseBrandVoice(userSettings.useBrandVoice);
@@ -59,7 +57,6 @@ function PostWriterSettings({ isOpen, onClose, onSave }) {
         setPromptTemplate('');
         setRegeneratePrompt('');
         setRegenerateTemplate('');
-        setShowLogs(true);
         setUseBooksLibrary(true);
         setUseKnowledgeGraph(true);
         setUseBrandVoice(false);
@@ -136,7 +133,6 @@ function PostWriterSettings({ isOpen, onClose, onSave }) {
       promptTemplate,
       regeneratePrompt,
       regenerateTemplate,
-      showLogs,
       useBooksLibrary,
       useKnowledgeGraph,
       useBrandVoice,
@@ -402,19 +398,6 @@ function PostWriterSettings({ isOpen, onClose, onSave }) {
               </div>
             </>
           )}
-
-          {/* Show Logs Toggle */}
-          <div className="settings-section">
-            <label htmlFor="show-logs" className="checkbox-label" style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
-              <input
-                id="show-logs"
-                type="checkbox"
-                checked={showLogs}
-                onChange={(e) => setShowLogs(e.target.checked)}
-              />
-              <span>Показывать логи процесса генерации</span>
-            </label>
-          </div>
 
           {/* Use Books Library Toggle */}
           <div className="settings-section">

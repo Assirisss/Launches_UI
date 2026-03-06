@@ -20,8 +20,8 @@ async def get_todos(current_user: dict = Depends(get_current_user)):
         todos = await todo_service.get_todos(current_user["id"])
         return todos
     except Exception as e:
-        logger.error(f"Error getting todos: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f"Error getting todos: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Internal server error")
 
 
 @router.post("", response_model=TodoResponse, status_code=status.HTTP_201_CREATED)
@@ -31,8 +31,8 @@ async def create_todo(data: TodoCreate, current_user: dict = Depends(get_current
         todo = await todo_service.create_todo(current_user["id"], data.title)
         return todo
     except Exception as e:
-        logger.error(f"Error creating todo: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f"Error creating todo: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Internal server error")
 
 
 @router.put("/{todo_id}", response_model=TodoResponse)
@@ -52,8 +52,8 @@ async def update_todo(todo_id: str, data: TodoUpdate, current_user: dict = Depen
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error updating todo: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f"Error updating todo: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Internal server error")
 
 
 @router.delete("/{todo_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -66,8 +66,8 @@ async def delete_todo(todo_id: str, current_user: dict = Depends(get_current_use
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error deleting todo: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f"Error deleting todo: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Internal server error")
 
 
 @router.patch("/{todo_id}/toggle", response_model=TodoResponse)
@@ -81,5 +81,5 @@ async def toggle_todo(todo_id: str, current_user: dict = Depends(get_current_use
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error toggling todo: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f"Error toggling todo: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Internal server error")

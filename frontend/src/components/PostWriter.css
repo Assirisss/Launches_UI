@@ -246,16 +246,78 @@
   backdrop-filter: blur(10px);
 }
 
-.loading-indicator {
+.generate-actions {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
+}
+
+.cancel-btn {
+  padding: 14px 24px;
+  background: rgba(255, 69, 58, 0.15);
+  color: #ff453a;
+  border: 1px solid rgba(255, 69, 58, 0.3);
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.cancel-btn:hover {
+  background: rgba(255, 69, 58, 0.25);
+  border-color: rgba(255, 69, 58, 0.5);
+}
+
+.cancel-btn:active {
+  transform: scale(0.96);
+}
+
+.loading-indicator {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   padding: 20px;
   background: rgba(28, 28, 30, 0.5);
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 12px;
   color: #E4E4E4;
   backdrop-filter: blur(20px);
+}
+
+.progress-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.stage-label {
+  flex: 1;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.progress-percent {
+  color: #007aff;
+  font-size: 14px;
+  font-weight: 600;
+  min-width: 40px;
+  text-align: right;
+}
+
+.progress-bar-track {
+  width: 100%;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.progress-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #007aff, #5ac8fa);
+  border-radius: 3px;
+  transition: width 0.4s ease;
 }
 
 .spinner {

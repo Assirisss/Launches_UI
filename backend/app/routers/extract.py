@@ -1,6 +1,7 @@
 """Extract router - структуризация текстовых файлов с WebSocket прогрессом."""
 from fastapi import APIRouter, UploadFile, File, HTTPException, Depends, Form, WebSocket, WebSocketDisconnect
 from backend.app.core.dependencies import get_current_user, make_quota_dependency
+from backend.app.services.system_prompts_service import get_system_prompt
 from backend.app.services.extract_manager import extract_manager
 from backend.app.services.document_parser import document_parser
 from backend.app.models.extract import (
@@ -19,9 +20,8 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/extract", tags=["Extract"])
 
-# DeepSeek API configuration
-DEEPSEEK_API_KEY = os.getenv("DEEPSEEK_API_KEY", "")
-DEEPSEEK_API_URL = os.getenv("DEEPSEEK_API_URL", "https://api.deepseek.com")
+# OpenRouter API configuration
+OPENROUTER_API_URL = os.getenv("OPENROUTER_API_URL", "https://openrouter.ai/api/v1")
 
 
 class ExtractType(str, Enum):
@@ -190,7 +190,7 @@ async def start_extract(
         logger.error(f"Error starting extract: {e}", exc_info=True)
         raise HTTPException(
             status_code=500,
-            detail=f"Ошибка запуска обработки: {str(e)}"
+            detail="Ошибка запуска обработки"
         )
 
 
@@ -267,19 +267,31 @@ async def process_extract_task(
             task_id=task_id,
             stage=ExtractStage.PROCESSING,
             progress_percent=30,
-            message="Обрабатываем текст через DeepSeek..."
+            message="Обрабатываем текст через OpenRouter..."
         ))
 
-        # Получаем промпт
-        prompt_template = EXTRACT_PROMPTS.get(extract_type)
+        # Load prompts from DB with fallback to defaults
+        db_prompts = None
+        try:
+            db_prompts = await get_system_prompt('extract')
+        except Exception:
+            pass
+
+        # System prompt
+        default_system_prompt = "Ты профессиональный аналитик. Создавай краткие и понятные выжимки на русском языке."
+        system_prompt_text = (db_prompts.get("systemPrompt") if db_prompts else None) or default_system_prompt
+
+        # User prompt template
+        type_key = f"{extract_type.value}Prompt"
+        prompt_template = (db_prompts.get(type_key) if db_prompts else None) or EXTRACT_PROMPTS.get(extract_type)
         if not prompt_template:
             raise ValueError(f"Неизвестный тип контента: {extract_type}")
 
         final_prompt = prompt_template.format(content=content)
 
         # Проверяем API ключ
-        if not DEEPSEEK_API_KEY:
-            raise ValueError("DeepSeek API ключ не настроен на сервере.")
+        if not os.getenv("OPENROUTER_API_KEY", ""):
+            raise ValueError("OpenRouter API ключ не настроен на сервере.")
 
         # Прогресс 50%
         await extract_manager.send_progress(task_id, ProgressUpdate(
@@ -289,20 +301,20 @@ async def process_extract_task(
             message="Генерируем выжимку..."
         ))
 
-        # Отправляем на DeepSeek API
+        # Отправляем на OpenRouter API
         async with httpx.AsyncClient(timeout=120.0) as client:
             response = await client.post(
-                f"{DEEPSEEK_API_URL}/chat/completions",
+                f"{OPENROUTER_API_URL}/chat/completions",
                 headers={
-                    "Authorization": f"Bearer {DEEPSEEK_API_KEY}",
+                    "Authorization": f"Bearer {os.getenv("OPENROUTER_API_KEY", "")}",
                     "Content-Type": "application/json"
                 },
                 json={
-                    "model": "deepseek-chat",
+                    "model": "deepseek/deepseek-chat",
                     "messages": [
                         {
                             "role": "system",
-                            "content": "Ты профессиональный аналитик. Создавай краткие и понятные выжимки на русском языке."
+                            "content": system_prompt_text
                         },
                         {
                             "role": "user",
@@ -315,14 +327,14 @@ async def process_extract_task(
             )
 
             if response.status_code != 200:
-                logger.error(f"DeepSeek API error: {response.status_code} - {response.text}")
-                raise ValueError(f"Ошибка DeepSeek API: {response.status_code}")
+                logger.error(f"OpenRouter API error: {response.status_code} - {response.text}")
+                raise ValueError(f"Ошибка OpenRouter API: {response.status_code}")
 
             result_data = response.json()
             result = result_data["choices"][0]["message"]["content"]
 
         if not result or not result.strip():
-            raise ValueError("Пустой ответ от DeepSeek")
+            raise ValueError("Пустой ответ от OpenRouter")
 
         logger.info(f"[TASK {task_id}] Processing completed: {len(result)} chars output")
 
@@ -347,16 +359,27 @@ async def process_extract_task(
 
         logger.info(f"[TASK {task_id}] Result sent to client")
 
+    except ValueError as e:
+        # ValueError is used for user-facing validation errors (file too short, etc.)
+        logger.warning(f"[TASK {task_id}] Validation error: {e}")
+        error = ExtractError(
+            task_id=task_id,
+            stage=ExtractStage.FAILED,
+            progress_percent=0,
+            error=str(e),
+            error_code="VALIDATION_ERROR"
+        )
+        await extract_manager.send_error(task_id, error)
+        logger.info(f"[TASK {task_id}] Validation error sent to client")
     except Exception as e:
-        logger.error(f"[TASK {task_id}] Failed to process: {e}")
-        logger.error(traceback.format_exc())
+        logger.error(f"[TASK {task_id}] Failed to process: {e}", exc_info=True)
 
         # Отправляем ошибку
         error = ExtractError(
             task_id=task_id,
             stage=ExtractStage.FAILED,
             progress_percent=0,
-            error=str(e),
+            error="Внутренняя ошибка обработки",
             error_code="PROCESSING_ERROR"
         )
         await extract_manager.send_error(task_id, error)

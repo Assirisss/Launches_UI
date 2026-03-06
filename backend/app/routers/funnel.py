@@ -32,8 +32,8 @@ async def list_contacts(stage: Optional[str] = None, current_user: dict = Depend
         contacts = await get_contacts(current_user["id"], stage=stage)
         return contacts
     except Exception as e:
-        logger.error(f"Error listing funnel contacts: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f"Error listing funnel contacts: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Internal server error")
 
 
 @router.post("/contacts", response_model=FunnelContactResponse, status_code=status.HTTP_201_CREATED)
@@ -49,8 +49,8 @@ async def create_new_contact(data: FunnelContactCreate, current_user: dict = Dep
         )
         return contact
     except Exception as e:
-        logger.error(f"Error creating funnel contact: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f"Error creating funnel contact: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Internal server error")
 
 
 @router.put("/contacts/{contact_id}", response_model=FunnelContactResponse)
@@ -71,8 +71,8 @@ async def update_existing_contact(contact_id: str, data: FunnelContactUpdate, cu
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error updating funnel contact: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f"Error updating funnel contact: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Internal server error")
 
 
 @router.delete("/contacts/{contact_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -85,8 +85,8 @@ async def delete_existing_contact(contact_id: str, current_user: dict = Depends(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error deleting funnel contact: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f"Error deleting funnel contact: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Internal server error")
 
 
 @router.post("/contacts/{contact_id}/purchase", response_model=FunnelContactResponse)
@@ -100,8 +100,8 @@ async def promote_contact(contact_id: str, data: FunnelPromoteToPurchase, curren
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error promoting funnel contact: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f"Error promoting funnel contact: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Internal server error")
 
 
 @router.post("/contacts/{contact_id}/revert", response_model=FunnelContactResponse)
@@ -115,8 +115,8 @@ async def revert_contact(contact_id: str, current_user: dict = Depends(get_curre
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error reverting funnel contact: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f"Error reverting funnel contact: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Internal server error")
 
 
 @router.get("/stats", response_model=FunnelStatsResponse)
@@ -126,5 +126,5 @@ async def funnel_stats(current_user: dict = Depends(get_current_user)):
         stats = await get_stats(current_user["id"])
         return stats
     except Exception as e:
-        logger.error(f"Error getting funnel stats: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f"Error getting funnel stats: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Internal server error")

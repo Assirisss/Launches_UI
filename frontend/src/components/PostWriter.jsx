@@ -1,9 +1,19 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import axiosInstance from '../api/axiosInstance';
 import PostWriterSettings from './PostWriterSettings';
 import TelegramPreview from './TelegramPreview';
 import './PostWriter.css';
 import { getSetting } from '../api/settings';
+
+const WS_BASE_URL = import.meta.env.VITE_WS_URL ||
+  `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}`;
+
+const STAGE_LABELS = {
+  stage_qdrant_search: 'Поиск в библиотеке книг',
+  stage_lightrag_query: 'Запрос к графу знаний',
+  stage_context_assembly: 'Составление контекста',
+  stage_llm_generation: 'Генерация поста',
+};
 
 function PostWriter() {
   const [topic, setTopic] = useState('');
@@ -13,35 +23,144 @@ function PostWriter() {
   const [regenerating, setRegenerating] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
-  const [logs, setLogs] = useState([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settings, setSettings] = useState(null);
+  const [currentStage, setCurrentStage] = useState(null);
+  const [progressPercent, setProgressPercent] = useState(0);
+  const [taskId, setTaskId] = useState(null);
   const postTextareaRef = useRef(null);
+  const wsRef = useRef(null);
+  const reconnectAttemptsRef = useRef(0);
+  // Cleanup WS on unmount
+  useEffect(() => {
+    return () => {
+      if (wsRef.current) {
+        wsRef.current.close();
+        wsRef.current = null;
+      }
+    };
+  }, []);
 
-  // Загрузка настроек из API при монтировании
+  const cleanupTask = useCallback(() => {
+    setTaskId(null);
+    sessionStorage.removeItem('post_task_id');
+    if (wsRef.current) {
+      wsRef.current.close();
+      wsRef.current = null;
+    }
+    reconnectAttemptsRef.current = 0;
+  }, []);
+
+  const connectWebSocket = useCallback((tid, isRegenerate = false) => {
+    if (wsRef.current) {
+      wsRef.current.close();
+    }
+
+    const url = `${WS_BASE_URL}/api/v1/posts/ws/${tid}`;
+    const ws = new WebSocket(url);
+    wsRef.current = ws;
+
+    ws.onopen = () => {
+      reconnectAttemptsRef.current = 0;
+    };
+
+    ws.onmessage = (event) => {
+      const data = JSON.parse(event.data);
+
+      if (data.type === 'progress') {
+        setCurrentStage(data.stage);
+        setProgressPercent(data.progress_percent || 0);
+      } else if (data.type === 'completed') {
+        setPost(data.result.post);
+        setLoading(false);
+        setRegenerating(false);
+        setCurrentStage(null);
+        setProgressPercent(100);
+        cleanupTask();
+      } else if (data.type === 'error') {
+        setError(data.error || 'Ошибка генерации');
+        setLoading(false);
+        setRegenerating(false);
+        setCurrentStage(null);
+        cleanupTask();
+      } else if (data.type === 'cancelled') {
+        setLoading(false);
+        setRegenerating(false);
+        setCurrentStage(null);
+        cleanupTask();
+      }
+    };
+
+    ws.onclose = (event) => {
+      if (event.code === 1008) {
+        // Task not found — no reconnect
+        cleanupTask();
+        return;
+      }
+      // Auto-reconnect if task is still in progress
+      const currentTaskId = sessionStorage.getItem('post_task_id');
+      if (currentTaskId && reconnectAttemptsRef.current < 5) {
+        reconnectAttemptsRef.current += 1;
+        const delay = Math.min(1000 * Math.pow(2, reconnectAttemptsRef.current - 1), 10000);
+        setTimeout(() => {
+          connectWebSocket(currentTaskId, isRegenerate);
+        }, delay);
+      }
+    };
+
+    ws.onerror = () => {
+      // onclose will handle reconnection
+    };
+  }, [cleanupTask]);
+
+  // Restore task on mount from sessionStorage
+  useEffect(() => {
+    const savedTaskId = sessionStorage.getItem('post_task_id');
+    if (!savedTaskId) return;
+
+    const restoreTask = async () => {
+      try {
+        const response = await axiosInstance.get(`/api/v1/posts/status/${savedTaskId}`);
+        const { status, result } = response.data;
+
+        if (status === 'completed' && result) {
+          setPost(result.post);
+          sessionStorage.removeItem('post_task_id');
+        } else if (status === 'processing' || status === 'pending') {
+          setTaskId(savedTaskId);
+          setLoading(true);
+          if (response.data.stage) setCurrentStage(response.data.stage);
+          if (response.data.progress_percent) setProgressPercent(response.data.progress_percent);
+          connectWebSocket(savedTaskId);
+        } else {
+          // failed / cancelled / unknown
+          sessionStorage.removeItem('post_task_id');
+        }
+      } catch (err) {
+        // Task not found or expired
+        sessionStorage.removeItem('post_task_id');
+      }
+    };
+
+    restoreTask();
+  }, [connectWebSocket]);
+
+  // Load settings from API
   useEffect(() => {
     const loadSettings = async () => {
       try {
         const loadedSettings = await getSetting('post_writer');
         if (loadedSettings) {
           setSettings(loadedSettings);
-          console.log('Настройки загружены из API:', {
-            hasSystemPrompt: !!loadedSettings.systemPrompt,
-            systemPromptLength: loadedSettings.systemPrompt?.length || 0,
-            hasPromptTemplate: !!loadedSettings.promptTemplate
-          });
-        } else {
-          console.log('Настройки не найдены, будут использованы значения по умолчанию');
         }
       } catch (e) {
         console.error('Error loading settings from API:', e);
-        console.log('Будут использованы значения по умолчанию');
       }
     };
     loadSettings();
   }, []);
 
-  // Автоматическая подстройка высоты textarea под содержимое
+  // Auto-resize post textarea
   useEffect(() => {
     if (postTextareaRef.current && post) {
       postTextareaRef.current.style.height = 'auto';
@@ -49,11 +168,9 @@ function PostWriter() {
     }
   }, [post]);
 
-  // Обработчик изменения текста для автоматической подстройки высоты
   const handlePostChange = (e) => {
     const newValue = e.target.value;
     setPost(newValue);
-    // Подстраиваем высоту после обновления DOM
     setTimeout(() => {
       if (postTextareaRef.current) {
         postTextareaRef.current.style.height = 'auto';
@@ -62,15 +179,19 @@ function PostWriter() {
     }, 0);
   };
 
-  const addLog = (message, type = 'info') => {
-    const timestamp = new Date().toLocaleTimeString('ru-RU');
-    setLogs(prev => [...prev, { timestamp, message, type }]);
-    console.log(`[${timestamp}] [${type.toUpperCase()}] ${message}`);
-  };
-
   const handleSettingsSave = (newSettings) => {
     setSettings(newSettings);
   };
+
+  const cancelGeneration = useCallback(() => {
+    if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+      wsRef.current.send(JSON.stringify({ action: 'cancel' }));
+    }
+    setLoading(false);
+    setRegenerating(false);
+    setCurrentStage(null);
+    cleanupTask();
+  }, [cleanupTask]);
 
   const generatePost = async () => {
     if (!topic.trim()) {
@@ -81,120 +202,48 @@ function PostWriter() {
     setLoading(true);
     setError(null);
     setPost('');
-    setLogs([]);
+    setCurrentStage(null);
+    setProgressPercent(0);
 
-    addLog('Начало генерации поста...', 'info');
-    addLog(`Тема поста: "${topic}"`, 'info');
-    
-    // Получаем настройки использования библиотеки и графа знаний из settings
     const useBooksLibrary = settings?.useBooksLibrary !== undefined ? settings.useBooksLibrary : true;
     const useKnowledgeGraph = settings?.useKnowledgeGraph !== undefined ? settings.useKnowledgeGraph : true;
-    
-    addLog(`Использовать библиотеку книг: ${useBooksLibrary ? 'да' : 'нет'}`, 'info');
-    addLog(`Использовать граф знаний: ${useKnowledgeGraph ? 'да' : 'нет'}`, 'info');
-    if (meaning.trim()) {
-      addLog(`Смысл поста: "${meaning}"`, 'info');
-    }
 
     try {
-      addLog('Поиск информации об эксперте в LightRAG...', 'info');
-      
-      // Подготовка данных для запроса с учетом настроек
-      // Используем DeepSeek API
       const requestData = {
         topic,
         meaning: meaning.trim() || undefined,
         model: 'deepseek-v3',
         api_model: 'deepseek/deepseek-chat-v3.1',
         use_books_library: useBooksLibrary,
-        use_knowledge_graph: useKnowledgeGraph
+        use_knowledge_graph: useKnowledgeGraph,
       };
-      
-      // Добавляем Brand Voice, если включён
+
       if (settings?.useBrandVoice && settings?.selectedBrandVoiceId) {
         requestData.brand_voice_id = settings.selectedBrandVoiceId;
-        addLog('Brand Voice: стиль будет применён к генерации', 'info');
       }
 
-      // Добавляем кастомные промпты ТОЛЬКО если включён режим "Собственные промпты"
       if (settings?.useCustomPrompts) {
-        if (settings.systemPrompt) {
-          requestData.system_prompt = settings.systemPrompt;
-          addLog('Используется собственный системный промпт', 'info');
-        }
-        if (settings.promptTemplate) {
-          requestData.prompt_template = settings.promptTemplate;
-          addLog('Используется собственный шаблон промпта', 'info');
-        }
-      }
-      // Если useCustomPrompts === false, ничего не отправляем → бэкенд возьмёт из system_prompts/defaults
-      
-      // Логируем финальный requestData для отладки
-      console.log('Request data перед отправкой:', {
-        topic: requestData.topic,
-        has_system_prompt: !!requestData.system_prompt,
-        system_prompt_length: requestData.system_prompt?.length || 0,
-        has_prompt_template: !!requestData.prompt_template,
-        model: requestData.model
-      });
-      
-      const response = await axiosInstance.post(
-        '/api/v1/posts/generate',
-        requestData,
-        {
-          timeout: 120000, // 2 минуты
-        }
-      );
-
-      addLog('Информация найдена, генерация поста...', 'info');
-      addLog('Пост сгенерирован успешно', 'success');
-
-      setPost(response.data.post);
-      
-      // Добавляем логи из ответа сервера, если есть
-      if (response.data.logs) {
-        response.data.logs.forEach(log => {
-          addLog(log.message, log.type || 'info');
-        });
+        if (settings.systemPrompt) requestData.system_prompt = settings.systemPrompt;
+        if (settings.promptTemplate) requestData.prompt_template = settings.promptTemplate;
       }
 
+      const response = await axiosInstance.post('/api/v1/posts/generate/start', requestData);
+      const { task_id } = response.data;
+
+      setTaskId(task_id);
+      sessionStorage.setItem('post_task_id', task_id);
+      connectWebSocket(task_id);
     } catch (err) {
-      addLog('Ошибка при генерации поста', 'error');
-      
       let errorMessage = 'Неизвестная ошибка';
-      
       if (err.code === 'ERR_NETWORK' || err.message?.includes('Network Error')) {
         errorMessage = 'Ошибка сети. Проверьте подключение к серверу.';
-      } else if (err.code === 'ECONNREFUSED' || err.message?.includes('CONNECTION_REFUSED')) {
-        errorMessage = 'Сервер недоступен. Убедитесь, что сервер запущен.';
       } else if (err.response) {
-        errorMessage = err.response.data?.detail || err.response.data?.message || `Ошибка сервера: ${err.response.status}`;
-        
-        // Добавляем логи из ошибки, если есть
-        if (err.response.data?.logs) {
-          err.response.data.logs.forEach(log => {
-            addLog(log.message, log.type || 'error');
-          });
-        }
+        errorMessage = err.response.data?.detail || `Ошибка сервера: ${err.response.status}`;
       } else if (err.message) {
         errorMessage = err.message;
       }
-      
       setError(errorMessage);
-      console.error('Error generating post:', err);
-    } finally {
       setLoading(false);
-    }
-  };
-
-  const copyToClipboard = () => {
-    if (post) {
-      navigator.clipboard.writeText(post).then(() => {
-        addLog('Пост скопирован в буфер обмена', 'success');
-      }).catch(err => {
-        addLog('Ошибка при копировании', 'error');
-        console.error('Copy error:', err);
-      });
     }
   };
 
@@ -203,7 +252,6 @@ function PostWriter() {
       setError('Нет поста для перегенерации');
       return;
     }
-
     if (!feedback.trim()) {
       setError('Пожалуйста, введите пожелания для перегенерации');
       return;
@@ -211,112 +259,87 @@ function PostWriter() {
 
     setRegenerating(true);
     setError(null);
-    const previousPost = post;
-
-    addLog('Начало перегенерации поста...', 'info');
-    addLog(`Пожелания: "${feedback}"`, 'info');
+    setCurrentStage(null);
+    setProgressPercent(0);
 
     try {
-      // Подготовка данных для запроса
-      // Используем DeepSeek API
       const requestData = {
-        post: previousPost,
+        post,
         feedback: feedback.trim(),
         model: 'deepseek-v3',
-        api_model: 'deepseek/deepseek-chat-v3.1'
+        api_model: 'deepseek/deepseek-chat-v3.1',
       };
-      
-      // Добавляем Brand Voice, если включён
+
       if (settings?.useBrandVoice && settings?.selectedBrandVoiceId) {
         requestData.brand_voice_id = settings.selectedBrandVoiceId;
-        addLog('Brand Voice: стиль будет применён к перегенерации', 'info');
       }
 
-      // Добавляем промпты для перегенерации ТОЛЬКО если включён режим "Собственные промпты"
       if (settings?.useCustomPrompts) {
         if (settings.regeneratePrompt) {
           requestData.regenerate_prompt = settings.regeneratePrompt;
-          addLog('Используется собственный промпт для перегенерации', 'info');
         } else if (settings.systemPrompt) {
           requestData.system_prompt = settings.systemPrompt;
-          addLog('Используется собственный системный промпт (fallback)', 'info');
         }
         if (settings.regenerateTemplate) {
           requestData.regenerate_template = settings.regenerateTemplate;
-          addLog('Используется собственный шаблон для перегенерации', 'info');
         }
       }
-      
-      const response = await axiosInstance.post(
-        '/api/v1/posts/regenerate',
-        requestData,
-        {
-          timeout: 120000, // 2 минуты
-        }
-      );
 
-      addLog('Пост перегенерирован успешно', 'success');
-      setPost(response.data.post);
-      
-      // Добавляем логи из ответа сервера, если есть
-      if (response.data.logs) {
-        response.data.logs.forEach(log => {
-          addLog(log.message, log.type || 'info');
-        });
-      }
+      const response = await axiosInstance.post('/api/v1/posts/regenerate/start', requestData);
+      const { task_id } = response.data;
 
+      setTaskId(task_id);
+      sessionStorage.setItem('post_task_id', task_id);
+      connectWebSocket(task_id, true);
     } catch (err) {
-      addLog('Ошибка при перегенерации поста', 'error');
-      
       let errorMessage = 'Неизвестная ошибка';
-      
       if (err.code === 'ERR_NETWORK' || err.message?.includes('Network Error')) {
         errorMessage = 'Ошибка сети. Проверьте подключение к серверу.';
-      } else if (err.code === 'ECONNREFUSED' || err.message?.includes('CONNECTION_REFUSED')) {
-        errorMessage = 'Сервер недоступен. Убедитесь, что сервер запущен.';
       } else if (err.response) {
-        errorMessage = err.response.data?.detail || err.response.data?.message || `Ошибка сервера: ${err.response.status}`;
-        
-        // Добавляем логи из ошибки, если есть
-        if (err.response.data?.logs) {
-          err.response.data.logs.forEach(log => {
-            addLog(log.message, log.type || 'error');
-          });
-        }
+        errorMessage = err.response.data?.detail || `Ошибка сервера: ${err.response.status}`;
       } else if (err.message) {
         errorMessage = err.message;
       }
-      
       setError(errorMessage);
-      console.error('Error regenerating post:', err);
-    } finally {
       setRegenerating(false);
     }
   };
 
+  const copyToClipboard = () => {
+    if (post) {
+      navigator.clipboard.writeText(post).catch(err => {
+        console.error('Copy error:', err);
+      });
+    }
+  };
+
   const clearAll = () => {
+    cancelGeneration();
     setTopic('');
     setMeaning('');
     setPost('');
     setFeedback('');
     setError(null);
-    setLogs([]);
+    setCurrentStage(null);
+    setProgressPercent(0);
   };
 
+  const isProcessing = loading || regenerating;
+  const stageLabel = currentStage ? (STAGE_LABELS[currentStage] || currentStage) : 'Подготовка...';
 
   return (
     <div className="post-writer">
       <div className="post-writer-header">
         <div className="header-content">
           <div>
-            <h2>✍️ Написание поста</h2>
+            <h2>Написание поста</h2>
           </div>
           <button
             className="settings-btn"
             onClick={() => setSettingsOpen(true)}
             title="Настройки"
           >
-            ⚙️ Настройки
+            Настройки
           </button>
         </div>
       </div>
@@ -332,7 +355,7 @@ function PostWriter() {
             value={topic}
             onChange={(e) => setTopic(e.target.value)}
             placeholder="Автоматизация бизнес-процессов"
-            disabled={loading}
+            disabled={isProcessing}
             rows={3}
           />
           <label htmlFor="meaning-input">
@@ -344,28 +367,44 @@ function PostWriter() {
             value={meaning}
             onChange={(e) => setMeaning(e.target.value)}
             placeholder="Показать, как AI ускоряет работу"
-            disabled={loading}
+            disabled={isProcessing}
             rows={3}
           />
-          <button
-            className="generate-btn"
-            onClick={generatePost}
-            disabled={loading || regenerating || !topic.trim()}
-          >
-            {loading ? '⏳ Генерация...' : '🚀 Сгенерировать пост'}
-          </button>
+          <div className="generate-actions">
+            <button
+              className="generate-btn"
+              onClick={generatePost}
+              disabled={isProcessing || !topic.trim()}
+            >
+              {loading ? 'Генерация...' : 'Сгенерировать пост'}
+            </button>
+            {isProcessing && (
+              <button className="cancel-btn" onClick={cancelGeneration}>
+                Отменить
+              </button>
+            )}
+          </div>
         </div>
 
         {error && (
           <div className="error-message">
-            ⚠️ {error}
+            {error}
           </div>
         )}
 
-        {loading && (
+        {isProcessing && (
           <div className="loading-indicator">
-            <div className="spinner"></div>
-            <span>Генерация поста...</span>
+            <div className="progress-info">
+              <div className="spinner"></div>
+              <span className="stage-label">{stageLabel}</span>
+              <span className="progress-percent">{progressPercent}%</span>
+            </div>
+            <div className="progress-bar-track">
+              <div
+                className="progress-bar-fill"
+                style={{ width: `${progressPercent}%` }}
+              />
+            </div>
           </div>
         )}
 
@@ -379,7 +418,7 @@ function PostWriter() {
                   onClick={copyToClipboard}
                   title="Копировать в буфер обмена"
                 >
-                  📋 Копировать
+                  Копировать
                 </button>
                 <span className="char-count">
                   {post.length} / 1024 символов
@@ -418,53 +457,30 @@ function PostWriter() {
               disabled={regenerating}
               rows={3}
             />
-            <button
-              className="regenerate-btn"
-              onClick={regeneratePost}
-              disabled={regenerating || !feedback.trim() || !post.trim()}
-            >
-              {regenerating ? '⏳ Перегенерация...' : '🔄 Перегенерировать пост'}
-            </button>
-
-            {regenerating && (
-              <div className="loading-indicator">
-                <div className="spinner"></div>
-                <span>Перегенерация поста...</span>
-              </div>
-            )}
-          </div>
-        )}
-
-        {logs.length > 0 && settings && settings.showLogs !== false && (
-          <div className="logs-section">
-            <div className="logs-header">
-              <h3>Логи процесса:</h3>
+            <div className="generate-actions">
               <button
-                className="clear-btn"
-                onClick={() => setLogs([])}
-                title="Очистить логи"
+                className="regenerate-btn"
+                onClick={regeneratePost}
+                disabled={regenerating || !feedback.trim() || !post.trim()}
               >
-                🗑️ Очистить
+                {regenerating ? 'Перегенерация...' : 'Перегенерировать пост'}
               </button>
-            </div>
-            <div className="logs-container">
-              {logs.map((log, index) => (
-                <div key={index} className={`log-entry log-${log.type}`}>
-                  <span className="log-time">{log.timestamp}</span>
-                  <span className="log-message">{log.message}</span>
-                </div>
-              ))}
+              {regenerating && (
+                <button className="cancel-btn" onClick={cancelGeneration}>
+                  Отменить
+                </button>
+              )}
             </div>
           </div>
         )}
 
-        {(topic || post || logs.length > 0) && (
+        {(topic || post) && (
           <div className="actions-section">
             <button
               className="clear-all-btn"
               onClick={clearAll}
             >
-              🗑️ Очистить всё
+              Очистить всё
             </button>
           </div>
         )}
@@ -480,4 +496,3 @@ function PostWriter() {
 }
 
 export default PostWriter;
-

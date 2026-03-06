@@ -10,8 +10,16 @@ logger = logging.getLogger(__name__)
 from backend.app.services.expert_service import get_pool
 
 # Rate limiting configuration
-MAX_ATTEMPTS = 5
-LOCKOUT_DURATION_MINUTES = 10
+MAX_ATTEMPTS = 5  # lockout triggers every N failed attempts
+LOCKOUT_DURATIONS = [5, 5, 10]  # minutes per lockout cycle (last value repeats)
+
+
+def _get_lockout_minutes(attempt_count: int) -> int:
+    """Get lockout duration based on total failed attempts."""
+    cycle = (attempt_count // MAX_ATTEMPTS) - 1  # 0-indexed cycle number
+    if cycle < len(LOCKOUT_DURATIONS):
+        return LOCKOUT_DURATIONS[cycle]
+    return LOCKOUT_DURATIONS[-1]  # repeat last value
 
 
 async def init_login_attempts_table():
@@ -125,12 +133,13 @@ async def record_failed_attempt(identifier: str, ip_address: str) -> None:
                     attempt_count = row['attempt_count'] + 1
                     blocked_until = None
 
-                    # Apply lockout if max attempts reached
-                    if attempt_count >= MAX_ATTEMPTS:
-                        blocked_until = now + timedelta(minutes=LOCKOUT_DURATION_MINUTES)
+                    # Apply lockout at every MAX_ATTEMPTS boundary
+                    if attempt_count >= MAX_ATTEMPTS and attempt_count % MAX_ATTEMPTS == 0:
+                        lockout_minutes = _get_lockout_minutes(attempt_count)
+                        blocked_until = now + timedelta(minutes=lockout_minutes)
                         logger.warning(
                             f"Max login attempts reached for {key_type}={key_value}. "
-                            f"Blocking until {blocked_until}"
+                            f"Blocking for {lockout_minutes}min until {blocked_until}"
                         )
 
                     await conn.execute("""

@@ -39,8 +39,8 @@ async def analyze_brand_voice_endpoint(
     try:
         brand_dna = await analyze_brand_voice(request.posts)
     except Exception as e:
-        logger.error(f"Brand voice analysis failed for user {user_id}: {e}")
-        raise HTTPException(status_code=500, detail=f"Ошибка анализа: {str(e)}")
+        logger.error(f"Brand voice analysis failed for user {user_id}: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Ошибка анализа стиля")
 
     name = request.name or "Мой стиль"
 

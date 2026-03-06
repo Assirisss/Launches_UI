@@ -561,7 +561,7 @@ async def start_bot_container(admin_user_id: str) -> dict:
         completion_media_data = {
             "filename": material["filename"],
             "content_base64": base64.b64encode(file_bytes).decode(),
-            "mime_type": material.get("mime_type", "application/octet-stream"),
+            "mime_type": material.get("mime_type") or "application/octet-stream",
             "media_type": bot["completion_media_type"]
         }
 

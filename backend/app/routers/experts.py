@@ -46,9 +46,8 @@ router = APIRouter(tags=["Experts"])
 
 logger = logging.getLogger(__name__)
 
-# DeepSeek API configuration
-DEEPSEEK_API_KEY = os.getenv("DEEPSEEK_API_KEY", "")
-DEEPSEEK_API_URL = os.getenv("DEEPSEEK_API_URL", "https://api.deepseek.com")
+# OpenRouter API configuration
+OPENROUTER_API_URL = os.getenv("OPENROUTER_API_URL", "https://openrouter.ai/api/v1")
 
 # Try to import LLMService - if it fails, the analyze endpoint will be disabled
 try:
@@ -88,10 +87,10 @@ async def get_experts(current_user: dict = Depends(get_current_user)):
         experts = await list_experts(current_user["id"])
         return experts
     except Exception as e:
-        logger.error(f"Error getting experts: {e}")
+        logger.error(f"Error getting experts: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to retrieve experts: {str(e)}"
+            detail="Failed to retrieve experts"
         )
 
 
@@ -109,10 +108,10 @@ async def get_expert_by_id(expert_id: str, current_user: dict = Depends(get_curr
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error getting expert: {e}")
+        logger.error(f"Error getting expert: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to retrieve expert: {str(e)}"
+            detail="Failed to retrieve expert"
         )
 
 
@@ -131,10 +130,10 @@ async def create_new_expert(expert_data: ExpertCreate, current_user: dict = Depe
         )
         return expert
     except Exception as e:
-        logger.error(f"Error creating expert: {e}")
+        logger.error(f"Error creating expert: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to create expert: {str(e)}"
+            detail="Failed to create expert"
         )
 
 
@@ -164,10 +163,10 @@ async def update_expert_by_id(expert_id: str, expert_data: ExpertUpdate, current
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error updating expert: {e}")
+        logger.error(f"Error updating expert: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to update expert: {str(e)}"
+            detail="Failed to update expert"
         )
 
 
@@ -184,10 +183,10 @@ async def delete_expert_by_id(expert_id: str, current_user: dict = Depends(get_c
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error deleting expert: {e}")
+        logger.error(f"Error deleting expert: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to delete expert: {str(e)}"
+            detail="Failed to delete expert"
         )
 
 
@@ -283,10 +282,10 @@ async def parse_expert_telegram(expert_id: str, current_user: dict = Depends(get
             )
         except Exception as e:
             # Handle other errors (API issues, connection problems, etc.)
-            logger.error(f"Telegram API error: {e}")
+            logger.error(f"Telegram API error: {e}", exc_info=True)
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail=f"Failed to parse Telegram channel: {str(e)}"
+                detail="Failed to parse Telegram channel"
             )
 
         # Save posts to database
@@ -310,10 +309,10 @@ async def parse_expert_telegram(expert_id: str, current_user: dict = Depends(get
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error parsing expert Telegram: {e}")
+        logger.error(f"Error parsing expert Telegram: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to parse Telegram posts: {str(e)}"
+            detail="Failed to parse Telegram posts"
         )
 
 
@@ -357,32 +356,32 @@ async def get_expert_telegram_posts(expert_id: str, current_user: dict = Depends
         try:
             posts = json.loads(telegram_posts_json)
         except json.JSONDecodeError as e:
-            logger.error(f"Error parsing telegram_posts JSON: {e}")
+            logger.error(f"Error parsing telegram_posts JSON: {e}", exc_info=True)
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail=f"Failed to parse stored posts: {str(e)}"
+                detail="Failed to parse stored posts"
             )
-        
+
         return {
             "expert_id": expert_id,
             "posts": posts,
             "posts_count": len(posts) if isinstance(posts, list) else 0
         }
-    
+
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error getting expert Telegram posts: {e}")
+        logger.error(f"Error getting expert Telegram posts: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to get Telegram posts: {str(e)}"
+            detail="Failed to get Telegram posts"
         )
 
 
 @router.post("/experts/{expert_id}/analyze")
 async def analyze_expert(expert_id: str, current_user: dict = Depends(make_quota_dependency("llm", "experts/analyze"))):
     """
-    Analyze expert's posts using DeepSeek API to get general information, training info, offer points, and offer insights.
+    Analyze expert's posts using OpenRouter API to get general information, training info, offer points, and offer insights.
 
     Args:
         expert_id: Expert ID
@@ -397,10 +396,10 @@ async def analyze_expert(expert_id: str, current_user: dict = Depends(make_quota
             "offer_insights": "..."
         }
     """
-    if not DEEPSEEK_API_KEY:
+    if not os.getenv("OPENROUTER_API_KEY", ""):
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="DeepSeek API ключ не настроен. Пожалуйста, настройте DEEPSEEK_API_KEY в переменных окружения."
+            detail="OpenRouter API ключ не настроен. Пожалуйста, настройте OPENROUTER_API_KEY в переменных окружения."
         )
 
     try:
@@ -425,12 +424,12 @@ async def analyze_expert(expert_id: str, current_user: dict = Depends(make_quota
         try:
             posts = json.loads(telegram_posts_json)
         except json.JSONDecodeError as e:
-            logger.error(f"Error parsing telegram_posts JSON: {e}")
+            logger.error(f"Error parsing telegram_posts JSON: {e}", exc_info=True)
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail=f"Failed to parse stored posts: {str(e)}"
+                detail="Failed to parse stored posts"
             )
-        
+
         if not posts or len(posts) == 0:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -580,18 +579,18 @@ async def analyze_expert(expert_id: str, current_user: dict = Depends(make_quota
 5. Контекст для оффера:
 [Краткий ответ: текущие планы, опыт сотрудничества, запросы на развитие, ограничения]"""
         
-        # Call DeepSeek API
-        logger.info(f"Analyzing expert {expert_id} with {len(post_texts)} posts using DeepSeek API")
+        # Call OpenRouter API
+        logger.info(f"Analyzing expert {expert_id} with {len(post_texts)} posts using OpenRouter API")
         try:
             async with httpx.AsyncClient(timeout=120.0) as client:
                 response = await client.post(
-                    f"{DEEPSEEK_API_URL}/chat/completions",
+                    f"{OPENROUTER_API_URL}/chat/completions",
                     headers={
-                        "Authorization": f"Bearer {DEEPSEEK_API_KEY}",
+                        "Authorization": f"Bearer {os.getenv("OPENROUTER_API_KEY", "")}",
                         "Content-Type": "application/json"
                     },
                     json={
-                        "model": "deepseek-chat",
+                        "model": "deepseek/deepseek-chat",
                         "messages": [
                             {
                                 "role": "system",
@@ -608,10 +607,10 @@ async def analyze_expert(expert_id: str, current_user: dict = Depends(make_quota
                 )
 
                 if response.status_code != 200:
-                    logger.error(f"DeepSeek API error: {response.status_code} - {response.text}")
+                    logger.error(f"OpenRouter API error: {response.status_code} - {response.text}")
                     raise HTTPException(
                         status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                        detail=f"Ошибка DeepSeek API: {response.status_code}"
+                        detail=f"Ошибка OpenRouter API: {response.status_code}"
                     )
 
                 result_data = response.json()
@@ -620,18 +619,18 @@ async def analyze_expert(expert_id: str, current_user: dict = Depends(make_quota
                 if not analysis_text or not analysis_text.strip():
                     raise HTTPException(
                         status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                        detail="Пустой ответ от DeepSeek API"
+                        detail="Пустой ответ от OpenRouter API"
                     )
 
         except HTTPException:
             raise
         except Exception as e:
-            logger.error(f"Error calling DeepSeek API: {e}")
+            logger.error(f"Error calling OpenRouter API: {e}", exc_info=True)
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail=f"Failed to analyze posts: {str(e)}"
+                detail="Failed to analyze posts"
             )
-        
+
         # Parse response
         profile = ""
         products = ""
@@ -750,10 +749,10 @@ async def analyze_expert(expert_id: str, current_user: dict = Depends(make_quota
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error analyzing expert: {e}")
+        logger.error(f"Error analyzing expert: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to analyze expert: {str(e)}"
+            detail="Failed to analyze expert"
         )
 
 
@@ -773,10 +772,10 @@ async def generate_offer(expert_id: str, request_data: dict, current_user: dict 
             "offer": "..."
         }
     """
-    if not DEEPSEEK_API_KEY:
+    if not os.getenv("OPENROUTER_API_KEY", ""):
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="DeepSeek API ключ не настроен. Пожалуйста, настройте DEEPSEEK_API_KEY в переменных окружения."
+            detail="OpenRouter API ключ не настроен. Пожалуйста, настройте OPENROUTER_API_KEY в переменных окружения."
         )
 
     try:
@@ -1002,18 +1001,18 @@ async def generate_offer(expert_id: str, request_data: dict, current_user: dict 
 
 Не пиши ничего кроме текста оффера (без пояснений, заголовков "Оффер:", комментариев)."""
         
-        # Call DeepSeek API
-        logger.info(f"Generating offer for expert {expert_id} on topic: {topic} using DeepSeek API")
+        # Call OpenRouter API
+        logger.info(f"Generating offer for expert {expert_id} on topic: {topic} using OpenRouter API")
         try:
             async with httpx.AsyncClient(timeout=120.0) as client:
                 response = await client.post(
-                    f"{DEEPSEEK_API_URL}/chat/completions",
+                    f"{OPENROUTER_API_URL}/chat/completions",
                     headers={
-                        "Authorization": f"Bearer {DEEPSEEK_API_KEY}",
+                        "Authorization": f"Bearer {os.getenv("OPENROUTER_API_KEY", "")}",
                         "Content-Type": "application/json"
                     },
                     json={
-                        "model": "deepseek-chat",
+                        "model": "deepseek/deepseek-chat",
                         "messages": [
                             {
                                 "role": "system",
@@ -1030,10 +1029,10 @@ async def generate_offer(expert_id: str, request_data: dict, current_user: dict 
                 )
 
                 if response.status_code != 200:
-                    logger.error(f"DeepSeek API error: {response.status_code} - {response.text}")
+                    logger.error(f"OpenRouter API error: {response.status_code} - {response.text}")
                     raise HTTPException(
                         status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                        detail=f"Ошибка DeepSeek API: {response.status_code}"
+                        detail=f"Ошибка OpenRouter API: {response.status_code}"
                     )
 
                 result_data = response.json()
@@ -1042,18 +1041,18 @@ async def generate_offer(expert_id: str, request_data: dict, current_user: dict 
                 if not offer_text or not offer_text.strip():
                     raise HTTPException(
                         status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                        detail="Пустой ответ от DeepSeek API"
+                        detail="Пустой ответ от OpenRouter API"
                     )
 
         except HTTPException:
             raise
         except Exception as e:
-            logger.error(f"Error calling DeepSeek API: {e}")
+            logger.error(f"Error calling OpenRouter API: {e}", exc_info=True)
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail=f"Failed to generate offer: {str(e)}"
+                detail="Failed to generate offer"
             )
-        
+
         # Clean up the response (remove any extra formatting)
         offer_text = offer_text.strip()
 
@@ -1073,10 +1072,10 @@ async def generate_offer(expert_id: str, request_data: dict, current_user: dict 
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error generating offer: {e}")
+        logger.error(f"Error generating offer: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to generate offer: {str(e)}"
+            detail="Failed to generate offer"
         )
 
 
@@ -1106,8 +1105,8 @@ async def save_manual_offer(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error saving manual offer: {e}")
+        logger.error(f"Error saving manual offer: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to save offer: {str(e)}"
+            detail="Failed to save offer"
         )

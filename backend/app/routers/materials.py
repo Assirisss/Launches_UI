@@ -50,10 +50,10 @@ async def get_materials_list(current_user: dict = Depends(get_current_user)):
         materials = await list_materials(current_user["id"], group_id=current_user.get("group_id"))
         return materials
     except Exception as e:
-        logger.error(f"Error getting materials: {e}")
+        logger.error(f"Error getting materials: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to retrieve materials: {str(e)}"
+            detail="Failed to retrieve materials"
         )
 
 
@@ -71,10 +71,10 @@ async def get_material_by_id(material_id: str, current_user: dict = Depends(get_
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error getting material: {e}")
+        logger.error(f"Error getting material: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to retrieve material: {str(e)}"
+            detail="Failed to retrieve material"
         )
 
 
@@ -142,7 +142,7 @@ async def upload_material(
         logger.error(f"Error uploading material: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to upload material: {str(e)}"
+            detail="Failed to upload material"
         )
 
 
@@ -176,10 +176,10 @@ async def download_material(material_id: str, current_user: dict = Depends(get_c
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error downloading material: {e}")
+        logger.error(f"Error downloading material: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to download material: {str(e)}"
+            detail="Failed to download material"
         )
 
 
@@ -197,10 +197,10 @@ async def delete_material_by_id(material_id: str, current_user: dict = Depends(g
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error deleting material: {e}")
+        logger.error(f"Error deleting material: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to delete material: {str(e)}"
+            detail="Failed to delete material"
         )
 
 
@@ -248,9 +248,9 @@ async def move_material_to_folder(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error moving material to folder: {e}")
+        logger.error(f"Error moving material to folder: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to move material: {str(e)}"
+            detail="Failed to move material"
         )
 

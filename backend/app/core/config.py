@@ -12,7 +12,7 @@ class Settings(BaseSettings):
 
     # CORS settings
     # ВАЖНО: Для production ОБЯЗАТЕЛЬНО укажите реальные домены в .env!
-    # Пример: CORS_ORIGINS=https://yourdomain.com,https://www.yourdomain.com
+    # Пример: CORS_ORIGINS=https://launchesui.com,https://www.launchesui.com
     cors_origins: list[str] = [
         origin.strip()
         for origin in os.getenv(

@@ -27,80 +27,6 @@
   letter-spacing: -0.5px;
 }
 
-.header-controls {
-  display: flex;
-  gap: 10px;
-}
-
-.refresh-button {
-  padding: 14px 28px;
-  background: rgba(255, 255, 255, 0.08);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  color: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 12px;
-  font-size: 16px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.refresh-button:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.14);
-  border-color: rgba(255, 255, 255, 0.2);
-  transform: scale(1.02);
-}
-
-.refresh-button:active:not(:disabled) {
-  transform: scale(0.98);
-}
-
-.refresh-button:disabled {
-  background: rgba(255, 255, 255, 0.04);
-  color: #8e8e93;
-  cursor: not-allowed;
-  opacity: 0.6;
-  border-color: rgba(255, 255, 255, 0.05);
-}
-
-.reset-button {
-  padding: 10px 15px;
-  background: rgba(255, 255, 255, 0.08);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  color: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 12px;
-  cursor: pointer;
-  font-size: 14px;
-  font-weight: 600;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.reset-button:hover {
-  background: rgba(255, 255, 255, 0.14);
-  border-color: rgba(255, 255, 255, 0.2);
-}
-
-.docs-panel-btn {
-  padding: 10px 20px;
-  background: rgba(255, 255, 255, 0.08);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  color: #c7c7cc;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 12px;
-  cursor: pointer;
-  font-size: 14px;
-  font-weight: 600;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.docs-panel-btn:hover {
-  background: rgba(255, 255, 255, 0.14);
-  border-color: rgba(255, 255, 255, 0.2);
-}
 
 .error-message {
   background: rgba(255, 59, 48, 0.1);
@@ -369,6 +295,11 @@
   transform: scale(0.92);
 }
 
+.toolbar-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
 .toolbar-btn-active {
   background: rgba(255, 255, 255, 0.15);
   color: #e5e5ea;
@@ -551,6 +482,7 @@
   max-width: 500px;
   display: flex;
   flex-direction: column;
+  padding-top: 0;
 }
 
 /* ========== Documents Side Panel ========== */
@@ -1260,6 +1192,7 @@
   .knowledge-base-right {
     max-width: none;
     min-width: 0;
+    padding-top: 0;
   }
   .style-voice-panel {
     max-height: none;

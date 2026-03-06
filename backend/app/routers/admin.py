@@ -76,7 +76,7 @@ async def get_all_prompts(
         logger.error(f"Error getting all system prompts: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error getting system prompts: {str(e)}"
+            detail="Internal server error"
         )
 
 
@@ -111,7 +111,7 @@ async def get_prompt(
         logger.error(f"Error getting system prompt for {block_name}: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error getting system prompt: {str(e)}"
+            detail="Internal server error"
         )
 
 
@@ -135,7 +135,7 @@ async def save_prompt(
     """
     try:
         # Validate block_name
-        valid_blocks = ['offer', 'post_writer', 'objection_handler']
+        valid_blocks = ['offer', 'post_writer', 'objection_handler', 'video_unpack', 'extract']
         if block_name not in valid_blocks:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -161,7 +161,7 @@ async def save_prompt(
         logger.error(f"Error saving system prompt for {block_name}: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error saving system prompt: {str(e)}"
+            detail="Internal server error"
         )
 
 
@@ -201,7 +201,7 @@ async def delete_prompt(
         logger.error(f"Error deleting system prompt for {block_name}: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error deleting system prompt: {str(e)}"
+            detail="Internal server error"
         )
 
 

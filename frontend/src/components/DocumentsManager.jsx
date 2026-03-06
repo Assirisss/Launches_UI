@@ -41,7 +41,7 @@ function ProcessingIndicator({ document }) {
   return (
     <div className="processing-indicator">
       <div className="processing-header">
-        <span className="processing-title">Обработка документа: {document.filename || document.id || 'Без названия'}</span>
+        <span className="processing-title">Обработка документа: {document.filename || document.file_path || document.id || 'Без названия'}</span>
         <span className="processing-progress">{getProgress()}%</span>
       </div>
       <div className="processing-stages">
@@ -70,6 +70,15 @@ function ProcessingIndicator({ document }) {
   );
 }
 
+// Нормализация статусов от LightRAG API (UPPERCASE → lowercase)
+const normalizeStatus = (status) => {
+  if (!status) return 'pending';
+  const s = status.toLowerCase();
+  if (s === 'processed') return 'completed';
+  if (s === 'preprocessed') return 'processing';
+  return s; // pending, processing, failed — уже совпадают
+};
+
 function DocumentsManager() {
   const [documents, setDocuments] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -88,7 +97,12 @@ function DocumentsManager() {
     try {
       const data = await documentsAPI.getDocuments(page, 10);
       console.log('Loaded documents:', data);
-      setDocuments(data.documents || data.items || []);
+      const docs = (data.documents || data.items || []).map(doc => ({
+        ...doc,
+        status: normalizeStatus(doc.status),
+        filename: doc.file_path || doc.filename || null
+      }));
+      setDocuments(docs);
       setTotalPages(data.pagination?.total_pages || data.pagination?.total_count ? Math.ceil(data.pagination.total_count / 10) : 1);
     } catch (error) {
       // Не логируем ошибку в консоль, если это просто недоступность сервиса
@@ -192,12 +206,7 @@ function DocumentsManager() {
         };
         
         setDocuments(prevDocs => [newDocument, ...prevDocs]);
-        
-        // Небольшая задержка для визуального эффекта
-        await new Promise(resolve => setTimeout(resolve, 300));
-        
-        // Тихо обновляем список документов в фоне
-        await loadDocuments(true);
+        // Polling (useEffect) подхватит документ со статусом pending и обновит через 3 сек
       }
       
       // Сбросить input
@@ -396,6 +405,12 @@ function DocumentsManager() {
       ) : (
         <>
           <table className="documents-table">
+            <colgroup>
+              <col style={{ width: '45%' }} />
+              <col style={{ width: '20%' }} />
+              <col style={{ width: '25%' }} />
+              <col style={{ width: '10%' }} />
+            </colgroup>
             <thead>
               <tr>
                 <th>Название</th>
@@ -419,7 +434,7 @@ function DocumentsManager() {
                   return (
                     <React.Fragment key={docId || doc.filename}>
                       <tr>
-                        <td>{doc.filename || docId || 'Без названия'}</td>
+                        <td>{doc.filename || doc.file_path || docId || 'Без названия'}</td>
                         <td>{getStatusBadge(doc.status)}</td>
                         <td>{formatDate(doc.created_at)}</td>
                         <td>

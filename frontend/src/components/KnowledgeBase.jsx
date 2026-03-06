@@ -846,26 +846,6 @@ function KnowledgeBase() {
         ← Рабочий стол
       </button>
       <h2>База знаний</h2>
-      <div className="header-controls">
-        <button
-          onClick={() => setShowDocsPanel(true)}
-          className="docs-panel-btn"
-          title="Документы"
-        >
-          Документы
-        </button>
-        <button
-          onClick={loadGraph}
-          disabled={loading}
-          className="refresh-button"
-          title="Обновить граф"
-        >
-          {loading ? '...' : '↻'}
-        </button>
-        {graph && graph.order > 0 && (
-          <button onClick={resetView} className="reset-button" title="Сбросить вид">⌂</button>
-        )}
-      </div>
     </div>
   );
 
@@ -1001,6 +981,13 @@ function KnowledgeBase() {
 
             {/* Toolbar */}
             <div className="graph-toolbar">
+              <button className="toolbar-btn" onClick={() => setShowDocsPanel(true)} title="Документы">&#128196;</button>
+              <button className="toolbar-btn" onClick={loadGraph} disabled={loading} title="Обновить граф">
+                {loading ? '…' : '↻'}
+              </button>
+              {graph && graph.order > 0 && (
+                <button className="toolbar-btn" onClick={resetView} title="Сбросить вид">⌂</button>
+              )}
               <button className={`toolbar-btn ${showLegend ? 'toolbar-btn-active' : ''}`}
                 onClick={() => setShowLegend(!showLegend)} title="Легенда">&#9678;</button>
             </div>

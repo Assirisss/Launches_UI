@@ -65,10 +65,10 @@ async def create_folder(
         )
         return folder
     except Exception as e:
-        logger.error(f"Error creating folder: {e}")
+        logger.error(f"Error creating folder: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to create folder: {str(e)}"
+            detail="Failed to create folder"
         )
 
 
@@ -87,10 +87,10 @@ async def get_folders(current_user: dict = Depends(get_current_user)):
         folders = await folder_service.get_folders(current_user["id"])
         return folders
     except Exception as e:
-        logger.error(f"Error getting folders: {e}")
+        logger.error(f"Error getting folders: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to get folders: {str(e)}"
+            detail="Failed to get folders"
         )
 
 
@@ -120,10 +120,10 @@ async def get_folder(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error getting folder: {e}")
+        logger.error(f"Error getting folder: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to get folder: {str(e)}"
+            detail="Failed to get folder"
         )
 
 
@@ -163,10 +163,10 @@ async def update_folder(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error updating folder: {e}")
+        logger.error(f"Error updating folder: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to update folder: {str(e)}"
+            detail="Failed to update folder"
         )
 
 
@@ -195,10 +195,10 @@ async def delete_folder(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error deleting folder: {e}")
+        logger.error(f"Error deleting folder: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to delete folder: {str(e)}"
+            detail="Failed to delete folder"
         )
 
 
@@ -241,8 +241,8 @@ async def move_expert_to_folder(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error moving expert to folder: {e}")
+        logger.error(f"Error moving expert to folder: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to move expert: {str(e)}"
+            detail="Failed to move expert"
         )

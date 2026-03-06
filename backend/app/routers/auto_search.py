@@ -118,8 +118,8 @@ async def create_folder_endpoint(
         folder = await create_folder(user_id, request.name, request.color)
         return FolderResponse(**folder)
     except Exception as e:
-        logger.error(f"Error creating folder: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to create folder: {str(e)}")
+        logger.error(f"Error creating folder: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Failed to create folder")
 
 
 @router.get("/folders", response_model=List[FolderResponse])
@@ -132,8 +132,8 @@ async def list_folders_endpoint(
         folders = await list_folders(user_id)
         return [FolderResponse(**f) for f in folders]
     except Exception as e:
-        logger.error(f"Error listing folders: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to list folders: {str(e)}")
+        logger.error(f"Error listing folders: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Failed to list folders")
 
 
 @router.put("/folders/{folder_id}", response_model=FolderResponse)
@@ -152,8 +152,8 @@ async def update_folder_endpoint(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error updating folder: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to update folder: {str(e)}")
+        logger.error(f"Error updating folder: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Failed to update folder")
 
 
 @router.delete("/folders/{folder_id}")
@@ -171,8 +171,8 @@ async def delete_folder_endpoint(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error deleting folder: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to delete folder: {str(e)}")
+        logger.error(f"Error deleting folder: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Failed to delete folder")
 
 
 async def get_channel_info(client, channel_username: str) -> Optional[dict]:
@@ -355,10 +355,10 @@ async def get_channels(
             total=len(channels)
         )
     except Exception as e:
-        logger.error(f"Error listing channels: {e}")
+        logger.error(f"Error listing channels: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to list channels: {str(e)}"
+            detail="Failed to list channels"
         )
 
 
@@ -402,10 +402,10 @@ async def add_channel(
         )
         return ChannelResponse(**channel)
     except Exception as e:
-        logger.error(f"Error adding channel: {e}")
+        logger.error(f"Error adding channel: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to add channel: {str(e)}"
+            detail="Failed to add channel"
         )
 
 
@@ -438,10 +438,10 @@ async def remove_channel(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error deleting channel: {e}")
+        logger.error(f"Error deleting channel: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to delete channel: {str(e)}"
+            detail="Failed to delete channel"
         )
 
 
@@ -494,10 +494,10 @@ async def scan_channels(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error getting seed channels: {e}")
+        logger.error(f"Error getting seed channels: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to get channels: {str(e)}"
+            detail="Failed to get channels"
         )
     
     # Get Telegram client
@@ -518,20 +518,19 @@ async def scan_channels(
     except HTTPException:
         raise
     except Exception as e:
-        error_msg = str(e)
-        logger.error(f"Failed to connect to Telegram: {error_msg}")
-        
-        if "key is not registered" in error_msg.lower():
+        logger.error(f"Failed to connect to Telegram: {e}", exc_info=True)
+
+        if "key is not registered" in str(e).lower():
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Telegram session is not authorized. Please authorize in Settings."
             )
-        
+
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to connect to Telegram: {error_msg}"
+            detail="Failed to connect to Telegram"
         )
-    
+
     # BFS-like expansion to find channels
     seen = set()
     queue = list(seed_channels)
@@ -632,10 +631,10 @@ async def scan_channels(
             channels_exhausted=channels_exhausted
         )
     except Exception as e:
-        logger.error(f"Error fetching updated channels: {e}")
+        logger.error(f"Error fetching updated channels: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Scan completed but failed to fetch results: {str(e)}"
+            detail="Scan completed but failed to fetch results"
         )
 
 
@@ -731,10 +730,10 @@ async def start_scan(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error getting unscanned channels: {e}")
+        logger.error(f"Error getting unscanned channels: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to get unscanned channels: {str(e)}"
+            detail="Failed to get unscanned channels"
         )
 
     # Check Telegram authorization
@@ -752,10 +751,9 @@ async def start_scan(
     except HTTPException:
         raise
     except Exception as e:
-        error_msg = str(e)
-        logger.error(f"Failed to connect to Telegram: {error_msg}")
+        logger.error(f"Failed to connect to Telegram: {e}", exc_info=True)
 
-        if "key is not registered" in error_msg.lower():
+        if "key is not registered" in str(e).lower():
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Telegram session is not authorized. Please authorize in Settings."
@@ -763,7 +761,7 @@ async def start_scan(
 
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to connect to Telegram: {error_msg}"
+            detail="Failed to connect to Telegram"
         )
 
     # Create task
@@ -1019,10 +1017,10 @@ async def process_scan_task(
         await scan_manager.cleanup_task(task_id)
 
     except Exception as e:
-        logger.error(f"[SCAN {task_id}] Error: {e}")
+        logger.error(f"[SCAN {task_id}] Error: {e}", exc_info=True)
         await scan_manager.send_error(task_id, ScanError(
             task_id=task_id,
-            error=str(e),
+            error="Scan processing error",
             error_code="SCAN_ERROR"
         ))
         await scan_manager.cleanup_task(task_id)

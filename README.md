@@ -181,7 +181,7 @@ Launches_UI/
 - **React Sigma** - визуализация графов
 
 ### AI & ML
-- **Polza.AI** - API для LLM и эмбеддингов
+- **OpenRouter** - API для LLM и эмбеддингов
 - **LightRAG** - продвинутый RAG
 - **Tiktoken** - подсчет токенов
 
@@ -202,9 +202,9 @@ JWT_SECRET=your-super-secret-jwt-key-min-32-characters
 JWT_ALGORITHM=HS256
 ACCESS_TOKEN_EXPIRE_MINUTES=43200
 
-# Polza.AI API
-POLZA_AI_API_KEY=your_polza_ai_api_key
-POLZA_AI_API_URL=https://api.polza.ai/v1
+# OpenRouter API (LLM + Embeddings)
+OPENROUTER_API_KEY=your_openrouter_api_key
+OPENROUTER_API_URL=https://openrouter.ai/api/v1
 
 # Telegram (получите на https://my.telegram.org/apps)
 TELEGRAM_API_ID=your_telegram_api_id

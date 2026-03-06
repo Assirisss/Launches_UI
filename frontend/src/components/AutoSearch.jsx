@@ -51,6 +51,7 @@ function AutoSearch() {
   const [scanProgress, setScanProgress] = useState({});
   const [scanningActive, setScanningActive] = useState(false);
   const [scanFolderId, setScanFolderId] = useState(null);
+  const wsRef = useRef(null);
 
   // Load channels and folders on mount
   useEffect(() => {
@@ -61,12 +62,14 @@ function AutoSearch() {
     const savedTaskId = sessionStorage.getItem('scan_task_id');
     if (savedTaskId) {
       setScanningActive(true);
+      const savedFolderId = sessionStorage.getItem('scan_folder_id');
+      setScanFolderId(savedFolderId === 'null' ? null : savedFolderId);
       connectScanWebSocket(savedTaskId);
     }
 
     return () => {
-      if (activeScanTask?.ws) {
-        activeScanTask.ws.close();
+      if (wsRef.current) {
+        wsRef.current.close();
       }
     };
   }, []);
@@ -240,6 +243,7 @@ function AutoSearch() {
         setScanFolderId(null);
         setScanProgress({});
         sessionStorage.removeItem('scan_task_id');
+        sessionStorage.removeItem('scan_folder_id');
 
       } else if (data.type === 'error') {
         setError(data.error);
@@ -247,6 +251,7 @@ function AutoSearch() {
         setScanningActive(false);
         setScanFolderId(null);
         sessionStorage.removeItem('scan_task_id');
+        sessionStorage.removeItem('scan_folder_id');
 
       } else if (data.type === 'cancelled') {
         setActiveScanTask(null);
@@ -254,6 +259,7 @@ function AutoSearch() {
         setScanFolderId(null);
         setScanProgress({});
         sessionStorage.removeItem('scan_task_id');
+        sessionStorage.removeItem('scan_folder_id');
       }
     };
 
@@ -268,9 +274,11 @@ function AutoSearch() {
         setScanningActive(false);
         setScanFolderId(null);
         sessionStorage.removeItem('scan_task_id');
+        sessionStorage.removeItem('scan_folder_id');
       }
     };
 
+    wsRef.current = websocket;
     setActiveScanTask({ task_id: taskId, ws: websocket });
   };
 
@@ -319,6 +327,7 @@ function AutoSearch() {
 
       const { task_id } = response;
       sessionStorage.setItem('scan_task_id', task_id);
+      sessionStorage.setItem('scan_folder_id', String(selectedFolderId));
       connectScanWebSocket(task_id);
 
     } catch (err) {
@@ -362,11 +371,13 @@ function AutoSearch() {
       activeScanTask.ws.close();
     }
 
+    wsRef.current = null;
     setActiveScanTask(null);
     setScanningActive(false);
     setScanFolderId(null);
     setScanProgress({});
     sessionStorage.removeItem('scan_task_id');
+    sessionStorage.removeItem('scan_folder_id');
   };
 
   const handleSendToExperts = async (channel) => {
@@ -485,7 +496,12 @@ function AutoSearch() {
   };
 
   const handleSaveParams = () => {
-    setSearchParams(tempParams);
+    setSearchParams({
+      ...tempParams,
+      limit: tempParams.limit === '' ? 1 : tempParams.limit,
+      minSubscribers: tempParams.minSubscribers === '' ? 0 : tempParams.minSubscribers,
+      maxSubscribers: tempParams.maxSubscribers === '' ? 0 : tempParams.maxSubscribers,
+    });
     setShowParamsModal(false);
   };
 
@@ -750,13 +766,15 @@ function AutoSearch() {
       {activeScanTask && (
         <div className="scan-progress-bar">
           <div className="progress-info">
+            <span className="progress-pulse-dot" />
             <span className="progress-folder">{folders.find(f => f.id === scanFolderId)?.name || 'Все каналы'}</span>
             <span className="progress-separator">·</span>
             <span className="progress-message">{scanProgress.message || 'Сканирование...'}</span>
-            <span className="progress-separator">·</span>
-            <span className="progress-count">Найдено: {scanProgress.found_so_far || 0}</span>
           </div>
-          <button onClick={handleCancelScan} className="cancel-scan-button">Отменить</button>
+          <div className="progress-right">
+            <span className="progress-count-badge">Найдено: <strong>{scanProgress.found_so_far || 0}</strong></span>
+            <button onClick={handleCancelScan} className="cancel-scan-button">Отменить</button>
+          </div>
         </div>
       )}
 
@@ -954,7 +972,7 @@ function AutoSearch() {
                   type="number"
                   className="modal-input"
                   value={tempParams.limit}
-                  onChange={(e) => setTempParams({ ...tempParams, limit: parseInt(e.target.value) || 1 })}
+                  onChange={(e) => setTempParams({ ...tempParams, limit: e.target.value === '' ? '' : parseInt(e.target.value) || 1 })}
                   min="1"
                   max="50"
                 />
@@ -967,7 +985,7 @@ function AutoSearch() {
                   type="number"
                   className="modal-input"
                   value={tempParams.minSubscribers}
-                  onChange={(e) => setTempParams({ ...tempParams, minSubscribers: parseInt(e.target.value) || 0 })}
+                  onChange={(e) => setTempParams({ ...tempParams, minSubscribers: e.target.value === '' ? '' : parseInt(e.target.value) })}
                   min="0"
                 />
                 <span className="params-hint">Фильтр по минимальному количеству подписчиков (0 = без фильтра)</span>
@@ -979,7 +997,7 @@ function AutoSearch() {
                   type="number"
                   className="modal-input"
                   value={tempParams.maxSubscribers}
-                  onChange={(e) => setTempParams({ ...tempParams, maxSubscribers: parseInt(e.target.value) || 0 })}
+                  onChange={(e) => setTempParams({ ...tempParams, maxSubscribers: e.target.value === '' ? '' : parseInt(e.target.value) })}
                   min="0"
                 />
                 <span className="params-hint">Фильтр по максимальному количеству подписчиков (0 = без фильтра)</span>

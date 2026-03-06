@@ -1,7 +1,11 @@
 """Main FastAPI application."""
+import asyncio
+import os
 import logging
-from contextlib import asynccontextmanager
 from pathlib import Path
+from dotenv import load_dotenv
+load_dotenv(Path(__file__).resolve().parent.parent.parent / ".env")  # Absolute path — works from any CWD
+from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -65,6 +69,10 @@ async def lifespan(app: FastAPI):
     """Application lifespan manager."""
     # Startup
     print("Starting Launches UI API...")
+    # Log critical env vars for diagnostics
+    _or_key = os.getenv("OPENROUTER_API_KEY")
+    logger.info("OPENROUTER_API_KEY: %s", f"set (***{_or_key[-4:]})" if _or_key else "NOT SET")
+    logger.info("OPENROUTER_API_URL: %s", os.getenv("OPENROUTER_API_URL", "NOT SET"))
     # Initialize experts database
     await init_database()
     # Initialize content plan table
@@ -111,6 +119,9 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.error(f"Failed to initialize Qdrant collections: {e}", exc_info=True)
         # Don't fail startup if Qdrant is unavailable, but log the error
+    # Start background cleanup tasks
+    from backend.app.services.post_generation_manager import cleanup_post_tasks_background
+    asyncio.create_task(cleanup_post_tasks_background())
     yield
     # Shutdown
     print("Shutting down Launches UI API...")

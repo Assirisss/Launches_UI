@@ -277,17 +277,6 @@ async def authenticate_user(email: str, password: str) -> Optional[dict]:
     return user
 
 
-async def count_users() -> int:
-    """Count total number of users."""
-    try:
-        pool = await get_pool()
-        async with pool.acquire() as conn:
-            count = await conn.fetchval("SELECT COUNT(*) FROM users")
-            return count if count else 0
-    except Exception as e:
-        logger.error(f"Error counting users: {e}")
-        raise
-
 
 async def update_user(
     user_id: str,

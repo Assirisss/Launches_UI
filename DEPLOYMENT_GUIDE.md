@@ -145,7 +145,7 @@ TELEGRAM_API_ID=your_api_id       # ← Получите на https://my.telegra
 TELEGRAM_API_HASH=your_api_hash   # ←
 
 # === CORS (для production) ===
-CORS_ORIGINS=https://yourdomain.com,https://www.yourdomain.com
+CORS_ORIGINS=https://launchesui.com,https://www.launchesui.com
 ```
 
 ### 1.3 Создание необходимых директорий

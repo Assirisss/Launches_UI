@@ -1,6 +1,116 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { audienceAPI } from '../api/audienceAPI';
+import ConfirmModal from './ConfirmModal';
 import './AudienceAnalysis.css';
+
+const SECTION_CONFIG = [
+  { num: '1', key: 'portrait', icon: '👤', label: 'Портрет аудитории', color: '#007aff', bg: 'rgba(0,122,255,0.06)' },
+  { num: '2', key: 'patterns', icon: '🔍', label: 'Ключевые паттерны', color: '#f59e0b', bg: 'rgba(245,158,11,0.06)' },
+  { num: '3', key: 'segments', icon: '📊', label: 'Сегменты', color: '#a855f7', bg: 'rgba(168,85,247,0.06)' },
+  { num: '4', key: 'recommendations', icon: '💡', label: 'Рекомендации', color: '#30d158', bg: 'rgba(48,209,88,0.06)' },
+];
+
+function parseReport(text) {
+  if (!text) return [];
+  const sectionRegex = /^(\d)\.\s+(.+)/m;
+  const lines = text.split('\n');
+  const sections = [];
+  let current = null;
+
+  for (const line of lines) {
+    const match = line.match(sectionRegex);
+    if (match) {
+      if (current) sections.push(current);
+      const num = match[1];
+      const cfg = SECTION_CONFIG.find(s => s.num === num);
+      current = {
+        title: match[2].replace(/\*\*/g, '').trim(),
+        icon: cfg?.icon || '📋',
+        color: cfg?.color || '#007aff',
+        bg: cfg?.bg || 'rgba(0,122,255,0.06)',
+        content: '',
+      };
+    } else if (current) {
+      current.content += (current.content ? '\n' : '') + line;
+    }
+  }
+  if (current) sections.push(current);
+
+  // Fallback: if no sections detected, show entire text as single card
+  if (sections.length === 0) {
+    sections.push({
+      title: 'Результаты анализа',
+      icon: '📋',
+      color: '#007aff',
+      bg: 'rgba(0,122,255,0.06)',
+      content: text,
+    });
+  }
+  return sections;
+}
+
+function renderFormattedText(text, accentColor) {
+  if (!text) return null;
+  const lines = text.split('\n');
+  const elements = [];
+  let bulletGroup = [];
+  let key = 0;
+
+  const flushBullets = () => {
+    if (bulletGroup.length > 0) {
+      elements.push(
+        <ul key={key++} className="report-bullets" style={{ '--section-accent': accentColor }}>
+          {bulletGroup.map((b, i) => <li key={i}>{renderInline(b)}</li>)}
+        </ul>
+      );
+      bulletGroup = [];
+    }
+  };
+
+  const renderInline = (str) => {
+    // Bold: **text**
+    const parts = str.split(/(\*\*[^*]+\*\*)/g);
+    return parts.map((part, i) => {
+      if (part.startsWith('**') && part.endsWith('**')) {
+        return <strong key={i}>{part.slice(2, -2)}</strong>;
+      }
+      return part;
+    });
+  };
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed) {
+      flushBullets();
+      continue;
+    }
+
+    // Sub-header: ### Title or **Title:**
+    if (trimmed.startsWith('### ')) {
+      flushBullets();
+      elements.push(<h4 key={key++} className="report-subheader">{trimmed.slice(4)}</h4>);
+      continue;
+    }
+    if (/^\*\*[^*]+:\*\*$/.test(trimmed)) {
+      flushBullets();
+      elements.push(<h4 key={key++} className="report-subheader">{trimmed.replace(/\*\*/g, '')}</h4>);
+      continue;
+    }
+
+    // Bullet point
+    const bulletMatch = trimmed.match(/^[-*•]\s+(.+)/);
+    if (bulletMatch) {
+      bulletGroup.push(bulletMatch[1]);
+      continue;
+    }
+
+    // Regular paragraph
+    flushBullets();
+    elements.push(<p key={key++} className="report-paragraph">{renderInline(trimmed)}</p>);
+  }
+  flushBullets();
+  return elements;
+}
 
 function AudienceAnalysis() {
   const [subscribers, setSubscribers] = useState([]);
@@ -31,6 +141,8 @@ function AudienceAnalysis() {
   // Analysis
   const [analyzing, setAnalyzing] = useState(false);
   const [report, setReport] = useState(null);
+  const [copied, setCopied] = useState(false);
+  const [deleteConfirm, setDeleteConfirm] = useState(null);
 
   // ---- Data loading ----
   const loadSubscribers = useCallback(async () => {
@@ -95,9 +207,14 @@ function AudienceAnalysis() {
     }
   };
 
-  const handleDeleteSubscriber = async (id, e) => {
+  const handleDeleteSubscriber = (id, e) => {
     e.stopPropagation();
-    if (!window.confirm('Удалить участника и все его ответы?')) return;
+    setDeleteConfirm(id);
+  };
+
+  const confirmDeleteSubscriber = async () => {
+    const id = deleteConfirm;
+    setDeleteConfirm(null);
     try {
       await audienceAPI.deleteSubscriber(id);
       await loadSubscribers();
@@ -242,6 +359,8 @@ function AudienceAnalysis() {
   const copyReport = () => {
     if (report?.report) {
       navigator.clipboard.writeText(report.report);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
     }
   };
 
@@ -345,15 +464,46 @@ function AudienceAnalysis() {
       )}
 
       {/* Report */}
-      {report && (
-        <div className="report-block">
-          <div className="report-header">
-            <h3>Отчёт ({report.subscribers_analyzed} участников)</h3>
-            <button className="btn-copy" onClick={copyReport}>Скопировать</button>
+      {report && (() => {
+        const sections = parseReport(report.report);
+        return (
+          <div className="report-block">
+            <div className="report-summary-header">
+              <div className="report-summary-left">
+                <span className="report-summary-icon">📊</span>
+                <div>
+                  <h3 className="report-summary-title">Отчёт по аудитории</h3>
+                  <span className="report-summary-count">{report.subscribers_analyzed} {report.subscribers_analyzed === 1 ? 'участник' : report.subscribers_analyzed < 5 ? 'участника' : 'участников'} проанализировано</span>
+                </div>
+              </div>
+              <button className={`btn-copy ${copied ? 'copied' : ''}`} onClick={copyReport}>
+                {copied ? '✓ Скопировано' : 'Скопировать'}
+              </button>
+            </div>
+            <div className={`report-sections-grid ${sections.length === 1 ? 'single' : ''}`}>
+              {sections.map((section, i) => (
+                <div
+                  key={i}
+                  className="report-section-card"
+                  style={{
+                    '--section-accent': section.color,
+                    '--section-bg': section.bg,
+                    animationDelay: `${i * 80}ms`,
+                  }}
+                >
+                  <div className="report-section-header">
+                    <span className="report-section-icon">{section.icon}</span>
+                    <h4 className="report-section-title" style={{ color: section.color }}>{section.title}</h4>
+                  </div>
+                  <div className="report-section-content">
+                    {renderFormattedText(section.content, section.color)}
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
-          <div className="report-text">{report.report}</div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Fullscreen Fill View */}
       {view === 'fill' && activeSub && (
@@ -457,6 +607,15 @@ function AudienceAnalysis() {
           </div>
         </div>
       )}
+      <ConfirmModal
+        open={deleteConfirm !== null}
+        title="Удаление участника"
+        message="Удалить участника и все его ответы?"
+        confirmText="Удалить"
+        danger
+        onConfirm={confirmDeleteSubscriber}
+        onCancel={() => setDeleteConfirm(null)}
+      />
     </div>
   );
 }

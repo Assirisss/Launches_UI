@@ -19,9 +19,8 @@ router = APIRouter(prefix="/objections", tags=["Objections"])
 
 logger = logging.getLogger(__name__)
 
-# DeepSeek API configuration
-DEEPSEEK_API_KEY = os.getenv("DEEPSEEK_API_KEY", "")
-DEEPSEEK_API_URL = os.getenv("DEEPSEEK_API_URL", "https://api.deepseek.com")
+# OpenRouter API configuration
+OPENROUTER_API_URL = os.getenv("OPENROUTER_API_URL", "https://openrouter.ai/api/v1")
 
 
 class ObjectionRequest(BaseModel):
@@ -69,7 +68,7 @@ async def list_objection_books(
         logger.error(f"Error getting objection books list: {e}", exc_info=True)
         raise HTTPException(
             status_code=500,
-            detail=f"Error getting objection books list: {str(e)}"
+            detail="Internal server error"
         )
 
 
@@ -170,7 +169,7 @@ async def upload_objection_book_file(
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         logger.error(f"Error uploading objection book file: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=f"Error processing file: {str(e)}")
+        raise HTTPException(status_code=500, detail="Error processing file")
 
 
 @router.delete("/books/{book_id}")
@@ -218,7 +217,7 @@ async def delete_objection_book(
         logger.error(f"Error deleting objection book {book_id}: {e}", exc_info=True)
         raise HTTPException(
             status_code=500,
-            detail=f"Error deleting objection book: {str(e)}"
+            detail="Internal server error"
         )
 
 
@@ -251,11 +250,11 @@ async def process_objection(request: ObjectionRequest, current_user: dict = Depe
 
         logger.info(f"Processing objection: {objection_text[:100]}...")
 
-        # Check if DeepSeek API key is configured
-        if not DEEPSEEK_API_KEY:
+        # Check if API key is configured
+        if not os.getenv("OPENROUTER_API_KEY", ""):
             raise HTTPException(
                 status_code=503,
-                detail="DeepSeek API ключ не настроен. Пожалуйста, настройте DEEPSEEK_API_KEY в переменных окружения."
+                detail="API ключ не настроен. Пожалуйста, настройте OPENROUTER_API_KEY в переменных окружения."
             )
 
         # Check if we should use books library
@@ -425,18 +424,18 @@ async def process_objection(request: ObjectionRequest, current_user: dict = Depe
         context_placeholder = context if context else "(Контекст из библиотеки не используется)"
         user_prompt = user_prompt_template.replace("{context}", context_placeholder).replace("{objection}", objection_text)
 
-        # Generate response using DeepSeek API
-        logger.info("Generating response using DeepSeek API...")
+        # Generate response using OpenRouter API
+        logger.info("Generating response using OpenRouter API...")
         try:
             async with httpx.AsyncClient(timeout=120.0) as client:
                 response = await client.post(
-                    f"{DEEPSEEK_API_URL}/chat/completions",
+                    f"{OPENROUTER_API_URL}/chat/completions",
                     headers={
-                        "Authorization": f"Bearer {DEEPSEEK_API_KEY}",
+                        "Authorization": f"Bearer {os.getenv("OPENROUTER_API_KEY", "")}",
                         "Content-Type": "application/json"
                     },
                     json={
-                        "model": "deepseek-chat",
+                        "model": "deepseek/deepseek-chat",
                         "messages": [
                             {
                                 "role": "system",
@@ -453,10 +452,10 @@ async def process_objection(request: ObjectionRequest, current_user: dict = Depe
                 )
 
                 if response.status_code != 200:
-                    logger.error(f"DeepSeek API error: {response.status_code} - {response.text}")
+                    logger.error(f"OpenRouter API error: {response.status_code} - {response.text}")
                     raise HTTPException(
                         status_code=503,
-                        detail=f"Ошибка DeepSeek API: {response.status_code}"
+                        detail=f"Ошибка OpenRouter API: {response.status_code}"
                     )
 
                 result_data = response.json()
@@ -465,15 +464,15 @@ async def process_objection(request: ObjectionRequest, current_user: dict = Depe
                 if not response_text or not response_text.strip():
                     raise HTTPException(
                         status_code=503,
-                        detail="Пустой ответ от DeepSeek API"
+                        detail="Пустой ответ от OpenRouter API"
                     )
         except HTTPException:
             raise
         except Exception as e:
-            logger.error(f"Error calling DeepSeek API: {e}")
+            logger.error(f"Error calling OpenRouter API: {e}", exc_info=True)
             raise HTTPException(
                 status_code=500,
-                detail=f"Failed to generate response: {str(e)}"
+                detail="Failed to generate response"
             )
 
         logger.info(f"Generated response: {response_text[:100]}...")
@@ -500,7 +499,7 @@ async def process_objection(request: ObjectionRequest, current_user: dict = Depe
         logger.error(f"Error processing objection: {e}", exc_info=True)
         raise HTTPException(
             status_code=500,
-            detail=f"Error processing objection: {str(e)}"
+            detail="Internal server error"
         )
 
 

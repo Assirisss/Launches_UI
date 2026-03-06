@@ -554,7 +554,7 @@
   background: rgba(0, 122, 255, 0.06);
   border: 1px solid rgba(0, 122, 255, 0.15);
   border-radius: 12px;
-  padding: 14px 18px;
+  padding: 12px 16px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -572,12 +572,12 @@
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(0, 122, 255, 0.08) 40%,
-    rgba(0, 122, 255, 0.12) 50%,
-    rgba(0, 122, 255, 0.08) 60%,
+    rgba(0, 122, 255, 0.06) 35%,
+    rgba(0, 122, 255, 0.1) 50%,
+    rgba(0, 122, 255, 0.06) 65%,
     transparent 100%
   );
-  animation: progressShimmer 2.5s ease-in-out infinite;
+  animation: progressShimmer 3s ease-in-out infinite;
   pointer-events: none;
 }
 
@@ -591,9 +591,31 @@
   to { opacity: 1; transform: translateY(0); }
 }
 
+/* Pulsing blue dot */
+.progress-pulse-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #007aff;
+  flex-shrink: 0;
+  position: relative;
+  animation: pulseDot 1.8s ease-in-out infinite;
+}
+
+@keyframes pulseDot {
+  0%, 100% {
+    box-shadow: 0 0 4px rgba(0, 122, 255, 0.5);
+    transform: scale(1);
+  }
+  50% {
+    box-shadow: 0 0 10px rgba(0, 122, 255, 0.8), 0 0 20px rgba(0, 122, 255, 0.25);
+    transform: scale(1.2);
+  }
+}
+
 .scan-progress-bar .progress-info {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 10px;
   flex: 1;
   min-width: 0;
@@ -601,7 +623,7 @@
 }
 
 .scan-progress-bar .progress-message {
-  color: rgba(255, 255, 255, 0.85);
+  color: rgba(255, 255, 255, 0.8);
   font-size: 13px;
   font-weight: 500;
   line-height: 1.4;
@@ -613,20 +635,20 @@
 }
 
 .scan-progress-bar .progress-folder {
-  color: rgba(255, 255, 255, 0.7);
-  font-size: 13px;
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 12px;
   font-weight: 600;
   line-height: 1.4;
   white-space: nowrap;
   background: rgba(255, 255, 255, 0.06);
-  padding: 1px 8px;
-  border-radius: 5px;
+  padding: 2px 10px;
+  border-radius: 10px;
   border: 1px solid rgba(255, 255, 255, 0.08);
   position: relative;
 }
 
 .scan-progress-bar .progress-separator {
-  color: rgba(255, 255, 255, 0.2);
+  color: rgba(255, 255, 255, 0.15);
   font-size: 13px;
   font-weight: 700;
   line-height: 1.4;
@@ -634,24 +656,43 @@
   flex-shrink: 0;
 }
 
-.scan-progress-bar .progress-count {
-  color: #007aff;
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.4;
+/* Right side: count badge + cancel */
+.progress-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
   position: relative;
+}
+
+.progress-count-badge {
+  color: #5ab4ff;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+  background: rgba(0, 122, 255, 0.1);
+  border: 1px solid rgba(0, 122, 255, 0.2);
+  padding: 5px 12px;
+  border-radius: 10px;
+  position: relative;
+}
+
+.progress-count-badge strong {
+  font-weight: 700;
+  font-size: 14px;
+  color: #fff;
 }
 
 .cancel-scan-button {
-  padding: 6px 14px;
-  background: rgba(255, 69, 58, 0.12);
-  color: #ff453a;
-  border: 1px solid rgba(255, 69, 58, 0.25);
+  padding: 5px 14px;
+  background: rgba(255, 69, 58, 0.1);
+  color: #ff6b63;
+  border: 1px solid rgba(255, 69, 58, 0.2);
   border-radius: 8px;
   cursor: pointer;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 500;
   transition: all 0.2s ease;
   position: relative;
@@ -659,8 +700,9 @@
 }
 
 .cancel-scan-button:hover {
-  background: rgba(255, 69, 58, 0.2);
+  background: rgba(255, 69, 58, 0.18);
   border-color: rgba(255, 69, 58, 0.4);
+  color: #ff453a;
 }
 
 /* ============================================================
@@ -1331,6 +1373,11 @@
   .scan-progress-bar {
     flex-wrap: wrap;
     gap: 10px;
-    padding: 12px 14px;
+    padding: 10px 14px;
+  }
+
+  .progress-right {
+    width: 100%;
+    justify-content: space-between;
   }
 }

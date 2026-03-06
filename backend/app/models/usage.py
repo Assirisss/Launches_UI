@@ -22,6 +22,12 @@ class SetLimitsRequest(BaseModel):
     monthly_limit: Optional[int] = None
 
 
+class BulkLimitsRequest(BaseModel):
+    usage_type: str
+    daily_limit: Optional[int] = None
+    monthly_limit: Optional[int] = None
+
+
 class AdminUserUsage(BaseModel):
     id: str
     username: str

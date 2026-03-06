@@ -48,7 +48,7 @@ async def get_setting(
         raise
     except Exception as e:
         logger.error(f"Error getting setting: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=f"Error getting setting: {str(e)}")
+        raise HTTPException(status_code=500, detail="Error getting setting")
 
 
 @router.post("/{setting_key}")
@@ -82,7 +82,7 @@ async def save_setting(
         raise
     except Exception as e:
         logger.error(f"Error saving setting: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=f"Error saving setting: {str(e)}")
+        raise HTTPException(status_code=500, detail="Error saving setting")
 
 
 @router.get("")
@@ -100,7 +100,7 @@ async def get_all_settings(current_user: dict = Depends(get_current_user)):
         return {"settings": settings}
     except Exception as e:
         logger.error(f"Error getting all settings: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=f"Error getting settings: {str(e)}")
+        raise HTTPException(status_code=500, detail="Error getting settings")
 
 
 @router.delete("/{setting_key}")
@@ -132,4 +132,4 @@ async def delete_setting(
         raise
     except Exception as e:
         logger.error(f"Error deleting setting: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=f"Error deleting setting: {str(e)}")
+        raise HTTPException(status_code=500, detail="Error deleting setting")

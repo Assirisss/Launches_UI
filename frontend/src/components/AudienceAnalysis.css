@@ -479,21 +479,32 @@ tr:hover .row-actions {
    ======================================== */
 .report-block {
   margin-top: 40px;
-  background: rgba(255, 255, 255, 0.025);
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  border-radius: 16px;
-  padding: 28px 32px;
   animation: fadeInUp 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
 }
 
-.report-header {
+/* Summary header */
+.report-summary-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 20px;
+  padding: 20px 28px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 16px 16px 0 0;
 }
 
-.report-header h3 {
+.report-summary-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.report-summary-icon {
+  font-size: 24px;
+  line-height: 1;
+}
+
+.report-summary-title {
   margin: 0;
   color: #fff;
   font-size: 17px;
@@ -501,8 +512,13 @@ tr:hover .row-actions {
   letter-spacing: -0.2px;
 }
 
+.report-summary-count {
+  color: rgba(255, 255, 255, 0.35);
+  font-size: 13px;
+}
+
 .btn-copy {
-  padding: 6px 14px;
+  padding: 7px 16px;
   background: rgba(255, 255, 255, 0.05);
   color: rgba(255, 255, 255, 0.5);
   border: none;
@@ -510,7 +526,7 @@ tr:hover .row-actions {
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: all 0.2s ease;
   font-family: inherit;
 }
 
@@ -519,12 +535,125 @@ tr:hover .row-actions {
   color: #fff;
 }
 
-.report-text {
-  color: rgba(255, 255, 255, 0.75);
+.btn-copy.copied {
+  background: rgba(48, 209, 88, 0.12);
+  color: rgba(48, 209, 88, 0.9);
+}
+
+/* Section grid */
+.report-sections-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-top: none;
+  border-radius: 0 0 16px 16px;
+  overflow: hidden;
+}
+
+.report-sections-grid.single {
+  grid-template-columns: 1fr;
+}
+
+/* Section card */
+.report-section-card {
+  padding: 24px 28px;
+  background: rgba(255, 255, 255, 0.015);
+  border-right: 1px solid rgba(255, 255, 255, 0.04);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  transition: background 0.25s ease;
+  animation: reportSectionFadeIn 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94) backwards;
+}
+
+.report-section-card:hover {
+  background: var(--section-bg, rgba(255, 255, 255, 0.025));
+}
+
+/* Remove right border on last column items */
+.report-sections-grid:not(.single) .report-section-card:nth-child(2n) {
+  border-right: none;
+}
+
+/* Remove bottom border on last row */
+.report-sections-grid:not(.single) .report-section-card:nth-last-child(-n+2) {
+  border-bottom: none;
+}
+
+.report-sections-grid.single .report-section-card {
+  border-right: none;
+  border-bottom: none;
+}
+
+.report-section-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.report-section-icon {
+  font-size: 20px;
+  line-height: 1;
+}
+
+.report-section-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.1px;
+}
+
+/* Section content formatting */
+.report-section-content {
+  color: rgba(255, 255, 255, 0.7);
   font-size: 14px;
-  line-height: 1.75;
-  white-space: pre-wrap;
-  word-wrap: break-word;
+  line-height: 1.7;
+}
+
+.report-subheader {
+  margin: 16px 0 8px;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+}
+
+.report-paragraph {
+  margin: 6px 0;
+}
+
+.report-bullets {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0;
+}
+
+.report-bullets li {
+  position: relative;
+  padding-left: 18px;
+  margin-bottom: 6px;
+}
+
+.report-bullets li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 8px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--section-accent, #007aff);
+  opacity: 0.7;
+}
+
+@keyframes reportSectionFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 /* ========================================
@@ -919,5 +1048,27 @@ tr:hover .row-actions {
 
   .fill-questions {
     grid-template-columns: 1fr;
+  }
+
+  .report-sections-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .report-section-card {
+    border-right: none !important;
+  }
+
+  .report-section-card:last-child {
+    border-bottom: none;
+  }
+
+  .report-summary-header {
+    padding: 16px 20px;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .report-section-card {
+    padding: 20px;
   }
 }

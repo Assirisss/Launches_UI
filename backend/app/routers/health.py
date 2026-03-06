@@ -1,7 +1,10 @@
 """Health check router."""
+import logging
 import httpx
 from fastapi import APIRouter
 import os
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["Health"])
 
@@ -21,7 +24,8 @@ async def health():
             response = await client.get(f"{LIGHTRAG_URL}/health", timeout=5.0)
             lightrag_status = "healthy" if response.status_code == 200 else "unhealthy"
     except Exception as e:
-        lightrag_status = f"error: {str(e)}"
+        logger.error(f"LightRAG health check failed: {e}", exc_info=True)
+        lightrag_status = "unavailable"
 
     # Check PostgreSQL connection if experts module is available
     postgres_status = "not_configured"
@@ -34,7 +38,8 @@ async def health():
     except ImportError:
         postgres_status = "not_configured"
     except Exception as e:
-        postgres_status = f"error: {str(e)}"
+        logger.error(f"PostgreSQL health check failed: {e}", exc_info=True)
+        postgres_status = "unavailable"
 
     return {
         "status": "healthy",
@@ -54,8 +59,9 @@ async def lightrag_status():
                 "lightrag_response": response.json() if response.status_code == 200 else None
             }
     except Exception as e:
+        logger.error(f"LightRAG status check failed: {e}", exc_info=True)
         return {
             "status": "error",
-            "error": str(e)
+            "error": "unavailable"
         }
 

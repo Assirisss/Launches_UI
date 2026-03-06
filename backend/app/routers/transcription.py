@@ -167,10 +167,10 @@ async def list_transcriptions(
 
         return {"transcriptions": transcriptions}
     except Exception as e:
-        logger.error(f"Error getting transcriptions: {e}")
+        logger.error(f"Error getting transcriptions: {e}", exc_info=True)
         raise HTTPException(
             status_code=500,
-            detail=f"Failed to get transcriptions: {str(e)}"
+            detail="Failed to get transcriptions"
         )
 
 
@@ -188,7 +188,6 @@ async def process_transcription_task(task_id: str, content: bytes, filename: str
     """
     from backend.app.services.transcription_processor import TranscriptionProcessor
     from backend.app.models.transcription import TranscriptionError, TranscriptionStage
-    import traceback
 
     logger.info(f"[TASK {task_id}] Starting transcription task for file {filename} (user: {user_id})")
     logger.info(f"[TASK {task_id}] File size: {len(content) / 1024 / 1024:.2f} MB")
@@ -203,15 +202,14 @@ async def process_transcription_task(task_id: str, content: bytes, filename: str
         await processor.process()
         logger.info(f"[TASK {task_id}] Processing completed successfully")
     except Exception as e:
-        logger.error(f"[TASK {task_id}] Failed to process: {e}")
-        logger.error(traceback.format_exc())
+        logger.error(f"[TASK {task_id}] Failed to process: {e}", exc_info=True)
 
         # Отправляем ошибку через менеджер
         error = TranscriptionError(
             task_id=task_id,
             stage=TranscriptionStage.FAILED,
             progress_percent=0,
-            error=str(e),
+            error="Transcription processing error",
             error_code="PROCESSING_ERROR"
         )
         await transcription_manager.send_error(task_id, error)

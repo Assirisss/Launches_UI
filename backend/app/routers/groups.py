@@ -45,8 +45,8 @@ async def create_group(data: GroupCreate, admin_user: dict = Depends(_require_ad
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
     except Exception as e:
-        logger.error(f"Error creating group: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f"Error creating group: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Internal server error")
 
 
 @router.get("/my", response_model=Optional[GroupResponse])
@@ -56,8 +56,8 @@ async def get_my_group(current_user: dict = Depends(get_current_user)):
         group = await group_service.get_user_group_info(current_user["id"])
         return group
     except Exception as e:
-        logger.error(f"Error getting user group: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f"Error getting user group: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Internal server error")
 
 
 @router.post("/join", response_model=JoinGroupResponse)
@@ -72,8 +72,8 @@ async def join_group(data: JoinGroupRequest, current_user: dict = Depends(get_cu
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
     except Exception as e:
-        logger.error(f"Error joining group: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f"Error joining group: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Internal server error")
 
 
 @router.post("/leave", response_model=LeaveGroupResponse)
@@ -85,8 +85,8 @@ async def leave_group(current_user: dict = Depends(get_current_user)):
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
     except Exception as e:
-        logger.error(f"Error leaving group: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f"Error leaving group: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Internal server error")
 
 
 @router.get("/{group_id}/members")
@@ -109,8 +109,8 @@ async def get_group_members(group_id: str, current_user: dict = Depends(get_curr
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error getting group members: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f"Error getting group members: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Internal server error")
 
 
 @router.delete("/{group_id}/members/{user_id}")
@@ -130,8 +130,8 @@ async def remove_member(group_id: str, user_id: str, current_user: dict = Depend
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error removing member: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f"Error removing member: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Internal server error")
 
 
 @router.post("/{group_id}/regenerate-code", response_model=RegenerateInviteCodeResponse)
@@ -146,8 +146,8 @@ async def regenerate_invite_code(group_id: str, current_user: dict = Depends(get
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
     except Exception as e:
-        logger.error(f"Error regenerating invite code: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f"Error regenerating invite code: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Internal server error")
 
 
 # --- Super Admin endpoints ---
@@ -159,8 +159,8 @@ async def list_all_groups(super_admin: dict = Depends(require_super_admin)):
         groups = await group_service.list_groups()
         return {"groups": groups, "count": len(groups)}
     except Exception as e:
-        logger.error(f"Error listing groups: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f"Error listing groups: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Internal server error")
 
 
 @router.delete("/{group_id}")
@@ -174,5 +174,5 @@ async def delete_group(group_id: str, super_admin: dict = Depends(require_super_
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error deleting group: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f"Error deleting group: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Internal server error")

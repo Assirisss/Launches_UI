@@ -13,9 +13,8 @@ router = APIRouter(tags=["Grammar"])
 
 logger = logging.getLogger(__name__)
 
-# DeepSeek API configuration
-DEEPSEEK_API_KEY = os.getenv("DEEPSEEK_API_KEY", "")
-DEEPSEEK_API_URL = os.getenv("DEEPSEEK_API_URL", "https://api.deepseek.com")
+# OpenRouter API configuration
+OPENROUTER_API_URL = os.getenv("OPENROUTER_API_URL", "https://openrouter.ai/api/v1")
 
 
 class GrammarCheckRequest(BaseModel):
@@ -30,11 +29,11 @@ class GrammarCheckResponse(BaseModel):
 
 @router.post("/grammar/check", response_model=GrammarCheckResponse)
 async def check_grammar(request: GrammarCheckRequest, current_user: dict = Depends(get_current_user)):
-    """Check grammar and spelling in text using DeepSeek API."""
-    if not DEEPSEEK_API_KEY:
+    """Check grammar and spelling in text using OpenRouter API."""
+    if not os.getenv("OPENROUTER_API_KEY", ""):
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="DeepSeek API ключ не настроен. Пожалуйста, настройте DEEPSEEK_API_KEY в переменных окружения."
+            detail="API ключ не настроен. Пожалуйста, настройте OPENROUTER_API_KEY в переменных окружения."
         )
 
     if not request.text or not request.text.strip():
@@ -77,20 +76,20 @@ async def check_grammar(request: GrammarCheckRequest, current_user: dict = Depen
         # User prompt with the text to check
         user_prompt = f"Проверь и исправь следующий текст:\n\n{text_to_check}"
 
-        # Call DeepSeek API
-        logger.info(f"Calling DeepSeek API for grammar check, temperature: 0.2")
+        # Call OpenRouter API
+        logger.info(f"Calling OpenRouter API for grammar check, temperature: 0.2")
         logger.info(f"User prompt length: {len(user_prompt)} chars, System prompt length: {len(system_prompt)} chars")
-        
+
         try:
             async with httpx.AsyncClient(timeout=120.0) as client:
                 api_response = await client.post(
-                    f"{DEEPSEEK_API_URL}/chat/completions",
+                    f"{OPENROUTER_API_URL}/chat/completions",
                     headers={
-                        "Authorization": f"Bearer {DEEPSEEK_API_KEY}",
+                        "Authorization": f"Bearer {os.getenv("OPENROUTER_API_KEY", "")}",
                         "Content-Type": "application/json"
                     },
                     json={
-                        "model": "deepseek-chat",
+                        "model": "deepseek/deepseek-chat",
                         "messages": [
                             {
                                 "role": "system",
@@ -107,38 +106,39 @@ async def check_grammar(request: GrammarCheckRequest, current_user: dict = Depen
                 )
 
                 if api_response.status_code != 200:
-                    logger.error(f"DeepSeek API error: {api_response.status_code} - {api_response.text}")
+                    logger.error(f"OpenRouter API error: {api_response.status_code} - {api_response.text}")
                     error_detail = "Unknown error"
                     try:
                         error_data = api_response.json()
-                        error_detail = error_data.get("error", {}).get("message", str(api_response.text))
-                    except:
-                        error_detail = str(api_response.text)
-                    
+                        error_detail = error_data.get("error", {}).get("message", "unknown")
+                    except Exception:
+                        error_detail = "unknown"
+                    logger.error(f"OpenRouter API returned {api_response.status_code}: {error_detail}")
+
                     raise HTTPException(
                         status_code=status.HTTP_502_BAD_GATEWAY,
-                        detail=f"Ошибка DeepSeek API ({api_response.status_code}): {error_detail}"
+                        detail="Ошибка OpenRouter API"
                     )
 
                 result_data = api_response.json()
                 response = result_data["choices"][0]["message"]["content"]
 
                 if not response or not response.strip():
-                    logger.error("DeepSeek API returned empty response")
+                    logger.error("OpenRouter API returned empty response")
                     raise HTTPException(
                         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                        detail="Пустой ответ от DeepSeek API"
+                        detail="Пустой ответ от OpenRouter API"
                     )
 
-                logger.info(f"DeepSeek API response received, length: {len(response)}")
+                logger.info(f"OpenRouter API response received, length: {len(response)}")
 
         except HTTPException:
             raise
         except Exception as e:
-            logger.error(f"Error calling DeepSeek API: {type(e).__name__}: {e}", exc_info=True)
+            logger.error(f"Error calling OpenRouter API: {type(e).__name__}: {e}", exc_info=True)
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail=f"Ошибка при вызове DeepSeek API: {str(e)}"
+                detail="Ошибка при вызове OpenRouter API"
             )
 
         # Parse response
@@ -186,21 +186,10 @@ async def check_grammar(request: GrammarCheckRequest, current_user: dict = Depen
         # Re-raise HTTP exceptions as-is
         raise
     except Exception as e:
-        # Log full error details
-        import traceback
-        error_trace = traceback.format_exc()
-        logger.error(f"Error checking grammar: {e}\n{error_trace}")
-        
-        # Provide more detailed error message
-        error_message = str(e)
-        if "API" in error_message or "model" in error_message.lower():
-            detail = f"Ошибка API модели: {error_message}"
-        else:
-            detail = f"Ошибка при проверке грамматики: {error_message}"
-        
+        logger.error(f"Error checking grammar: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=detail
+            detail="Ошибка при проверке грамматики"
         )
 
 

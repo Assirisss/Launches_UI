@@ -1,4 +1,4 @@
-"""Service for generating embeddings using Polza.AI (global API key from env)"""
+"""Service for generating embeddings using OpenRouter API (global API key from env)"""
 
 import os
 import logging
@@ -10,13 +10,13 @@ logger = logging.getLogger(__name__)
 
 
 class EmbeddingService:
-    """Service for generating embeddings via Polza.AI API (global key from POLZA_AI_API_KEY env)"""
+    """Service for generating embeddings via OpenRouter API (global key from OPENROUTER_API_KEY env)"""
 
     def __init__(
         self,
         api_key: Optional[str] = None,
-        api_url: str = "https://api.polza.ai/v1",
-        model: str = "text-embedding-3-large",
+        api_url: str = "https://openrouter.ai/api/v1",
+        model: str = "openai/text-embedding-3-large",
         dimension: int = 3072,
         batch_size: int = 10,
     ):
@@ -24,13 +24,13 @@ class EmbeddingService:
         Initialize embedding service
 
         Args:
-            api_key: Polza.AI API key (default: from POLZA_AI_API_KEY env var)
-            api_url: Polza.AI API URL (default: https://api.polza.ai/v1)
-            model: Embedding model name (default: text-embedding-3-large)
+            api_key: OpenRouter API key (default: from OPENROUTER_API_KEY env var)
+            api_url: OpenRouter API URL (default: https://openrouter.ai/api/v1)
+            model: Embedding model name (default: openai/text-embedding-3-large)
             dimension: Embedding dimension (default: 3072)
             batch_size: Number of texts to process in one batch (default: 10)
         """
-        self.api_key = api_key or os.getenv("POLZA_AI_API_KEY", "")
+        self.api_key = api_key or os.getenv("OPENROUTER_API_KEY", "")
         self.api_url = api_url.rstrip("/")
         self.model = model
         self.dimension = dimension
@@ -78,7 +78,7 @@ class EmbeddingService:
             List of embedding vectors
         """
         if not self.api_key:
-            raise ValueError("Embedding API key is required. Set POLZA_AI_API_KEY environment variable.")
+            raise ValueError("Embedding API key is required. Set OPENROUTER_API_KEY environment variable.")
 
         all_embeddings = []
 

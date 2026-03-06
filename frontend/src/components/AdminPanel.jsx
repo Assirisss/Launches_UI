@@ -241,7 +241,35 @@ const DEFAULT_PROMPTS = {
 ---
 
 Проанализируй возражение и предложи стратегию работы с ним. Используй информацию из контекста, если она релевантна.`
-  }
+  },
+  video_unpack: {
+    personalityPrompt: `Ты профессиональный аналитик и биограф. Тебе дана транскрипция разговора/интервью с экспертом.
+Создай детальную распаковку личности на русском языке:
+- Кто этот человек: имя, род деятельности, экспертиза
+- Биография: ключевые этапы жизни и карьеры
+- Проекты: чем занимается, что создал, достижения
+- Мысли и убеждения: ключевые идеи, философия, ценности
+- Уникальность: что отличает от других, сильные стороны
+- Цитаты: самые яркие и запоминающиеся высказывания
+Форматируй с заголовками и списками. Пиши живым языком, не сухо.`,
+    videoPrompt: `Ты профессиональный аналитик. Тебе дана транскрипция видео.
+Создай структурированную выжимку главных идей на русском языке:
+- Главная тема: о чём видео (2-3 предложения)
+- Ключевые идеи: основные тезисы и мысли (пронумерованный список)
+- Практические советы: конкретные рекомендации и шаги (если есть)
+- Важные факты и примеры
+- Выводы: итоговое резюме
+Форматируй с заголовками и списками.`,
+    generalPrompt: `Ты профессиональный аналитик. Тебе дана транскрипция аудио или видео.
+Самостоятельно определи тип контента (интервью, лекция, подкаст, совещание, выступление и т.д.) и создай выжимку, подходящую именно для этого типа.
+В начале укажи: «Тип контента: ...»
+Далее создай структурированную выжимку на русском языке с:
+- Краткое резюме (2-3 предложения)
+- Основные тезисы и идеи
+- Важные детали, факты, цитаты
+- Ключевые выводы и рекомендации
+Форматируй с заголовками и списками.`
+  },
 };
 
 function AdminPanel() {
@@ -271,6 +299,15 @@ function AdminPanel() {
   const [limitsLoading, setLimitsLoading] = useState(false);
   const [editingLimits, setEditingLimits] = useState(null); // { userId, usageType, daily, monthly }
   const [savingLimits, setSavingLimits] = useState(false);
+  const [limitsSearch, setLimitsSearch] = useState('');
+  const [showBulkLimits, setShowBulkLimits] = useState(false);
+  const [bulkLimitsType, setBulkLimitsType] = useState('llm');
+  const [bulkDaily, setBulkDaily] = useState('');
+  const [bulkMonthly, setBulkMonthly] = useState('');
+  const [savingBulkLimits, setSavingBulkLimits] = useState(false);
+
+  // Statistics search
+  const [statsSearch, setStatsSearch] = useState('');
 
   // Load system prompts on mount (only for super_admin)
   useEffect(() => {
@@ -416,6 +453,28 @@ function AdminPanel() {
     }
   };
 
+  const handleSaveBulkLimits = async () => {
+    try {
+      setSavingBulkLimits(true);
+      setError(null);
+      await usageAPI.setBulkLimits(
+        bulkLimitsType,
+        bulkDaily === '' ? null : Number(bulkDaily),
+        bulkMonthly === '' ? null : Number(bulkMonthly)
+      );
+      setShowBulkLimits(false);
+      setBulkDaily('');
+      setBulkMonthly('');
+      setSuccess('Лимиты обновлены для всех пользователей');
+      setTimeout(() => setSuccess(null), 3000);
+      await loadLimitsUsers();
+    } catch (e) {
+      setError('Ошибка массового обновления лимитов');
+    } finally {
+      setSavingBulkLimits(false);
+    }
+  };
+
   const handleChangeRole = async (e) => {
     e.preventDefault();
     if (!assignEmail || !assignEmail.trim()) {
@@ -482,7 +541,8 @@ function AdminPanel() {
     const titles = {
       offer: 'Оффера',
       post_writer: 'Написание постов',
-      objection_handler: 'Отработка возражений'
+      objection_handler: 'Отработка возражений',
+      video_unpack: 'Распаковка видео'
     };
     return titles[blockName] || blockName;
   };
@@ -548,6 +608,12 @@ function AdminPanel() {
               onClick={() => setActiveTab('objection_handler')}
             >
               💬 Отработка возражений
+            </button>
+            <button
+              className={`admin-panel-tab ${activeTab === 'video_unpack' ? 'active' : ''}`}
+              onClick={() => setActiveTab('video_unpack')}
+            >
+              🎬 Распаковка видео
             </button>
           </>
         )}
@@ -760,6 +826,64 @@ function AdminPanel() {
           </div>
         )}
 
+        {/* Video Unpack Tab */}
+        {activeTab === 'video_unpack' && (
+          <div className="admin-panel-section">
+            <h2>Системные промпты для распаковки видео</h2>
+            <div className="admin-panel-field">
+              <label htmlFor="video-unpack-personality-prompt">Промпт «Распаковка личности»:</label>
+              <textarea
+                id="video-unpack-personality-prompt"
+                className="admin-panel-textarea"
+                value={editedPrompts.video_unpack?.personalityPrompt || ''}
+                onChange={(e) => handleFieldChange('video_unpack', 'personalityPrompt', e.target.value)}
+                rows={12}
+                placeholder="Промпт для формата распаковки личности"
+              />
+            </div>
+
+            <div className="admin-panel-field">
+              <label htmlFor="video-unpack-video-prompt">Промпт «Видео»:</label>
+              <textarea
+                id="video-unpack-video-prompt"
+                className="admin-panel-textarea"
+                value={editedPrompts.video_unpack?.videoPrompt || ''}
+                onChange={(e) => handleFieldChange('video_unpack', 'videoPrompt', e.target.value)}
+                rows={12}
+                placeholder="Промпт для формата видео"
+              />
+            </div>
+
+            <div className="admin-panel-field">
+              <label htmlFor="video-unpack-general-prompt">Промпт «Общий»:</label>
+              <textarea
+                id="video-unpack-general-prompt"
+                className="admin-panel-textarea"
+                value={editedPrompts.video_unpack?.generalPrompt || ''}
+                onChange={(e) => handleFieldChange('video_unpack', 'generalPrompt', e.target.value)}
+                rows={12}
+                placeholder="Промпт для общего формата"
+              />
+            </div>
+
+            <div className="admin-panel-actions">
+              <button
+                className="admin-panel-reset-btn"
+                onClick={() => handleReset('video_unpack')}
+              >
+                🔄 Сбросить к умолчанию
+              </button>
+              <button
+                className="admin-panel-save-btn"
+                onClick={() => handleSave('video_unpack')}
+                disabled={saving}
+              >
+                {saving ? 'Сохранение...' : 'Сохранить промпты'}
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Group Management Tab */}
         {activeTab === 'group' && <GroupManagement />}
 
@@ -769,7 +893,67 @@ function AdminPanel() {
             <h2>Лимиты использования API</h2>
             <p className="admin-panel-description">
               Просмотр использования и настройка лимитов для каждого пользователя
+              {' '}
+              <button
+                className="admin-panel-limit-btn admin-panel-edit-btn"
+                style={{ marginLeft: 12 }}
+                onClick={() => setShowBulkLimits(!showBulkLimits)}
+              >
+                {showBulkLimits ? 'Скрыть' : 'Задать лимиты всем'}
+              </button>
             </p>
+
+            {showBulkLimits && (
+              <div className="admin-panel-bulk-limits">
+                <select
+                  className="admin-panel-input admin-panel-select"
+                  value={bulkLimitsType}
+                  onChange={(e) => setBulkLimitsType(e.target.value)}
+                  style={{ width: 180 }}
+                >
+                  <option value="llm">AI</option>
+                  <option value="transcription">Транскрибация</option>
+                  <option value="channel_search">Telegram</option>
+                </select>
+                <input
+                  type="number"
+                  className="admin-panel-input admin-panel-limit-input"
+                  placeholder="Дневной"
+                  value={bulkDaily}
+                  onChange={(e) => setBulkDaily(e.target.value)}
+                  min="0"
+                />
+                <input
+                  type="number"
+                  className="admin-panel-input admin-panel-limit-input"
+                  placeholder="Месячный"
+                  value={bulkMonthly}
+                  onChange={(e) => setBulkMonthly(e.target.value)}
+                  min="0"
+                />
+                <button
+                  className="admin-panel-save-btn admin-panel-limit-btn"
+                  onClick={handleSaveBulkLimits}
+                  disabled={savingBulkLimits}
+                >
+                  {savingBulkLimits ? '...' : 'Сохранить'}
+                </button>
+                <button
+                  className="admin-panel-reset-btn admin-panel-limit-btn"
+                  onClick={() => { setShowBulkLimits(false); setBulkDaily(''); setBulkMonthly(''); }}
+                >
+                  Отмена
+                </button>
+              </div>
+            )}
+
+            <input
+              type="text"
+              className="admin-panel-input admin-panel-search-input"
+              placeholder="Поиск по email..."
+              value={limitsSearch}
+              onChange={(e) => setLimitsSearch(e.target.value)}
+            />
 
             {limitsLoading ? (
               <div className="admin-panel-loading-small">Загрузка данных...</div>
@@ -785,13 +969,21 @@ function AdminPanel() {
                       <th>AI сегодня</th>
                       <th>AI в месяце</th>
                       <th>Транскр. сегодня</th>
+                      <th>Транскр. в месяце</th>
+                      <th>Telegram сегодня</th>
+                      <th>Telegram в месяце</th>
                       <th>Действия</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {limitsUsers.map((u) => {
+                    {limitsUsers.filter((u) => {
+                      if (!limitsSearch) return true;
+                      const q = limitsSearch.toLowerCase();
+                      return (u.email || '').toLowerCase().includes(q) || (u.username || '').toLowerCase().includes(q);
+                    }).map((u) => {
                       const llm = u.usage?.llm || {};
                       const tr = u.usage?.transcription || {};
+                      const cs = u.usage?.channel_search || {};
                       const isEditing = editingLimits && editingLimits.userId === u.id;
                       return (
                         <tr key={u.id}>
@@ -811,6 +1003,7 @@ function AdminPanel() {
                                 className="admin-panel-input admin-panel-limit-input"
                                 value={editingLimits.daily}
                                 onChange={(e) => setEditingLimits({...editingLimits, daily: e.target.value})}
+                                onKeyDown={(e) => { if (e.key === 'Enter') handleSaveLimits(); }}
                                 placeholder="daily"
                                 min="0"
                               />
@@ -827,6 +1020,7 @@ function AdminPanel() {
                                 className="admin-panel-input admin-panel-limit-input"
                                 value={editingLimits.monthly}
                                 onChange={(e) => setEditingLimits({...editingLimits, monthly: e.target.value})}
+                                onKeyDown={(e) => { if (e.key === 'Enter') handleSaveLimits(); }}
                                 placeholder="monthly"
                                 min="0"
                               />
@@ -843,12 +1037,64 @@ function AdminPanel() {
                                 className="admin-panel-input admin-panel-limit-input"
                                 value={editingLimits.daily}
                                 onChange={(e) => setEditingLimits({...editingLimits, daily: e.target.value})}
+                                onKeyDown={(e) => { if (e.key === 'Enter') handleSaveLimits(); }}
                                 placeholder="daily"
                                 min="0"
                               />
                             ) : (
                               <span className={tr.daily_limit && tr.daily_used >= tr.daily_limit ? 'limit-exceeded' : ''}>
                                 {tr.daily_used ?? 0} / {tr.daily_limit ?? '∞'}
+                              </span>
+                            )}
+                          </td>
+                          <td>
+                            {isEditing && editingLimits.usageType === 'transcription' ? (
+                              <input
+                                type="number"
+                                className="admin-panel-input admin-panel-limit-input"
+                                value={editingLimits.monthly}
+                                onChange={(e) => setEditingLimits({...editingLimits, monthly: e.target.value})}
+                                onKeyDown={(e) => { if (e.key === 'Enter') handleSaveLimits(); }}
+                                placeholder="monthly"
+                                min="0"
+                              />
+                            ) : (
+                              <span className={tr.monthly_limit && tr.monthly_used >= tr.monthly_limit ? 'limit-exceeded' : ''}>
+                                {tr.monthly_used ?? 0} / {tr.monthly_limit ?? '∞'}
+                              </span>
+                            )}
+                          </td>
+                          <td>
+                            {isEditing && editingLimits.usageType === 'channel_search' ? (
+                              <input
+                                type="number"
+                                className="admin-panel-input admin-panel-limit-input"
+                                value={editingLimits.daily}
+                                onChange={(e) => setEditingLimits({...editingLimits, daily: e.target.value})}
+                                onKeyDown={(e) => { if (e.key === 'Enter') handleSaveLimits(); }}
+                                placeholder="daily"
+                                min="0"
+                              />
+                            ) : (
+                              <span className={cs.daily_limit && cs.daily_used >= cs.daily_limit ? 'limit-exceeded' : ''}>
+                                {cs.daily_used ?? 0} / {cs.daily_limit ?? '∞'}
+                              </span>
+                            )}
+                          </td>
+                          <td>
+                            {isEditing && editingLimits.usageType === 'channel_search' ? (
+                              <input
+                                type="number"
+                                className="admin-panel-input admin-panel-limit-input"
+                                value={editingLimits.monthly}
+                                onChange={(e) => setEditingLimits({...editingLimits, monthly: e.target.value})}
+                                onKeyDown={(e) => { if (e.key === 'Enter') handleSaveLimits(); }}
+                                placeholder="monthly"
+                                min="0"
+                              />
+                            ) : (
+                              <span className={cs.monthly_limit && cs.monthly_used >= cs.monthly_limit ? 'limit-exceeded' : ''}>
+                                {cs.monthly_used ?? 0} / {cs.monthly_limit ?? '∞'}
                               </span>
                             )}
                           </td>
@@ -886,10 +1132,18 @@ function AdminPanel() {
                                   TR
                                 </button>
                                 <button
+                                  className="admin-panel-limit-btn admin-panel-edit-btn"
+                                  onClick={() => handleEditLimits(u.id, 'channel_search', cs)}
+                                  title="Редактировать лимиты Telegram"
+                                >
+                                  TG
+                                </button>
+                                <button
                                   className="admin-panel-limit-btn admin-panel-reset-limit-btn"
                                   onClick={() => {
                                     handleResetLimits(u.id, 'llm');
                                     handleResetLimits(u.id, 'transcription');
+                                    handleResetLimits(u.id, 'channel_search');
                                   }}
                                   title="Сбросить все лимиты к умолчанию"
                                 >
@@ -916,6 +1170,14 @@ function AdminPanel() {
               Просмотр всех зарегистрированных пользователей системы
             </p>
 
+            <input
+              type="text"
+              className="admin-panel-input admin-panel-search-input"
+              placeholder="Поиск по имени или email..."
+              value={statsSearch}
+              onChange={(e) => setStatsSearch(e.target.value)}
+            />
+
             {/* Users List */}
             <div className="admin-panel-materials-list">
               <h3>Всего пользователей: {users.length}</h3>
@@ -939,7 +1201,11 @@ function AdminPanel() {
                       </tr>
                     </thead>
                     <tbody>
-                      {users.map((userItem) => (
+                      {users.filter((userItem) => {
+                        if (!statsSearch) return true;
+                        const q = statsSearch.toLowerCase();
+                        return (userItem.email || '').toLowerCase().includes(q) || (userItem.username || '').toLowerCase().includes(q);
+                      }).map((userItem) => (
                         <tr key={userItem.id}>
                           <td className="admin-panel-material-name">
                             <span className="material-icon">👤</span>
@@ -1050,17 +1316,6 @@ function AdminPanel() {
               </form>
             </div>
 
-            <div className="admin-panel-info-box">
-              <h4>ℹ️ Важная информация</h4>
-              <ul>
-                <li>Супер администратор может назначать любые роли</li>
-                <li>Администраторы могут выдавать роль Pro пользователя</li>
-                <li>Pro пользователи имеют доступ к Авто-Поиску и Telegram Боту</li>
-                <li>Администраторы имеют полный доступ ко всем функциям</li>
-                <li>Супер администратор может быть только один (назначается вручную в БД)</li>
-                <li>Вы не можете изменить свою собственную роль</li>
-              </ul>
-            </div>
           </div>
         )}
       </div>

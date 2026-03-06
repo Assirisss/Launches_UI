@@ -298,6 +298,7 @@ function ExpertDetail() {
   const [expertAnalysis, setExpertAnalysis] = useState(null);
   const [expertAnalysisVisible, setExpertAnalysisVisible] = useState(false);
   const [offerText, setOfferText] = useState('');
+  const savedOfferTextRef = useRef('');
   const [offerMode, setOfferMode] = useState('manual'); // 'manual' or 'ai'
   const [offerTopic, setOfferTopic] = useState('');
   const [generatingOffer, setGeneratingOffer] = useState(false);
@@ -353,6 +354,7 @@ function ExpertDetail() {
       // Автоматически загружать сохраненный оффер
       if (expertData.last_offer_text) {
         setOfferText(expertData.last_offer_text);
+        savedOfferTextRef.current = expertData.last_offer_text;
         setOfferTopic(expertData.last_offer_topic || '');
         setOfferDate(expertData.last_offer_created_at);
       }
@@ -604,13 +606,16 @@ function ExpertDetail() {
         }
       );
 
+      let generatedText;
       if (response.data && response.data.offer) {
-        setOfferText(response.data.offer);
+        generatedText = response.data.offer;
       } else if (response.data && response.data.content) {
-        setOfferText(response.data.content);
+        generatedText = response.data.content;
       } else {
         throw new Error('Неожиданный формат ответа от сервера');
       }
+      setOfferText(generatedText);
+      savedOfferTextRef.current = generatedText;
 
       // Установить дату
       setOfferDate(new Date().toISOString());
@@ -640,10 +645,7 @@ function ExpertDetail() {
   };
 
   const handleSaveManualOffer = async () => {
-    if (!offerText.trim()) {
-      alert('Оффер пустой');
-      return;
-    }
+    if (!offerText.trim()) return;
 
     try {
       await axios.post(
@@ -654,11 +656,10 @@ function ExpertDetail() {
         }
       );
 
+      savedOfferTextRef.current = offerText;
       setOfferDate(new Date().toISOString());
-      alert('Оффер сохранен!');
     } catch (error) {
       console.error('Error saving manual offer:', error);
-      alert('Ошибка сохранения оффера');
     }
   };
 
@@ -981,12 +982,6 @@ function ExpertDetail() {
                   </div>
                 </div>
 
-                {offerText && offerDate && (
-                  <div className="offer-status">
-                    💾 Оффер сохранен {new Date(offerDate).toLocaleString('ru-RU')}
-                  </div>
-                )}
-
                 {offerMode === 'ai' && (
                   <div className="expert-detail-offer-ai-controls">
                     {!expertAnalysis && (
@@ -1014,17 +1009,6 @@ function ExpertDetail() {
                   </div>
                 )}
 
-                {offerMode === 'manual' && offerText && (
-                  <div className="expert-detail-offer-manual-controls">
-                    <button
-                      className="expert-detail-offer-save-btn"
-                      onClick={handleSaveManualOffer}
-                    >
-                      💾 Сохранить оффер
-                    </button>
-                  </div>
-                )}
-
                 <div className="expert-detail-offer-wrapper">
                   <div className="expert-detail-offer-left">
                     <label htmlFor="offer-textarea">Текст оффера:</label>
@@ -1033,6 +1017,11 @@ function ExpertDetail() {
                       className="expert-detail-offer-textarea"
                       value={offerText}
                       onChange={(e) => setOfferText(e.target.value)}
+                      onBlur={() => {
+                        if (offerText.trim() && offerText !== savedOfferTextRef.current) {
+                          handleSaveManualOffer();
+                        }
+                      }}
                       placeholder="Введите текст оффера здесь..."
                       rows={15}
                       disabled={generatingOffer}

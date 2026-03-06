@@ -61,10 +61,10 @@ async def get_content_plan_post_by_id(post_id: str, current_user: dict = Depends
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error getting content plan post: {e}")
+        logger.error(f"Error getting content plan post: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to retrieve content plan post: {str(e)}"
+            detail="Failed to retrieve content plan post"
         )
 
 
@@ -99,10 +99,10 @@ async def update_content_plan_post_by_id(post_id: str, post_data: ContentPlanPos
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error updating content plan post: {e}")
+        logger.error(f"Error updating content plan post: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to update content plan post: {str(e)}"
+            detail="Failed to update content plan post"
         )
 
 
@@ -119,10 +119,10 @@ async def delete_content_plan_post_by_id(post_id: str, current_user: dict = Depe
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error deleting content plan post: {e}")
+        logger.error(f"Error deleting content plan post: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to delete content plan post: {str(e)}"
+            detail="Failed to delete content plan post"
         )
 
 
@@ -134,10 +134,10 @@ async def get_all_content_plan_posts(current_user: dict = Depends(get_current_us
         logger.info(f"Retrieved {len(posts)} content plan posts")
         return posts
     except Exception as e:
-        logger.error(f"Error getting content plan posts: {e}")
+        logger.error(f"Error getting content plan posts: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to retrieve content plan posts: {str(e)}"
+            detail="Failed to retrieve content plan posts"
         )
 
 
@@ -154,9 +154,9 @@ async def create_content_plan_post_endpoint(post_data: ContentPlanPostCreate, cu
         )
         return post
     except Exception as e:
-        logger.error(f"Error creating content plan post: {e}")
+        logger.error(f"Error creating content plan post: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to create content plan post: {str(e)}"
+            detail="Failed to create content plan post"
         )
 

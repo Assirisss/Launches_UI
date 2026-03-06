@@ -68,7 +68,7 @@ function Sidebar() {
             <span className="nav-text">Авто-Поиск</span>
           </Link>
         )}
-        {user?.role === 'super_admin' && (
+        {(user?.role === 'super_admin' || user?.role === 'admin' || user?.role === 'pro') && (
           <Link
             to="/expert-workspace"
             className={`nav-item ${location.pathname.startsWith('/expert-workspace') || location.pathname === '/knowledge' ? 'active' : ''}`}
@@ -161,7 +161,7 @@ function App() {
                     <Route path="/expert-selection" element={<ExpertSelection />} />
                     <Route path="/expert-selection/:expertId" element={<ExpertDetail />} />
                     <Route path="/library/*" element={<Library />} />
-                    <Route path="/expert-workspace" element={authAPI.getUser()?.role === 'super_admin' ? <ExpertWorkspace /> : <Navigate to="/expert-selection" replace />} />
+                    <Route path="/expert-workspace" element={['super_admin', 'admin', 'pro'].includes(authAPI.getUser()?.role) ? <ExpertWorkspace /> : <Navigate to="/expert-selection" replace />} />
                     <Route path="/knowledge" element={<KnowledgeBase />} />
                     <Route path="/objections" element={<ObjectionHandler />} />
                     <Route path="/tools/*" element={<Tools />} />

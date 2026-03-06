@@ -50,7 +50,6 @@ const VideoUnpack = () => {
   const [extraction, setExtraction] = useState('');
   const [status, setStatus] = useState('idle'); // idle | transcribing | extracting | done | error
   const [error, setError] = useState(null);
-  const [logs, setLogs] = useState([]);
   const [progress, setProgress] = useState({
     stage: null,
     stageNumber: 0,
@@ -70,22 +69,15 @@ const VideoUnpack = () => {
 
   const loading = status === 'transcribing' || status === 'extracting';
 
-  const addLog = (message, type = 'info') => {
-    const timestamp = new Date().toLocaleTimeString('ru-RU');
-    setLogs(prev => [...prev, { timestamp, message, type }]);
-  };
-
   const connectWebSocket = (tid, filename, fmt) => {
     if (reconnectTimeoutRef.current) {
       clearTimeout(reconnectTimeoutRef.current);
     }
 
     const wsUrl = `${WS_BASE_URL}/api/v1/transcription/ws/${tid}`;
-    addLog(`Подключение к WebSocket...`, 'info');
     const websocket = new WebSocket(wsUrl);
 
     websocket.onopen = () => {
-      addLog('WebSocket подключен', 'success');
       reconnectAttemptsRef.current = 0;
     };
 
@@ -94,13 +86,10 @@ const VideoUnpack = () => {
         const data = JSON.parse(event.data);
 
         if (data.type === 'completed') {
-          addLog(`Транскрипция завершена (${data.result.text.length} симв.)`, 'success');
-          // Now call LLM extraction
           await runExtraction(data.result.text, filename || '', fmt);
         } else if (data.type === 'error') {
           setError(data.error);
           setStatus('error');
-          addLog(`Ошибка: ${data.error}`, 'error');
           sessionStorage.removeItem('vunpack_task_id');
         } else if (data.type === 'progress') {
           const newProgress = {
@@ -113,20 +102,15 @@ const VideoUnpack = () => {
             message: data.message,
           };
           setProgress(newProgress);
-          addLog(data.message, 'info');
         }
-      } catch (e) {
-        console.error('WS parse error:', e);
+      } catch {
+        // ignore parse errors
       }
     };
 
-    websocket.onerror = () => {
-      addLog('Ошибка подключения WebSocket', 'error');
-    };
+    websocket.onerror = () => {};
 
     websocket.onclose = (event) => {
-      addLog('WebSocket отключен', 'info');
-
       if (event.code === 1008) {
         setStatus('error');
         setError('Задача не найдена. Попробуйте загрузить файл заново.');
@@ -137,7 +121,6 @@ const VideoUnpack = () => {
       if (status === 'transcribing' && reconnectAttemptsRef.current < 5) {
         reconnectAttemptsRef.current += 1;
         const delay = Math.min(1000 * reconnectAttemptsRef.current, 5000);
-        addLog(`Переподключение через ${delay / 1000}с (${reconnectAttemptsRef.current}/5)`, 'info');
         reconnectTimeoutRef.current = setTimeout(() => connectWebSocket(tid, filename, fmt), delay);
       } else if (reconnectAttemptsRef.current >= 5) {
         setError('Не удалось восстановить подключение. Обновите страницу.');
@@ -157,8 +140,6 @@ const VideoUnpack = () => {
       percent: 95,
       message: 'LLM анализирует транскрипцию',
     });
-    addLog('Отправляем транскрипцию в LLM...', 'info');
-
     try {
       const response = await axios.post(`${API_BASE_URL}/api/v1/video-unpack/extract`, {
         text,
@@ -175,7 +156,6 @@ const VideoUnpack = () => {
         percent: 100,
         message: 'Выжимка создана',
       });
-      addLog('Выжимка готова!', 'success');
       sessionStorage.removeItem('vunpack_task_id');
 
       // Save to localStorage history
@@ -193,7 +173,6 @@ const VideoUnpack = () => {
       const msg = err.response?.data?.detail || err.message || 'Ошибка при создании выжимки';
       setError(msg);
       setStatus('error');
-      addLog(`Ошибка выжимки: ${msg}`, 'error');
       sessionStorage.removeItem('vunpack_task_id');
     }
   };
@@ -207,7 +186,6 @@ const VideoUnpack = () => {
       setTaskId(savedTaskId);
       setFormat(savedFormat);
       setStatus('transcribing');
-      addLog('Восстановление соединения...', 'info');
       connectWebSocket(savedTaskId, savedFilename, savedFormat);
     }
     return () => {
@@ -240,8 +218,6 @@ const VideoUnpack = () => {
     setError(null);
     setExtraction('');
     setStatus('idle');
-    setLogs([]);
-    addLog(`Файл выбран: ${selected.name} (${(selected.size / 1024 / 1024).toFixed(2)} MB)`, 'info');
   };
 
   const startUnpack = async () => {
@@ -251,7 +227,6 @@ const VideoUnpack = () => {
     setError(null);
     setExtraction('');
     setProgress({ stage: null, stageNumber: 0, stageName: 'Подготовка...', percent: 0, message: 'Загрузка файла на сервер...' });
-    setLogs([]);
 
     sessionStorage.setItem('vunpack_format', format);
     sessionStorage.setItem('vunpack_filename', file.name);
@@ -262,8 +237,6 @@ const VideoUnpack = () => {
 
       const fileSizeMB = file.size / (1024 * 1024);
       const timeout = 300000 + Math.ceil(fileSizeMB / 50) * 60000;
-      addLog('Отправка файла на сервер...', 'info');
-
       const response = await axios.post(
         `${API_BASE_URL}/api/v1/transcription/start`,
         formData,
@@ -282,14 +255,11 @@ const VideoUnpack = () => {
       const { task_id } = response.data;
       setTaskId(task_id);
       sessionStorage.setItem('vunpack_task_id', task_id);
-      addLog(`Задача создана: ${task_id}`, 'success');
-
       connectWebSocket(task_id, file.name, format);
     } catch (err) {
       const msg = err.response?.data?.detail || err.message || 'Ошибка при запуске';
       setError(msg);
       setStatus('error');
-      addLog(`Ошибка: ${msg}`, 'error');
     }
   };
 
@@ -318,7 +288,6 @@ const VideoUnpack = () => {
     setError(null);
     setStatus('idle');
     setProgress({ stage: null, stageNumber: 0, stageName: '', percent: 0, message: '' });
-    setLogs([]);
     if (ws) { ws.close(); setWs(null); }
     if (fileInputRef.current) fileInputRef.current.value = '';
     sessionStorage.removeItem('vunpack_task_id');
@@ -330,9 +299,8 @@ const VideoUnpack = () => {
     if (!extraction) return;
     try {
       await navigator.clipboard.writeText(extraction);
-      addLog('Выжимка скопирована', 'success');
     } catch {
-      addLog('Ошибка при копировании', 'error');
+      // ignore clipboard errors
     }
   };
 
@@ -495,21 +463,6 @@ const VideoUnpack = () => {
         </div>
       )}
 
-      {/* Logs */}
-      {logs.length > 0 && (
-        <div className="logs-section">
-          <h4>Лог операций</h4>
-          <div className="logs-container">
-            {logs.map((log, i) => (
-              <div key={i} className={`log-entry log-${log.type}`}>
-                <span className="log-time">[{log.timestamp}]</span>
-                <span className="log-message">{log.message}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
       {/* History */}
       <div className="saved-transcriptions">
         <div className="saved-transcriptions-header">
@@ -549,7 +502,6 @@ const VideoUnpack = () => {
                       onClick={async () => {
                         try {
                           await navigator.clipboard.writeText(item.extraction);
-                          addLog('Скопировано', 'success');
                         } catch {}
                       }}
                       title="Копировать"

@@ -106,7 +106,7 @@ backend/app/
 │   ├── usage.py                 # API usage tracking & quotas
 │   └── video_unpack.py          # Video unpacking
 ├── services/                    # Business logic layer (30+ services)
-│   ├── llm_service.py           # DeepSeek LLM client (global API key from env)
+│   ├── llm_service.py           # OpenRouter LLM client (global API key from env)
 │   ├── telegram_parser.py       # Telethon channel scraping
 │   ├── telegram_bot_service.py  # Bot management, file sending, surveys
 │   ├── transcription_processor.py # Audio/video pipeline with RunPod
@@ -150,7 +150,7 @@ POST /auth/verify → JWT token issued (30 days default)
 All requests → Authorization: Bearer <token> → Depends(get_current_user)
 ```
 
-**Important**: First registered user automatically becomes `admin`.
+**Important**: Admin role must be assigned manually (e.g., via database).
 
 ### Database Schema (PostgreSQL)
 
@@ -207,11 +207,11 @@ Vector size: 3072 (text-embedding-3-large), Distance: Cosine
 
 ## Key Integrations
 
-### DeepSeek (LLM) & Polza.AI (Embeddings)
+### OpenRouter (LLM + Embeddings)
 
-**Global API keys** from environment variables (NOT per-user):
-- **LLM**: `DEEPSEEK_API_KEY` + `DEEPSEEK_API_URL` → `LLMService()` reads from env automatically
-- **Embeddings**: `POLZA_AI_API_KEY` → `EmbeddingService()` reads from env, model `text-embedding-3-large` (3072 dim)
+**Single API key** from environment variables (NOT per-user):
+- **LLM**: `OPENROUTER_API_KEY` + `OPENROUTER_API_URL` → `LLMService()` reads from env automatically, model `deepseek/deepseek-chat`
+- **Embeddings**: `OPENROUTER_API_KEY` → `EmbeddingService()` reads from env, model `openai/text-embedding-3-large` (3072 dim)
 
 ```python
 # No per-user key management needed — just call the service:
@@ -351,12 +351,9 @@ JWT_SECRET=<32-byte-hex>
 POSTGRES_PASSWORD=<strong-password>
 BOT_TOKEN_ENCRYPTION_KEY=<base64-fernet-key>
 
-# LLM (DeepSeek)
-DEEPSEEK_API_KEY=<your-key>
-DEEPSEEK_API_URL=https://api.deepseek.com
-
-# Embeddings (Polza.AI)
-POLZA_AI_API_KEY=<your-key>
+# OpenRouter (LLM + Embeddings)
+OPENROUTER_API_KEY=<your-key>
+OPENROUTER_API_URL=https://openrouter.ai/api/v1
 
 # Get from https://my.telegram.org/apps
 TELEGRAM_API_ID=<your-id>
@@ -367,7 +364,7 @@ RUNPOD_ENDPOINT_ID=<endpoint-id>
 RUNPOD_API_KEY=<api-key>
 
 # Production domains (comma-separated)
-CORS_ORIGINS=https://yourdomain.com,https://www.yourdomain.com
+CORS_ORIGINS=https://launchesui.com,https://www.launchesui.com
 ```
 
 ### User-Specific (NOT in .env)
@@ -444,7 +441,7 @@ When making changes, verify:
 
 1. **Multi-tenancy**: Different users see different data
 2. **Authentication**: Protected routes require valid JWT
-3. **First user**: Auto-granted `admin` role
+3. **Roles**: All new users get `user` role (admin assigned manually)
 4. **WebSocket**: Real-time progress updates work
 5. **Docker build**: `docker compose up --build` succeeds
 6. **Health checks**: All services show "healthy" status
@@ -466,8 +463,8 @@ docker exec nginx nginx -s reload
 docker compose logs -f
 
 # 5. Verify health
-curl https://yourdomain.com/health
-curl https://yourdomain.com/api/v1/telegram-worker/health
+curl https://launchesui.com/health
+curl https://launchesui.com/api/v1/telegram-worker/health
 
 # 6. Register first user (becomes admin)
 ```

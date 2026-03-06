@@ -6,12 +6,12 @@ from fastapi import APIRouter, HTTPException, Depends
 from pydantic import BaseModel
 
 from backend.app.core.dependencies import make_quota_dependency
+from backend.app.services.system_prompts_service import get_system_prompt
 
 router = APIRouter(prefix="/video-unpack", tags=["VideoUnpack"])
 logger = logging.getLogger(__name__)
 
-DEEPSEEK_API_KEY = os.getenv("DEEPSEEK_API_KEY", "")
-DEEPSEEK_API_URL = os.getenv("DEEPSEEK_API_URL", "https://api.deepseek.com")
+OPENROUTER_API_URL = os.getenv("OPENROUTER_API_URL", "https://openrouter.ai/api/v1")
 
 # Системные промпты по формату контента
 FORMAT_SYSTEM_PROMPTS = {
@@ -78,14 +78,26 @@ async def extract_from_transcription(
     if not request.text.strip():
         raise HTTPException(status_code=422, detail="Текст транскрипции не может быть пустым.")
 
-    if not DEEPSEEK_API_KEY:
+    if not os.getenv("OPENROUTER_API_KEY", ""):
         raise HTTPException(
             status_code=500,
-            detail="DeepSeek API ключ не настроен на сервере. Обратитесь к администратору.",
+            detail="API ключ не настроен на сервере. Обратитесь к администратору.",
         )
 
     content_format = request.format if request.format in VALID_FORMATS else "general"
-    system_prompt = FORMAT_SYSTEM_PROMPTS[content_format]
+
+    # Load prompt from DB with fallback to default
+    db_prompts = None
+    try:
+        db_prompts = await get_system_prompt('video_unpack')
+    except Exception:
+        pass
+
+    prompt_key = f"{content_format}Prompt"
+    if db_prompts and db_prompts.get(prompt_key):
+        system_prompt = db_prompts[prompt_key]
+    else:
+        system_prompt = FORMAT_SYSTEM_PROMPTS[content_format]
 
     # Ограничиваем размер текста (~100k символов)
     max_chars = 100_000
@@ -103,13 +115,13 @@ async def extract_from_transcription(
     try:
         async with httpx.AsyncClient(timeout=120.0) as client:
             response = await client.post(
-                f"{DEEPSEEK_API_URL}/chat/completions",
+                f"{OPENROUTER_API_URL}/chat/completions",
                 headers={
-                    "Authorization": f"Bearer {DEEPSEEK_API_KEY}",
+                    "Authorization": f"Bearer {os.getenv("OPENROUTER_API_KEY", "")}",
                     "Content-Type": "application/json",
                 },
                 json={
-                    "model": "deepseek-chat",
+                    "model": "deepseek/deepseek-chat",
                     "messages": [
                         {"role": "system", "content": system_prompt},
                         {"role": "user", "content": user_prompt},
@@ -120,10 +132,10 @@ async def extract_from_transcription(
             )
 
         if response.status_code != 200:
-            logger.error(f"[video-unpack] DeepSeek API error: {response.status_code} - {response.text}")
+            logger.error(f"[video-unpack] OpenRouter API error: {response.status_code} - {response.text}")
             raise HTTPException(
                 status_code=502,
-                detail=f"Ошибка DeepSeek API: {response.status_code}",
+                detail=f"Ошибка OpenRouter API: {response.status_code}",
             )
 
         result_data = response.json()
@@ -137,5 +149,5 @@ async def extract_from_transcription(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"[video-unpack] Error: {e}")
-        raise HTTPException(status_code=500, detail=f"Ошибка при генерации выжимки: {str(e)}")
+        logger.error(f"[video-unpack] Error: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Ошибка при генерации выжимки")

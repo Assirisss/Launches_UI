@@ -1,4 +1,4 @@
-"""Service for text generation using DeepSeek API"""
+"""Service for text generation using OpenRouter API"""
 
 import os
 import logging
@@ -10,24 +10,24 @@ logger = logging.getLogger(__name__)
 
 
 class LLMService:
-    """Service for text generation via DeepSeek API (OpenAI-compatible)"""
+    """Service for text generation via OpenRouter API (OpenAI-compatible)"""
 
     def __init__(
         self,
         api_key: Optional[str] = None,
         api_url: Optional[str] = None,
-        model: str = "deepseek-chat",
+        model: str = "deepseek/deepseek-chat",
     ):
         """
         Initialize LLM service
 
         Args:
-            api_key: DeepSeek API key (default: from DEEPSEEK_API_KEY env var)
-            api_url: DeepSeek API URL (default: from DEEPSEEK_API_URL env var or https://api.deepseek.com)
-            model: Model name (default: deepseek-chat)
+            api_key: OpenRouter API key (default: from OPENROUTER_API_KEY env var)
+            api_url: OpenRouter API URL (default: from OPENROUTER_API_URL env var or https://openrouter.ai/api/v1)
+            model: Model name (default: deepseek/deepseek-chat)
         """
-        self.api_key = api_key or os.getenv("DEEPSEEK_API_KEY", "")
-        self.api_url = (api_url or os.getenv("DEEPSEEK_API_URL", "https://api.deepseek.com")).rstrip("/")
+        self.api_key = api_key or os.getenv("OPENROUTER_API_KEY", "")
+        self.api_url = (api_url or os.getenv("OPENROUTER_API_URL", "https://openrouter.ai/api/v1")).rstrip("/")
         self.model = model
 
     def set_api_key(self, api_key: str):
@@ -57,7 +57,7 @@ class LLMService:
             Generated text
         """
         if not self.api_key:
-            raise ValueError("DeepSeek API key is required. Set DEEPSEEK_API_KEY environment variable.")
+            raise ValueError("OpenRouter API key is required. Set OPENROUTER_API_KEY environment variable.")
 
         model_name = override_model or self.model
 
@@ -103,7 +103,7 @@ class LLMService:
                     error_data = e.response.json()
                     error_detail = error_data.get("error", {}).get("message", str(e.response.text))
                     logger.error(f"LLMService: API error response: {error_data}")
-                except:
+                except Exception:
                     error_detail = str(e.response.text)
                     logger.error(f"LLMService: API error (non-JSON): {error_detail}")
 
@@ -125,4 +125,4 @@ class LLMService:
                 return result
             else:
                 logger.error(f"LLMService: Invalid response from API: {data}")
-                raise ValueError("Invalid response from DeepSeek API")
+                raise ValueError("Invalid response from OpenRouter API")

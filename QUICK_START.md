@@ -43,7 +43,7 @@ TELEGRAM_API_ID=your_api_id
 TELEGRAM_API_HASH=your_api_hash
 
 # Для production
-CORS_ORIGINS=https://yourdomain.com
+CORS_ORIGINS=https://launchesui.com
 ```
 
 ### 3️⃣ Запустите Docker Compose

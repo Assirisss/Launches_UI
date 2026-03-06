@@ -35,8 +35,8 @@ async def get_pool() -> asyncpg.Pool:
             user=config["user"],
             password=config["password"],
             database=config["database"],
-            min_size=1,
-            max_size=10,
+            min_size=5,
+            max_size=20,
         )
         logger.info(f"PostgreSQL connection pool created: {config['host']}:{config['port']}/{config['database']}")
     return _pool

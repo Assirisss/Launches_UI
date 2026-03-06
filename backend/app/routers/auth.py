@@ -13,7 +13,7 @@ from backend.app.models.user import (
     ResetPasswordRequest, ResetPasswordResponse
 )
 from backend.app.services.user_service import (
-    create_user, list_users, count_users, get_user_by_username, get_user_by_email, get_user_by_id,
+    create_user, list_users, get_user_by_username, get_user_by_email, get_user_by_id,
     update_user, authenticate_user
 )
 from backend.app.services.auth_service import login_user, get_current_user_from_token
@@ -43,7 +43,6 @@ async def register_user(user_data: UserCreate):
     """
     Register a new user (requires email verification).
 
-    First registered user becomes admin automatically.
     Creates unverified account and sends verification code to email.
     """
     try:
@@ -63,16 +62,12 @@ async def register_user(user_data: UserCreate):
                 detail="Email already registered"
             )
 
-        # Check if this is the first user (becomes admin)
-        total_users = await count_users()
-        role = UserRole.ADMIN if total_users == 0 else UserRole.USER
-
         # Create unverified user (email verification only during registration)
         user = await create_user(
             username=user_data.username,
             email=user_data.email,
             password=user_data.password,
-            role=role,
+            role=UserRole.USER,
             is_verified=False,
             terms_accepted_at=datetime.utcnow()
         )
@@ -90,7 +85,7 @@ async def register_user(user_data: UserCreate):
         if not email_sent:
             logger.warning(f"Failed to send verification email to {user_data.email}, but user created")
 
-        logger.info(f"New user registered (unverified): {user_data.username} (role: {role.value})")
+        logger.info(f"New user registered (unverified): {user_data.username}")
         
         return RegistrationResponse(
             user_id=user["id"],

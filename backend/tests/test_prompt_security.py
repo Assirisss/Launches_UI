@@ -161,7 +161,7 @@ class TestPostGenerateNoPromptLeakage:
     @patch("backend.app.routers.posts.get_llm_service")
     @patch("backend.app.routers.posts.get_qdrant_service")
     @patch("backend.app.routers.posts.get_embedding_service")
-    @patch("backend.app.routers.posts.DEEPSEEK_API_KEY", "test-key")
+    @patch("backend.app.routers.posts.OPENROUTER_API_KEY", "test-key")
     def test_generate_post_no_prompt_in_response(
         self, mock_emb, mock_qdrant, mock_llm_factory, mock_sys_prompt,
         mock_record, mock_check
@@ -220,7 +220,7 @@ class TestPostGenerateNoPromptLeakage:
     @patch("backend.app.services.usage_service.record_usage", new_callable=AsyncMock)
     @patch("backend.app.routers.posts.get_system_prompt", new_callable=AsyncMock)
     @patch("backend.app.routers.posts.get_llm_service")
-    @patch("backend.app.routers.posts.DEEPSEEK_API_KEY", "test-key")
+    @patch("backend.app.routers.posts.OPENROUTER_API_KEY", "test-key")
     def test_generate_post_uses_custom_prompt_when_provided(
         self, mock_llm_factory, mock_sys_prompt, mock_record, mock_check
     ):
@@ -258,7 +258,7 @@ class TestPostGenerateNoPromptLeakage:
     @patch("backend.app.services.usage_service.record_usage", new_callable=AsyncMock)
     @patch("backend.app.routers.posts.get_system_prompt", new_callable=AsyncMock)
     @patch("backend.app.routers.posts.get_llm_service")
-    @patch("backend.app.routers.posts.DEEPSEEK_API_KEY", "test-key")
+    @patch("backend.app.routers.posts.OPENROUTER_API_KEY", "test-key")
     def test_generate_post_falls_back_to_default_when_no_custom(
         self, mock_llm_factory, mock_sys_prompt, mock_record, mock_check
     ):
@@ -299,8 +299,8 @@ class TestObjectionProcessNoPromptLeakage:
     @patch("backend.app.services.usage_service.check_quota", new_callable=AsyncMock)
     @patch("backend.app.services.usage_service.record_usage", new_callable=AsyncMock)
     @patch("backend.app.routers.objections.get_system_prompt", new_callable=AsyncMock)
-    @patch("backend.app.routers.objections.DEEPSEEK_API_KEY", "test-key")
-    @patch("backend.app.routers.objections.DEEPSEEK_API_URL", "http://mock-api")
+    @patch("backend.app.routers.objections.OPENROUTER_API_KEY", "test-key")
+    @patch("backend.app.routers.objections.OPENROUTER_API_URL", "http://mock-api")
     def test_objection_process_no_prompt_in_response(self, mock_sys_prompt, mock_record, mock_check):
         """Response from /objections/process does NOT contain system_prompt."""
         mock_record.return_value = None
@@ -351,8 +351,8 @@ class TestGenerateOfferNoPromptLeakage:
     @patch("backend.app.services.usage_service.record_usage", new_callable=AsyncMock)
     @patch("backend.app.routers.experts.get_system_prompt", new_callable=AsyncMock)
     @patch("backend.app.routers.experts.get_expert", new_callable=AsyncMock)
-    @patch("backend.app.routers.experts.DEEPSEEK_API_KEY", "test-key")
-    @patch("backend.app.routers.experts.DEEPSEEK_API_URL", "http://mock-api")
+    @patch("backend.app.routers.experts.OPENROUTER_API_KEY", "test-key")
+    @patch("backend.app.routers.experts.OPENROUTER_API_URL", "http://mock-api")
     def test_generate_offer_no_prompt_in_response(self, mock_get_expert, mock_sys_prompt, mock_record, mock_check):
         """Response from /experts/{id}/generate-offer does NOT contain prompts."""
         mock_record.return_value = None

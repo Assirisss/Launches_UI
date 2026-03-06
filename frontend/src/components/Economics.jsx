@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { funnelAPI } from '../api/funnelAPI';
+import ConfirmModal from './ConfirmModal';
 import './Economics.css';
 
 function Economics() {
@@ -16,6 +17,9 @@ function Economics() {
   // Inline edit
   const [editingId, setEditingId] = useState(null);
   const [editData, setEditData] = useState({ name: '', contact: '', telegram: '', notes: '' });
+
+  // Delete confirm
+  const [deleteConfirm, setDeleteConfirm] = useState(null);
 
   // Purchase modal
   const [promoteId, setPromoteId] = useState(null);
@@ -75,8 +79,13 @@ function Economics() {
     }
   };
 
-  const handleDelete = async (id) => {
-    if (!window.confirm('Удалить контакт?')) return;
+  const handleDelete = (id) => {
+    setDeleteConfirm(id);
+  };
+
+  const confirmDelete = async () => {
+    const id = deleteConfirm;
+    setDeleteConfirm(null);
     setError(null);
     try {
       await funnelAPI.deleteContact(id);
@@ -318,6 +327,15 @@ function Economics() {
           </div>
         </div>
       )}
+      <ConfirmModal
+        open={deleteConfirm !== null}
+        title="Удаление контакта"
+        message="Удалить контакт?"
+        confirmText="Удалить"
+        danger
+        onConfirm={confirmDelete}
+        onCancel={() => setDeleteConfirm(null)}
+      />
     </div>
   );
 }
