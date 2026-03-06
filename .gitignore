@@ -65,12 +65,14 @@ lightrag/rag_storage/
 lightrag/inputs/
 lightrag/.env
 lightrag/.env.*
+!lightrag/.env.example
 lightrag/config.ini
 
 # LightRAG WebUI build artifacts
 lightrag/lightrag_webui/node_modules/
 lightrag/lightrag_webui/dist/
 lightrag/lightrag_webui/.env*
+!lightrag/lightrag_webui/.env.example
 
 # LightRAG Python build artifacts
 lightrag/**/__pycache__/
