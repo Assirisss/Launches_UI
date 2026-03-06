@@ -143,6 +143,10 @@ if static_dir.exists():
     if assets_dir.exists():
         app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="assets")
         logger.info(f"Mounted /assets from {assets_dir}")
+    videos_dir = static_dir / "videos"
+    if videos_dir.exists():
+        app.mount("/videos", StaticFiles(directory=str(videos_dir)), name="videos")
+        logger.info(f"Mounted /videos from {videos_dir}")
     app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
     logger.info(f"Mounted /static from {static_dir}")
 else:
@@ -258,7 +262,7 @@ async def serve_spa(full_path: str):
     Excludes API routes which should return 404 if not found
     """
     # Don't serve SPA for API routes (including /api/v1/lightrag and /books)
-    if full_path.startswith(("api", "health", "books", "static", "assets", "docs")):
+    if full_path.startswith(("api", "health", "books", "static", "assets", "videos", "docs")):
         raise HTTPException(status_code=404, detail="Not found")
 
     # Serve index.html for all other routes (SPA routing)
