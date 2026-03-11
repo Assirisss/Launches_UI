@@ -23,6 +23,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     netcat-openbsd \
     ffmpeg \
     libmagic1 \
+    gosu \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Poetry
@@ -49,11 +50,15 @@ COPY --from=frontend-builder /app/frontend/dist ./static
 RUN useradd -m -u 1000 appuser && \
     chown -R appuser:appuser /app
 
-# Switch to non-root user
-USER appuser
+# Copy entrypoint script (fixes bind-mount permissions, then drops to appuser)
+COPY entrypoint.sh /app/entrypoint.sh
+RUN chmod +x /app/entrypoint.sh
 
 # Expose port (default FastAPI port)
 EXPOSE 8000
+
+# Entrypoint ensures correct permissions on bind-mounted dirs, then runs CMD as appuser
+ENTRYPOINT ["/app/entrypoint.sh"]
 
 # Run the application
 # Note: Using 1 worker to avoid issues with in-memory task storage (TranscriptionManager)

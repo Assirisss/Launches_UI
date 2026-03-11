@@ -583,7 +583,7 @@ class TranscriptionProcessor:
 
                     if response.status_code != 200:
                         error_text = response.text[:500]
-                        logger.warning(f"[TASK {self.task_id}] Failed to create RunPod job (attempt {create_attempt + 1}): {error_text}")
+                        logger.warning(f"[TASK {self.task_id}] Failed to create RunPod job (attempt {create_attempt + 1}): HTTP {response.status_code} - {error_text}")
 
                         # Если это не последняя попытка, ждем и пробуем снова
                         if create_attempt < max_create_retries - 1:
@@ -591,7 +591,7 @@ class TranscriptionProcessor:
                             create_retry_delay *= 2  # Exponential backoff
                             continue
                         else:
-                            raise Exception(f"Failed to create RunPod job after {max_create_retries} attempts: {error_text}")
+                            raise Exception(f"Failed to create RunPod job after {max_create_retries} attempts: HTTP {response.status_code} - {error_text}")
 
                     result = response.json()
                     job_id = result.get("id")

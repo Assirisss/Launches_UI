@@ -73,7 +73,8 @@ function TelegramAuth() {
       }
     } catch (err) {
       console.error('Error sending code:', err);
-      setError(err.response?.data?.detail || 'Ошибка отправки кода');
+      const detail = err.response?.data?.detail;
+      setError(typeof detail === 'string' ? detail : 'Ошибка отправки кода');
     } finally {
       setProcessing(false);
     }
@@ -104,7 +105,8 @@ function TelegramAuth() {
       setNeeds2FA(false);
     } catch (err) {
       console.error('Error verifying code:', err);
-      const errorMessage = err.response?.data?.detail || 'Ошибка проверки кода';
+      const rawDetail = err.response?.data?.detail;
+      const errorMessage = typeof rawDetail === 'string' ? rawDetail : 'Ошибка проверки кода';
 
       // Check if 2FA is required
       if (errorMessage.includes('2FA password required')) {

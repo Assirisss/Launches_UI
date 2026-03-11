@@ -36,6 +36,14 @@ class TelegramAuthRequest(BaseModel):
     @field_validator("phone")
     @classmethod
     def validate_phone(cls, v: str) -> str:
+        # Strip spaces, dashes, parentheses
+        v = re.sub(r"[\s\-\(\)]", "", v)
+        # 89991234567 → +79991234567
+        if v.startswith("8") and len(v) == 11:
+            v = "+7" + v[1:]
+        # 79991234567 → +79991234567
+        if not v.startswith("+"):
+            v = "+" + v
         if not re.match(r"^\+\d{10,15}$", v):
             raise ValueError("Phone must be in format +XXXXXXXXXXX (10-15 digits after +)")
         return v
@@ -50,6 +58,14 @@ class TelegramCodeRequest(BaseModel):
     @field_validator("phone")
     @classmethod
     def validate_phone(cls, v: str) -> str:
+        # Strip spaces, dashes, parentheses
+        v = re.sub(r"[\s\-\(\)]", "", v)
+        # 89991234567 → +79991234567
+        if v.startswith("8") and len(v) == 11:
+            v = "+7" + v[1:]
+        # 79991234567 → +79991234567
+        if not v.startswith("+"):
+            v = "+" + v
         if not re.match(r"^\+\d{10,15}$", v):
             raise ValueError("Phone must be in format +XXXXXXXXXXX (10-15 digits after +)")
         return v
@@ -191,6 +207,7 @@ async def send_auth_code(
     except Exception as e:
         logger.error(f"Error sending Telegram auth code for user {user_id}: {e}", exc_info=True)
         await record_failed_attempt(f"tg_send_code:{user_id}", ip_address)
+        await remove_telegram_client(user_id)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Failed to send verification code. Please check the phone number and try again."
@@ -277,6 +294,7 @@ async def verify_auth_code(
         # Do NOT use exc_info=True here — traceback may contain 2FA password from call frames
         logger.error(f"Error verifying Telegram auth code for user {user_id}: {type(e).__name__}: {e}")
         await record_failed_attempt(f"tg_verify:{user_id}", ip_address)
+        await remove_telegram_client(user_id)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Failed to verify code. Please check the code and try again."

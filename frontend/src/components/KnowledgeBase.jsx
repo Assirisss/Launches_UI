@@ -899,6 +899,13 @@ function KnowledgeBase() {
                 <div className="empty-graph-icon">🕸️</div>
                 <h3>Граф знаний пуст</h3>
                 <p>Загрузите документы, чтобы построить ваш персональный граф знаний</p>
+                <button
+                  className="upload-button"
+                  style={{ marginTop: '20px' }}
+                  onClick={() => setShowDocsPanel(true)}
+                >
+                  📄 Загрузить документы
+                </button>
               </div>
             </div>
           </div>
