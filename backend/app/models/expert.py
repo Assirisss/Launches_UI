@@ -66,6 +66,25 @@ class ExpertResponse(BaseModel):
         from_attributes = True
 
 
+class ExpertSummaryResponse(BaseModel):
+    """Lightweight model for expert list (excludes heavy fields like telegram_posts, analysis_*, last_offer_*)."""
+
+    id: str = Field(..., description="Expert unique identifier")
+    name: str = Field(..., description="Expert name")
+    description: Optional[str] = Field(None, description="Expert description")
+    telegram: Optional[str] = Field(None, description="Telegram username or link")
+    youtube: Optional[str] = Field(None, description="YouTube channel URL")
+    niche: Optional[str] = Field(None, description="Expert niche")
+    priority: Optional[str] = Field(None, description="Expert priority")
+    folder_id: Optional[str] = Field(None, description="Folder ID for organization")
+    analyzed_at: Optional[datetime] = Field(None, description="Last analysis timestamp")
+    created_at: datetime = Field(..., description="Creation timestamp")
+    updated_at: datetime = Field(..., description="Last update timestamp")
+
+    class Config:
+        from_attributes = True
+
+
 class OfferSaveRequest(BaseModel):
     """Model for saving manual offer."""
 

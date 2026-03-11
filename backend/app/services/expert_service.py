@@ -171,6 +171,11 @@ async def init_database():
                 CREATE INDEX IF NOT EXISTS idx_experts_user_id ON experts(user_id)
             """)
 
+            # Composite index for listing experts sorted by created_at
+            await conn.execute("""
+                CREATE INDEX IF NOT EXISTS idx_experts_user_id_created_at ON experts(user_id, created_at DESC)
+            """)
+
             logger.info("Experts table initialized/verified")
     except Exception as e:
         logger.error(f"Error initializing database: {e}")
@@ -291,6 +296,37 @@ async def get_expert(expert_id: str, user_id: str) -> Optional[dict]:
             return None
     except Exception as e:
         logger.error(f"Error getting expert: {e}")
+        raise
+
+
+async def list_experts_summary(user_id: str) -> List[dict]:
+    """List all experts for a user with lightweight fields only (no telegram_posts, analysis_*, last_offer_*)."""
+    try:
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            rows = await conn.fetch(
+                """SELECT id, name, description, telegram, youtube, niche, priority, folder_id, analyzed_at, created_at, updated_at
+                   FROM experts WHERE user_id = $1 ORDER BY created_at DESC""",
+                user_id
+            )
+            return [
+                {
+                    "id": row["id"],
+                    "name": row["name"],
+                    "description": row["description"],
+                    "telegram": row["telegram"],
+                    "youtube": row["youtube"],
+                    "niche": row["niche"],
+                    "priority": row["priority"],
+                    "folder_id": row["folder_id"],
+                    "analyzed_at": row["analyzed_at"],
+                    "created_at": row["created_at"],
+                    "updated_at": row["updated_at"],
+                }
+                for row in rows
+            ]
+    except Exception as e:
+        logger.error(f"Error listing experts summary: {e}")
         raise
 
 

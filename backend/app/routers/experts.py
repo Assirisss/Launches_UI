@@ -10,11 +10,12 @@ import httpx
 
 # Handle imports - support both direct import and package import
 try:
-    from backend.app.models.expert import ExpertCreate, ExpertUpdate, ExpertResponse, OfferSaveRequest
+    from backend.app.models.expert import ExpertCreate, ExpertUpdate, ExpertResponse, ExpertSummaryResponse, OfferSaveRequest
     from backend.app.services.expert_service import (
         create_expert,
         get_expert,
         list_experts,
+        list_experts_summary,
         update_expert,
         delete_expert,
         update_expert_telegram_posts,
@@ -28,11 +29,12 @@ except ImportError:
     backend_path = Path(__file__).parent.parent.parent
     if str(backend_path) not in sys.path:
         sys.path.insert(0, str(backend_path))
-    from app.models.expert import ExpertCreate, ExpertUpdate, ExpertResponse, OfferSaveRequest
+    from app.models.expert import ExpertCreate, ExpertUpdate, ExpertResponse, ExpertSummaryResponse, OfferSaveRequest
     from app.services.expert_service import (
         create_expert,
         get_expert,
         list_experts,
+        list_experts_summary,
         update_expert,
         delete_expert,
         update_expert_telegram_posts,
@@ -88,6 +90,20 @@ async def get_experts(current_user: dict = Depends(get_current_user)):
         return experts
     except Exception as e:
         logger.error(f"Error getting experts: {e}", exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to retrieve experts"
+        )
+
+
+@router.get("/experts/summary", response_model=List[ExpertSummaryResponse])
+async def get_experts_summary(current_user: dict = Depends(get_current_user)):
+    """Get lightweight list of all experts (excludes telegram_posts, analysis_*, last_offer_*)."""
+    try:
+        experts = await list_experts_summary(current_user["id"])
+        return experts
+    except Exception as e:
+        logger.error(f"Error getting experts summary: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to retrieve experts"

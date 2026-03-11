@@ -6,6 +6,9 @@ import './ExpertSelection.css';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || '';
 
+// Module-level cache: survives SPA navigation, cleared on page reload
+let _expertsCache = null;
+
 function ExpertSelection() {
   const navigate = useNavigate();
   const [experts, setExperts] = useState([]);
@@ -39,18 +42,39 @@ function ExpertSelection() {
 
   // Load experts and folders on component mount
   useEffect(() => {
-    loadExperts();
+    if (_expertsCache) {
+      setExperts(_expertsCache);
+      // Background revalidation
+      fetchExperts().then(data => {
+        if (data) {
+          setExperts(data);
+          _expertsCache = data;
+        }
+      });
+    } else {
+      loadExperts();
+    }
     loadFolders();
   }, []);
+
+  const fetchExperts = async () => {
+    try {
+      const response = await axios.get(`${API_BASE_URL}/api/v1/experts/summary`);
+      return response.data || [];
+    } catch (err) {
+      console.error('Error fetching experts:', err);
+      return null;
+    }
+  };
 
   const loadExperts = async () => {
     setLoading(true);
     setError(null);
     try {
-      const response = await axios.get(`${API_BASE_URL}/api/v1/experts`);
-      console.log('Loaded experts:', response.data);
-      console.log('First expert folder_id:', response.data[0]?.folder_id);
-      setExperts(response.data || []);
+      const response = await axios.get(`${API_BASE_URL}/api/v1/experts/summary`);
+      const data = response.data || [];
+      setExperts(data);
+      _expertsCache = data;
     } catch (err) {
       console.error('Error loading experts:', err);
       const errorMsg = err.response?.data?.detail || err.message || 'Ошибка загрузки экспертов';
@@ -103,7 +127,13 @@ function ExpertSelection() {
         setConfirmDialog(null);
         try {
           await foldersAPI.deleteFolder(folderId);
-          await Promise.all([loadFolders(), loadExperts()]);
+          await loadFolders();
+          // Experts in deleted folder get folder_id=null (ON DELETE SET NULL)
+          setExperts(prev => {
+            const result = prev.map(e => e.folder_id === folderId ? { ...e, folder_id: null } : e);
+            _expertsCache = result;
+            return result;
+          });
         } catch (err) {
           console.error('Error deleting folder:', err);
           setError('Ошибка удаления папки');
@@ -158,10 +188,15 @@ function ExpertSelection() {
     setDragOverFolder(null);
     if (!draggedExpert) return;
 
+    const expertId = draggedExpert.id;
+    setDraggedExpert(null);
     try {
-      await foldersAPI.moveExpertToFolder(draggedExpert.id, folderId);
-      await loadExperts();
-      setDraggedExpert(null);
+      await foldersAPI.moveExpertToFolder(expertId, folderId);
+      setExperts(prev => {
+        const result = prev.map(e => e.id === expertId ? { ...e, folder_id: folderId } : e);
+        _expertsCache = result;
+        return result;
+      });
     } catch (err) {
       console.error('Error moving expert to folder:', err);
       setError('Ошибка перемещения эксперта');
@@ -176,10 +211,15 @@ function ExpertSelection() {
 
     // Only move if expert is currently in a folder
     if (draggedExpert.folder_id !== null) {
+      const expertId = draggedExpert.id;
+      setDraggedExpert(null);
       try {
-        await foldersAPI.moveExpertToFolder(draggedExpert.id, null);
-        await loadExperts();
-        setDraggedExpert(null);
+        await foldersAPI.moveExpertToFolder(expertId, null);
+        setExperts(prev => {
+          const result = prev.map(e => e.id === expertId ? { ...e, folder_id: null } : e);
+          _expertsCache = result;
+          return result;
+        });
       } catch (err) {
         console.error('Error removing expert from folder:', err);
         setError('Ошибка удаления эксперта из папки');
@@ -189,10 +229,14 @@ function ExpertSelection() {
 
   const handleMoveExpertOut = async (expert) => {
     if (!expert.folder_id) return;
-    
+
     try {
       await foldersAPI.moveExpertToFolder(expert.id, null);
-      await loadExperts();
+      setExperts(prev => {
+        const result = prev.map(e => e.id === expert.id ? { ...e, folder_id: null } : e);
+        _expertsCache = result;
+        return result;
+      });
     } catch (err) {
       console.error('Error moving expert out of folder:', err);
       setError('Ошибка перемещения эксперта из папки');
@@ -236,7 +280,11 @@ function ExpertSelection() {
         setConfirmDialog(null);
         try {
           await axios.delete(`${API_BASE_URL}/api/v1/experts/${expertId}`);
-          await loadExperts();
+          setExperts(prev => {
+            const updated = prev.filter(e => e.id !== expertId);
+            _expertsCache = updated;
+            return updated;
+          });
         } catch (err) {
           console.error('Error deleting expert:', err);
           const errorMsg = err.response?.data?.detail || err.message || 'Ошибка удаления эксперта';
@@ -266,23 +314,34 @@ function ExpertSelection() {
 
       if (editingExpert) {
         // Update existing expert
-        await axios.put(`${API_BASE_URL}/api/v1/experts/${editingExpert.id}`, expertData);
+        const response = await axios.put(`${API_BASE_URL}/api/v1/experts/${editingExpert.id}`, expertData);
+        const updated = response.data;
+        setExperts(prev => {
+          const result = prev.map(e => e.id === editingExpert.id ? { ...e, ...updated } : e);
+          _expertsCache = result;
+          return result;
+        });
       } else {
         // Create new expert
-        await axios.post(`${API_BASE_URL}/api/v1/experts`, expertData);
+        const response = await axios.post(`${API_BASE_URL}/api/v1/experts`, expertData);
+        const created = response.data;
+        setExperts(prev => {
+          const result = [created, ...prev];
+          _expertsCache = result;
+          return result;
+        });
       }
-      
+
       setShowAddModal(false);
-      setFormData({ 
-        name: '', 
-        description: '', 
-        telegram: '', 
-        youtube: '', 
-        niche: '', 
-        priority: '' 
+      setFormData({
+        name: '',
+        description: '',
+        telegram: '',
+        youtube: '',
+        niche: '',
+        priority: ''
       });
       setEditingExpert(null);
-      await loadExperts();
     } catch (err) {
       console.error('Error saving expert:', err);
       const errorMsg = err.response?.data?.detail || err.message || 'Ошибка сохранения эксперта';
@@ -428,14 +487,20 @@ function ExpertSelection() {
       onConfirm: async () => {
         setConfirmDialog(null);
         try {
+          const idsToDelete = [...selectedExperts];
           await Promise.all(
-            [...selectedExperts].map(id =>
+            idsToDelete.map(id =>
               axios.delete(`${API_BASE_URL}/api/v1/experts/${id}`)
             )
           );
+          const deletedSet = new Set(idsToDelete);
+          setExperts(prev => {
+            const result = prev.filter(e => !deletedSet.has(e.id));
+            _expertsCache = result;
+            return result;
+          });
           setSelectedExperts(new Set());
           setSelectMode(false);
-          await loadExperts();
         } catch (err) {
           console.error('Error deleting experts:', err);
           setError('Ошибка удаления экспертов');
