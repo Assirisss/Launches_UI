@@ -96,7 +96,11 @@ NEW_COMMIT=$(git rev-parse HEAD)
 NEW_SHORT=$(git rev-parse --short HEAD)
 
 if [ "$PREV_COMMIT" = "$NEW_COMMIT" ]; then
-    log_info "Already up to date ($NEW_SHORT)"
+    log_info "Already up to date ($NEW_SHORT). Nothing to deploy."
+    if [ "$STASHED" = true ]; then
+        git stash pop 2>/dev/null || true
+    fi
+    exit 0
 else
     log_ok "Updated: $PREV_SHORT -> $NEW_SHORT"
     log_info "$(git log --oneline "$PREV_COMMIT".."$NEW_COMMIT" | head -10)"
@@ -110,7 +114,7 @@ log_step "3. Building services"
 
 if ! docker compose build $SERVICES; then
     log_error "Build failed, rolling back..."
-    git checkout "$PREV_COMMIT"
+    git reset --hard "$PREV_COMMIT"
     docker compose build $SERVICES
     docker compose up -d $SERVICES
     docker exec nginx nginx -s reload 2>/dev/null || true
@@ -233,7 +237,7 @@ else
 
     log_warn "Deploy failed, rolling back to $PREV_SHORT..."
 
-    git checkout "$PREV_COMMIT"
+    git reset --hard "$PREV_COMMIT"
 
     log_info "Rebuilding with previous version..."
     docker compose build $SERVICES
